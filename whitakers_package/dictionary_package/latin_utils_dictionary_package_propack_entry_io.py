@@ -3,11 +3,11 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import (
-    DeclensionRecord, 
-    PronounKindType
+from ..inflections_package import (
+    DecnRecord, DecnRecordIOService
 )
 
+from  ..inflections_package.latin_utils_inflections_package import PronounKindType,get_parts_from_string
 # --- Core Data Model ---
 
 class PropackEntry(BaseModel):
@@ -17,7 +17,7 @@ class PropackEntry(BaseModel):
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
-    declension: DeclensionRecord = Field(default_factory=DeclensionRecord)
+    declension: DecnRecord = Field(default_factory=DecnRecord)
     kind: PronounKindType = Field(default=PronounKindType.X)
 
 # --- Migration Service ---
@@ -40,24 +40,26 @@ class PropackEntryIOService:
         """
         # Note: Ada logic uses a 'Low' offset to track progress through the buffer.
         
-        # 1. Parse Declension Record
+        # 1. Parse Decn Record
         # Decn_Record_IO.Get (Source (Low + 1 .. Source'Last), Target.Decl, Low);
-        decl_segment = source[0:PropackEntryIOService.DECN_WIDTH]
+        decn_record,last =DecnRecordIOService.get_from_string(source);
+        parts = get_parts_from_string(source,1,last)
+        if ( len(parts) != 1 ) :
+            return(PropackEntry(),0);
         
         # 2. Skip Spacer and Parse Pronoun Kind
         # Low := Low + 1;
         # Pronoun_Kind_Type_IO.Get (Source (Low + 1 .. Source'Last), Target.Kind, Last);
-        kind_start = PropackEntryIOService.DECN_WIDTH + 1
-        kind_segment = source[kind_start : kind_start + PropackEntryIOService.KIND_WIDTH].strip()
+        kind_segment = parts[0][0]
         
         # Mapping to Enums/Models (Assuming sub-service conversion logic)
         entry = PropackEntry(
-            # declension=DecnRecordIOService.get_from_string(decl_segment),
-            kind=PronounKindType(int(kind_segment)) if kind_segment.isdigit() else PronounKindType.X
+            declension=decn_record,
+            kind=PronounKindType(kind_segment)
         )
         
         # Return the record and the last index consumed.
-        return entry, kind_start + len(kind_segment)
+        return entry, parts[0][1]
 
     @staticmethod
     def put_to_string(item: PropackEntry) -> str:

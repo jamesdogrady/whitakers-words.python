@@ -3,172 +3,256 @@ from enum import Enum, auto
 from typing import Final, List, Optional, Tuple, TextIO, Any
 from pydantic import BaseModel, Field, ConfigDict
 
+from .latin_utils_inflections_package import PartOfSpeechType, get_parts_from_string
+from .latin_utils_inflections_package_noun_record_io import NounRecord, NounRecordIOService
+from .latin_utils_inflections_package_pronoun_record_io import PronounRecord, PronounRecordIOService
+from .latin_utils_inflections_package_propack_record_io import PropackRecord, PropackRecordIOService
+from .latin_utils_inflections_package_adjective_record_io import AdjectiveRecord, AdjectiveRecordIOService
+from .latin_utils_inflections_package_numeral_record_io import NumeralRecord, NumeralRecordIOService
+from .latin_utils_inflections_package_adverb_record_io import AdverbRecord, AdverbRecordIOService
+from .latin_utils_inflections_package_verb_record_io import VerbRecord, VerbRecordIOService
+from .latin_utils_inflections_package_vpar_record_io import VparRecord, VparRecordIOService
+from .latin_utils_inflections_package_supine_record_io import SupineRecord, SupineRecordIOService
+from .latin_utils_inflections_package_preposition_record_io import PrepositionRecord, PrepositionRecordIOService
+from .latin_utils_inflections_package_conjunction_record_io import ConjunctionRecord, ConjunctionRecordIOService
+from .latin_utils_inflections_package_interjection_record_io import InterjectionRecord, InterjectionRecordIOService
+from .latin_utils_inflections_package_tackon_record_io import TackonRecord, TackonRecordIOService
+from .latin_utils_inflections_package_prefix_record_io import PrefixRecord, PrefixRecordIOService
+from .latin_utils_inflections_package_suffix_record_io import SuffixRecord, SuffixRecordIOService
+
 # --- Core Enumerations and Constants (Dictionary Package Context) ---
 
-class DictionaryKind(Enum):
-    """Mapped from Dictionary_Kind enum [cite: 2064-2065]."""
-    X = "X  "
-    Addons = "ADD"
-    Xxx = "XXX"
-    Yyy = "YYY"
-    Nnn = "NNN"
-    Rrr = "RRR"
-    Ppp = "PPP"
-    General = "GEN"
-    Special = "SPE"
-    Local = "LOC"
-    Unique = "UNI"
-
-class PartOfSpeech(Enum):
-    """Grammatical Part of Speech [cite: 1782, 2391-2398]."""
-    N = "N"
-    PRON = "PRON"
-    PACK = "PACK"
-    ADJ = "ADJ"
-    NUM = "NUM"
-    ADV = "ADV"
-    V = "V"
-    VPAR = "VPAR"
-    SUPINE = "SUPINE"
-    PREP = "PREP"
-    CONJ = "CONJ"
-    INTERJ = "INTERJ"
-    PREFIX = "PREFIX"
-    SUFFIX = "SUFFIX"
-    TACKON = "TACKON"
-    X = "X"
 
 # --- Data Models (Implementing Ada Records) ---
 
-class DecnRecord(BaseModel):
-    """Declension/Conjugation and variant[cite: 2113, 2559]."""
-    model_config = ConfigDict(frozen=True)
-    which: int = Field(default=0, ge=0)
-    var: int = Field(default=0, ge=0)
+class QualityRecord(BaseModel):
+    """
+    Master record for Part-of-Speech specific inflectional metadata.
+    Coordinates various sub-records (Noun, Verb, etc.) based on POFS #[cite: 2954-2956, 2967-2971].
+    """
+    model_config = ConfigDict(validate_assignment=True, frozen=True)
 
-    def to_string(self) -> str:
-        return f"{self.which} {self.var}"
+    # Discriminant (The "Tag") [cite: 582, 609]
+    pofs: PartOfSpeechType = Field(default=PartOfSpeechType.X, alias="Pofs")
 
-class TranslationRecord(BaseModel):
-    """Usage metadata: Age, Area, Geography, Frequency, Source [cite: 2104-2107]."""
-    model_config = ConfigDict(frozen=True)
-    age: str = "X"
-    area: str = "X"
-    geo: str = "X"
-    freq: str = "X"
-    source: str = "X"
-
-class KindEntry(BaseModel):
-    """Variant record for POS-specific properties [cite: 2087-2095]."""
-    model_config = ConfigDict(frozen=True)
-    pofs: PartOfSpeech = PartOfSpeech.X
-    n_kind: Optional[int] = None
-    pron_kind: Optional[int] = None
-    pack_kind: Optional[int] = None
-    num_value: Optional[int] = None
-    v_kind: Optional[int] = None
-    vpar_kind: Optional[int] = None
-    supine_kind: Optional[int] = None
-
-class NounEntry(BaseModel):
-    """Noun-specific dictionary metadata [cite: 2113-2114]."""
-    model_config = ConfigDict(frozen=True)
-    decl: DecnRecord = Field(default_factory=DecnRecord)
-    gender: str = "X"
-    kind: str = "X"
-
-class VerbEntry(BaseModel):
-    """Verb-specific dictionary metadata[cite: 2152]."""
-    model_config = ConfigDict(frozen=True)
-    con: DecnRecord = Field(default_factory=DecnRecord)
-    kind: str = "X"
-
-class PartEntry(BaseModel):
-    """Master variant record for the 'PART' segment of a dictionary record [cite: 2175-2188]."""
-    model_config = ConfigDict(frozen=True)
-    pofs: PartOfSpeech = PartOfSpeech.X
-    n: Optional[NounEntry] = None
-    v: Optional[VerbEntry] = None
-    num: Optional[Any] = None  # NumeralEntry
-    adj: Optional[Any] = None  # AdjectiveEntry
-    adv: Optional[Any] = None  # AdverbEntry
-    prep: Optional[Any] = None # PrepositionEntry
-    conj: Optional[Any] = None # ConjunctionEntry
-    interj: Optional[Any] = None
+    # Variant fields 
+    # Only one of these is typically populated based on the value of pofs.
+    noun: Optional[NounRecord] = None
+    pron: Optional[PronounRecord] = None
+    pack: Optional[PropackRecord] = None
+    adj: Optional[AdjectiveRecord] = None
+    num: Optional[NumeralRecord] = None
+    adv: Optional[AdverbRecord] = None
+    verb: Optional[VerbRecord] = None
+    vpar: Optional[VparRecord] = None
+    supine: Optional[SupineRecord] = None
+    prep: Optional[PrepositionRecord] = None
+    conj: Optional[ConjunctionRecord] = None
+    interj: Optional[InterjectionRecord] = None
+    tackon: Optional[TackonRecord] = None
+    prefix: Optional[PrefixRecord] = None
+    suffix: Optional[SuffixRecord] = None
 
 # --- I/O Service Implementation ---
 
-class DictionaryIOService:
+class QualityRecordIOService:
     """
-    Expert migration of various Record_IO packages into a unified service.
-    Handles the column-based parsing required by Whitaker's WORDS [cite: 2423-2434].
+    Migration of the Quality_Record_IO package body.
+    Coordinates composite parsing for all parts of speech #[cite: 2954-2956, 2967].
     """
 
+    # Corresponds to Default_Width in the Ada package specification #[cite: 3030, 3048]
+    # This ensures column alignment in INFLECT.LAT files.
+    DEFAULT_WIDTH: Final[int] = 20
+
     @staticmethod
-    def get_kind_entry(source: str, pofs: PartOfSpeech) -> Tuple[KindEntry, int]:
-        """Parses Kind_Entry metadata based on POFS [cite: 1622-1641]."""
-        # Logic: POFS determines which kind of integer or null space to read.
-        # This mirrors the 'case POFS is' logic in Ada [cite: 1563-1579].
-        val_str = source[:2].strip()
-        val = int(val_str) if val_str.isdigit() else 0
+    def get_from_string(source: str) -> Tuple[QualityRecord, int]:
+        """
+        Implementation of the Get procedure for strings [cite: 664-686].
+        Parses the POFS discriminant and delegates to the appropriate sub-record service.
+        """
+        # 1. Get the Part of Speech (Discriminant) [cite: 669]
+        parts = get_parts_from_string(source,1,0)
+        if ( len(parts) != 1 ) :
+            return(QualityRecord(),0)
+        pofs = PartOfSpeechType(parts[0][0]) 
+        last = parts[0][1]
         
+        # 2. Dispatch based on POFS [cite: 670-686]
+        # 'Last' is updated by the sub-service to tell the caller where parsing ended.
+        last_idx = last
         match pofs:
-            case PartOfSpeech.N: return KindEntry(pofs=pofs, n_kind=val), 2
-            case PartOfSpeech.PRON: return KindEntry(pofs=pofs, pron_kind=val), 2
-            case PartOfSpeech.PACK: return KindEntry(pofs=pofs, pack_kind=val), 2
-            case PartOfSpeech.NUM: return KindEntry(pofs=pofs, num_value=val), 2
-            case PartOfSpeech.V: return KindEntry(pofs=pofs, v_kind=val), 2
-            case _: return KindEntry(pofs=pofs), 2
+            case PartOfSpeechType.N:
+                data, last = NounRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, noun=data), last + last_idx
+            case PartOfSpeechType.PRON:
+                data, last = PronounRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, pron=data), last + last_idx
+            case PartOfSpeechType.PACK:
+                data, last = PropackRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, pack=data), last + last_idx
+            case PartOfSpeechType.ADJ:
+                data, last = AdjectiveRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, adj=data), last + last_idx
+            case PartOfSpeechType.NUM:
+                data, last = NumeralRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, num=data), last + last_idx
+            case PartOfSpeechType.ADV:
+                data, last = AdverbRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, adv=data), last + last_idx
+            case PartOfSpeechType.V:
+                data, last = VerbRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, verb=data), last + last_idx
+            case PartOfSpeechType.VPAR:
+                data, last = VparRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, vpar=data), last + last_idx
+            case PartOfSpeechType.SUPINE:
+                data, last = SupineRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, supine=data), last + last_idx
+            case PartOfSpeechType.PREP:
+                data, last = PrepositionRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, prep=data), last + last_idx
+            case PartOfSpeechType.CONJ:
+                data, last = ConjunctionRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, conj=data), last + last_idx
+            case PartOfSpeechType.INTERJ:
+                data, last = InterjectionRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, interj=data), last + last_idx
+            case PartOfSpeechType.TACKON:
+                data, last = TackonRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, tackon=data), last + last_idx
+            case PartOfSpeechType.PREFIX:
+                data, last = PrefixRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, prefix=data), last + last_idx
+            case PartOfSpeechType.SUFFIX:
+                data, last = SuffixRecordIOService.get_from_string(source[last:])
+                return QualityRecord(pofs=pofs, suffix=data), last + last_idx
+            case PartOfSpeechType.X:
+                return QualityRecord(pofs=PartOfSpeechType.X), last + last_idx
+            case _:
+                return QualityRecord(pofs=pofs), last + last_idx
 
     @staticmethod
-    def get_translation_record(source: str) -> Tuple[TranslationRecord, int]:
-        """Parses Translation_Record using fixed widths and spacers [cite: 2009-2014]."""
-        # Age (1) + Spacer (1) + Area (1) + Spacer (1) + Geo (1) + Spacer (1) + Freq (1) + Spacer (1) + Source (1)
-        # Total parsed: 9 characters [cite: 2433]
-        parts = source[:9].replace(" ", "X").ljust(9, "X")
-        return TranslationRecord(
-            age=parts[0],
-            area=parts[2],
-            geo=parts[4],
-            freq=parts[6],
-            source=parts[8]
-        ), 9
-
-    @staticmethod
-    def get_noun_entry(source: str) -> Tuple[NounEntry, int]:
-        """Parses Noun_Entry: Declension (3) + Spacer + Gender (1) + Spacer + Kind (1) [cite: 1679-1682]."""
-        # DecnRecord uses split logic for its internal Which/Var [cite: 2579-2581].
-        # Simulated parsing based on Whitaker's standard DICTLINE offsets:
-        return NounEntry(
-            decl=DecnRecord(which=int(source[0:1]), var=int(source[2:3])),
-            gender=source[4:5],
-            kind=source[6:7]
-        ), 8
-
-    @staticmethod
-    def put_part_entry_to_string(item: PartEntry, width: int = 15) -> str:
-        """Serializes PartEntry to fixed-width string [cite: 1888-1905]."""
-        # Start with POFS identifier [cite: 1890]
-        result = f"{item.pofs.value:<4} "
+    def get_from_file(file: TextIO) -> QualityRecord:
+        """
+        Implementation of the Get procedure for files [cite: 582-604].
+        """
+        # 1. Read POFS and skip the spacer character [cite: 587]
+        #pofs = PartOfSpeechIOService.get_from_file(file)
+        #file.read(1) # Replaces Spacer reading [cite: 587]
+        pofs = PartOfSpeechType.X
         
-        # Add POS-specific record data [cite: 1891-1903]
-        if item.pofs == PartOfSpeech.N and item.n:
-            result += f"{item.n.decl.to_string()} {item.n.gender} {item.n.kind}"
-        elif item.pofs == PartOfSpeech.V and item.v:
-            result += f"{item.v.con.to_string()} {item.v.kind}"
-        # ... other POS variants ...
+        # 2. Dispatch [cite: 588-604]
+        match pofs:
+            case PartOfSpeechType.N:
+                return QualityRecord(pofs=pofs, noun=NounRecordIOService.get_from_file(file))
+            case PartOfSpeechType.PRON:
+                return QualityRecord(pofs=pofs, pron=PronounRecordIOService.get_from_file(file))
+            case PartOfSpeechType.PACK:
+                return QualityRecord(pofs=pofs, pack=PropackRecordIOService.get_from_file(file))
+            case PartOfSpeechType.ADJ:
+                return QualityRecord(pofs=pofs, adj=AdjectiveRecordIOService.get_from_file(file))
+            case PartOfSpeechType.NUM:
+                return QualityRecord(pofs=pofs, num=NumeralRecordIOService.get_from_file(file))
+            case PartOfSpeechType.ADV:
+                return QualityRecord(pofs=pofs, adv=AdverbRecordIOService.get_from_file(file))
+            case PartOfSpeechType.V:
+                return QualityRecord(pofs=pofs, verb=VerbRecordIOService.get_from_file(file))
+            case PartOfSpeechType.VPAR:
+                return QualityRecord(pofs=pofs, vpar=VparRecordIOService.get_from_file(file))
+            case PartOfSpeechType.SUPINE:
+                return QualityRecord(pofs=pofs, supine=SupineRecordIOService.get_from_file(file))
+            case PartOfSpeechType.PREP:
+                return QualityRecord(pofs=pofs, prep=PrepositionRecordIOService.get_from_file(file))
+            case PartOfSpeechType.CONJ:
+                return QualityRecord(pofs=pofs, conj=ConjunctionRecordIOService.get_from_file(file))
+            case PartOfSpeechType.INTERJ:
+                return QualityRecord(pofs=pofs, interj=InterjectionRecordIOService.get_from_file(file))
+            case PartOfSpeechType.TACKON:
+                return QualityRecord(pofs=pofs, tackon=TackonRecordIOService.get_from_file(file))
+            case PartOfSpeechType.PREFIX:
+                return QualityRecord(pofs=pofs, prefix=PrefixRecordIOService.get_from_file(file))
+            case PartOfSpeechType.SUFFIX:
+                return QualityRecord(pofs=pofs, suffix=SuffixRecordIOService.get_from_file(file))
+            case PartOfSpeechType.X:
+                return QualityRecord(pofs=PartOfSpeechType.X)
+            case _:
+                return QualityRecord(pofs=pofs)
 
-        # Fill remainder of target string with spaces [cite: 1905]
-        return result.ljust(width)
-
-# --- General System Utilities ---
-
-class GeneralService:
-    """Migration of Latin_Utils.General [cite: 2465-2470]."""
-    
     @staticmethod
-    async def load_dictionary_selection() -> DictionaryKind:
-        """Interactively determines dictionary kind from user input [cite: 2466-2468]."""
+    def put_to_string(item: QualityRecord) -> str:
+        """
+        Implementation of the Put procedure for strings [cite: 687-707].
+        Note: Fixed-width padding is handled at the end to match Ada behavior[cite: 706].
+        """
+        # 1. Put POFS and a spacer [cite: 688-689]
+        res = f"{item.pofs.value} "
+        
+        # 2. Append sub-record data [cite: 690-705]
+        match item.pofs:
+            case PartOfSpeechType.N: res += NounRecordIOService.put_to_string(item.noun)
+            case PartOfSpeechType.PRON: res += PronounRecordIOService.put_to_string(item.pron)
+            case PartOfSpeechType.PACK: res += PropackRecordIOService.put_to_string(item.pack)
+            case PartOfSpeechType.ADJ: res += AdjectiveRecordIOService.put_to_string(item.adj)
+            case PartOfSpeechType.NUM: res += NumeralRecordIOService.put_to_string(item.num)
+            case PartOfSpeechType.ADV: res += AdverbRecordIOService.put_to_string(item.adv)
+            case PartOfSpeechType.V: res += VerbRecordIOService.put_to_string(item.verb)
+            case PartOfSpeechType.VPAR: res += VparRecordIOService.put_to_string(item.vpar)
+            case PartOfSpeechType.SUPINE: res += SupineRecordIOService.put_to_string(item.supine)
+            case PartOfSpeechType.PREP: res += PrepositionRecordIOService.put_to_string(item.prep)
+            case PartOfSpeechType.CONJ: res += ConjunctionRecordIOService.put_to_string(item.conj)
+            case PartOfSpeechType.INTERJ: res += InterjectionRecordIOService.put_to_string(item.interj)
+            case PartOfSpeechType.TACKON: res += TackonRecordIOService.put_to_string(item.tackon)
+            case PartOfSpeechType.PREFIX: res += PrefixRecordIOService.put_to_string(item.prefix)
+            case PartOfSpeechType.SUFFIX: res += SuffixRecordIOService.put_to_string(item.suffix)
+
+        # 3. Fill remainder with spaces [cite: 706]
+        return res.ljust(QualityRecordIOService.DEFAULT_WIDTH)
+
+    @staticmethod
+    def put_to_file(file: TextIO, item: QualityRecord):
+        """
+        Implementation of the Put procedure for files [cite: 627-645].
+        """
+        # 1. Write POFS and spacer [cite: 627]
+        file.write(f"{item.pofs.value} ")
+        
+        # 2. Dispatch to sub-record Put [cite: 628-643]
+        match item.pofs:
+            case PartOfSpeechType.N: NounRecordIOService.put_to_file(file, item.noun)
+            case PartOfSpeechType.PRON: PronounRecordIOService.put_to_file(file, item.pron)
+            case PartOfSpeechType.PACK: PropackRecordIOService.put_to_file(file, item.pack)
+            case PartOfSpeechType.ADJ: AdjectiveRecordIOService.put_to_file(file, item.adj)
+            case PartOfSpeechType.NUM: NumeralRecordIOService.put_to_file(file, item.num)
+            case PartOfSpeechType.ADV: AdverbRecordIOService.put_to_file(file, item.adv)
+            case PartOfSpeechType.V: VerbRecordIOService.put_to_file(file, item.verb)
+            case PartOfSpeechType.VPAR: VparRecordIOService.put_to_file(file, item.vpar)
+            case PartOfSpeechType.SUPINE: SupineRecordIOService.put_to_file(file, item.supine)
+            case PartOfSpeechType.PREP: PrepositionRecordIOService.put_to_file(file, item.prep)
+            case PartOfSpeechType.CONJ: ConjunctionRecordIOService.put_to_file(file, item.conj)
+            case PartOfSpeechType.INTERJ: InterjectionRecordIOService.put_to_file(file, item.interj)
+            case PartOfSpeechType.TACKON: TackonRecordIOService.put_to_file(file, item.tackon)
+            case PartOfSpeechType.PREFIX: PrefixRecordIOService.put_to_file(file, item.prefix)
+            case PartOfSpeechType.SUFFIX: SuffixRecordIOService.put_to_file(file, item.suffix)
+
+        # 3. Padding logic: Replicates the spacer fill in Source 644
+        # Since we don't have Col(File) natively, the logic is typically handled by 
+        # the parent record padding its whole line.
+
+# --- Public API Stub (.pyi equivalent) ---
+
+"""
+from typing import TextIO, Tuple, Any
+
+class QualityRecordIOService:
+    DEFAULT_WIDTH: int = 20
+    @staticmethod
+    def get_from_file(file: TextIO) -> QualityRecord: ...
+    @staticmethod
+    def put_to_string(item: Any) -> str: ...
+"""
+def load_dictionary_selection() -> DictionaryKind:
+        """Interactively determines dictionary kind from user input #[cite: 2466-2468]."""
         prompt = "What dictionary to use, GENERAL or SPECIAL (Reply G or S) => "
         # In modern Python, we'd use an async console reader or standard input
         user_choice = input(prompt).strip().upper()
@@ -177,13 +261,13 @@ class GeneralService:
         elif user_choice.startswith("S"):
             return DictionaryKind.Special
         else:
-            raise ValueError("No such dictionary [cite: 2469]")
+            raise ValueError("No such dictionary #[cite: 2469]")
 
-def number_of_stems(part: PartOfSpeech) -> int:
-    """Returns the expected number of stems for a given POS [cite: 2391-2398]."""
+def number_of_stems(part: PartOfSpeechType) -> int:
+    """Returns the expected number of stems for a given POS #[cite: 2391-2398]."""
     mapping = {
-        PartOfSpeech.N: 2, PartOfSpeech.PRON: 2, PartOfSpeech.PACK: 2,
-        PartOfSpeech.ADJ: 4, PartOfSpeech.NUM: 4, PartOfSpeech.ADV: 3, PartOfSpeech.V: 4,
-        PartOfSpeech.PREP: 1, PartOfSpeech.CONJ: 1, PartOfSpeech.INTERJ: 1
+        PartOfSpeechType.N: 2, PartOfSpeechType.PRON: 2, PartOfSpeechType.PACK: 2,
+        PartOfSpeechType.ADJ: 4, PartOfSpeechType.NUM: 4, PartOfSpeechType.ADV: 3, PartOfSpeechType.V: 4,
+        PartOfSpeechType.PREP: 1, PartOfSpeechType.CONJ: 1, PartOfSpeechType.INTERJ: 1
     }
     return mapping.get(part, 0)

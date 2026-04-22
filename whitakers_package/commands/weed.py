@@ -1,17 +1,8 @@
 import asyncio
 from typing import Final, Set
 from enum import Enum
-
+from  ..inflections_package import PartOfSpeechType
 # --- Dependencies (Imported from previously migrated inflections_package) ---
-
-class PartOfSpeech(Enum):
-    """Mapped from INFLECTIONS_PACKAGE context."""
-    X = "X"
-    N = "N"
-    V = "V"
-    ADJ = "ADJ"
-    ADV = "ADV"
-    # Additional types as defined in legacy spec
 
 # --- Migration Service ---
 
@@ -43,7 +34,8 @@ class WeedService:
         "can", "do", "may", "must", "let", "is", "been", "begin"
     }
 
-    def weed(self, word: str, pofs: PartOfSpeech) -> str:
+    @staticmethod
+    def weed( word: str, pofs: PartOfSpeechType) -> str:
         """
         Implementation of procedure WEED.
         If a word matches the "noise" criteria, it is replaced by backslashes 
@@ -60,7 +52,7 @@ class WeedService:
         w = word.strip()
         kill = False
 
-        if w in self.STOP_WORDS:
+        if w in WeedService.STOP_WORDS:
             kill = True
         
         # Logic: if KILL then for I in W'RANGE loop W(I) := '\'; end loop;
@@ -73,8 +65,8 @@ class WeedService:
 # --- Public API Stubs (.pyi equivalent) ---
 
 """
-from .inflections_package import PartOfSpeech
+from .inflections_package import PartOfSpeechType
 
 class WeedService:
-    def weed(self, word: str, pofs: PartOfSpeech) -> str: ...
+    def weed( word: str, pofs: PartOfSpeechType) -> str: ...
 """

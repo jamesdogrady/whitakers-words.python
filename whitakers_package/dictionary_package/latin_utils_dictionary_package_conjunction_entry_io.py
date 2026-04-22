@@ -21,21 +21,21 @@ class ConjunctionEntryIOService:
     """
 
     @staticmethod
-    def get(input_str: str) -> ConjunctionEntry:
+    def get_from_string(input_str: str) ->  Tuple[ConjunctionEntry, int]:
         """
         Implementation of procedure Get (Item : out Conjunction_Entry).
         In the Ada source, this is a null operation as conjunctions have no 
         sub-fields to read.
         """
-        return ConjunctionEntry()
+        return (ConjunctionEntry(),0)
 
     @staticmethod
-    def put(output: TextIO, item: ConjunctionEntry) -> None:
+    def put_to_string(item: ConjunctionEntry) -> str:
         """
         Implementation of procedure Put (Item : in Conjunction_Entry).
         In the Ada source, this is a null operation.
         """
-        pass
+        return ""
 
 
 # --- Public API Stub (.pyi equivalent) ---

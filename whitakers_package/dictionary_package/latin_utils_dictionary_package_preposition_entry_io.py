@@ -3,7 +3,8 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import CaseType
+
+from  ..inflections_package.latin_utils_inflections_package import CaseType
 
 # --- Core Data Model ---
 
@@ -41,8 +42,11 @@ class PrepositionEntryIOService:
             return PrepositionEntry(), 0
 
         # Extract the numeric case code (e.g., 1 for Nominative, 2 for Genitive, etc.)
+        print("HERE trimmed is",trimmed);
         parts = trimmed.split()
-        case_val = int(parts[0]) if parts[0].isdigit() else 0
+        # this is not a digit
+        #case_val = int(parts[0]) if parts[0].isdigit() else 0
+        case_val = parts[0]
         
         entry = PrepositionEntry(obj=CaseType(case_val))
         

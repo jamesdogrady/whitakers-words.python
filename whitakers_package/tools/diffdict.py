@@ -5,13 +5,13 @@ from pathlib import Path
 from dataclasses import dataclass
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.inflections_package import (
+from ..inflections_package import (
     DictionaryEntry,
     MAX_STEM_SIZE,
     MAX_MEANING_SIZE,
     NullDictionaryEntry
 )
-from .support_utils.line_stuff import LineStuffService
+from ..support_utils import LineStuffService
 
 # --- Core Data Models ---
 

@@ -3,10 +3,10 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import (
-    DeclensionRecord, 
-    PronounKindType
+from ..inflections_package import (
+    DecnRecord,DecnRecordIOService
 )
+from  ..inflections_package.latin_utils_inflections_package import PronounKindType,get_parts_from_string
 
 # --- Core Data Model ---
 
@@ -17,7 +17,7 @@ class PronounEntry(BaseModel):
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
-    declension: DeclensionRecord = Field(default_factory=DeclensionRecord)
+    declension: DecnRecord = Field(default_factory=DecnRecord)
     kind: PronounKindType = Field(default=PronounKindType.X)
 
 # --- Migration Service ---
@@ -43,20 +43,19 @@ class PronounEntryIOService:
         # 1. Parse Declension Record
         # Decn_Record_IO.Get (Source (Low + 1 .. Source'Last), Target.Decl, Low);
         # Assuming DecnRecordIOService exists to handle the specific bits
-        decl_segment = source[0:2]
-        
-        # 2. Skip Spacer and Parse Pronoun Kind
-        # Low := Low + 1;
-        # Pronoun_Kind_Type_IO.Get (Source (Low + 1 .. Source'Last), Target.Kind, Last);
-        kind_segment = source[3:5].strip()
-        
+        print("Getting declension");
+        ( decl_record,last) = DecnRecordIOService.get_from_string(source) 
+        print("Got Declension",last,source);
+        kind_start=last
+        parts = get_parts_from_string(source,1,last);
+        if  len(parts) == 0  :
+            return PronounEntry(),0
+        pronoun_kind   = PronounKindType(parts[0][0]);
         # Mapping to Enums/Models (Simulation of sub-service calls)
-        entry = PronounEntry(
-            # declension=DecnRecordIOService.get_from_string(decl_segment),
-            kind=PronounKindType(int(kind_segment)) if kind_segment.isdigit() else PronounKindType.X
-        )
+        entry = PronounEntry( declension=decl_record,kind=pronoun_kind)
+        print(type(entry))
         
-        return entry, 5
+        return entry,parts[0][1]
 
     @staticmethod
     def put_to_string(item: PronounEntry) -> str:

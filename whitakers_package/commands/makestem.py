@@ -1,4 +1,4 @@
-import asyncio
+
 import sys
 from pathlib import Path
 from typing import Dict, Final, List, Optional, Tuple
@@ -6,22 +6,12 @@ from typing import Dict, Final, List, Optional, Tuple
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .dictionary_package import (
-    DictionaryKind, 
-    DictionaryEntry, 
-    DictionaryIO,
-    STEM_KEY_TYPE_IO,
-    PART_ENTRY_IO,
-    MNPC_IO,
-    STEM_TYPE
+from ..dictionary_package import (
+    DictionaryKind
 )
-from .latin_file_names import (
-    STEM_FILE_NAME, 
-    INDX_FILE_NAME, 
-    LatinFileNameManager
-)
-from .word_support_package import WordSupportService
-from .strings_package import StringsService
+from ..inflections_package import MAX_STEM_SIZE
+from ..latin_utils import StringsPackage
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry, DictionaryEntryIOService
 
 # --- Custom Exceptions ---
 
@@ -47,100 +37,129 @@ class StemIndexRecord(BaseModel):
 
 # --- Migration Service ---
 
+
 class MakeStemService:
     """
     Expert migration of the Ada MAKESTEM procedure to Python 3.12+.
     Processes the dictionary to create indexed binary stem files and their lookup indices.
     """
 
-    def __init__(self, d_k: DictionaryKind = DictionaryKind.XXX):
+    def __init__(self, d_k: DictionaryKind = DictionaryKind.Xxx):
         # Maps to the D_K variable in the Ada procedure
         self.d_k: DictionaryKind = d_k 
-        self.fn_manager = LatinFileNameManager()
-        self.dict_io = DictionaryIO()
-        self.strings_service = StringsService()
-        self.support_service = WordSupportService()
+        self.strings_service = StringsPackage()
         
-        # Index maps for first/second character pairs
-        # Equivalent to Bdlf/Bdll arrays
+        # Extension mapping for Whitaker's files 
+        self.ext = "GEN" if d_k == DictionaryKind.General else "SPE"
+        
+        # Index maps for character pairs
         self.bdlf: Dict[Tuple[str, str], int] = {}
         self.bdll: Dict[Tuple[str, str], int] = {}
+        self.ddlf: Dict[Tuple[str, str], int] = {}
+        self.ddll: Dict[Tuple[str, str], int] = {}
 
-    async def run(self) -> None:
+    def run(self) -> None:
         """
         Main execution logic for the MAKESTEM procedure.
-        Iterates through character pairs and builds the binary index files.
+        Reads STEMLIST and writes to STEMFILE and INDXFILE [cite: 614-617].
         """
-        # Determine file names based on dictionary kind
-        stem_file_base = self.fn_manager.add_file_name_extension(STEM_FILE_NAME, self.d_k.name)
-        indx_file_base = self.fn_manager.add_file_name_extension(INDX_FILE_NAME, self.d_k.name)
+        stem_list_base = f"STEMLIST.{self.ext}"
+        stem_file_base = f"STEMFILE.{self.ext}"
+        indx_file_base = f"INDXFILE.{self.ext}"
         
         print(f"MAKESTEM creating {stem_file_base} and {indx_file_base}")
 
         try:
-            # Initialize indices to zero
             self._initialize_index_maps()
-
-            # Open stem file for direct record writing (Direct_IO equivalent)
-            async with self.dict_io.open_stems_for_write(stem_file_base) as stem_file:
-                record_count: int = 0
+            
+            # Note: Whitaker's STEMFILE is typically a binary/direct IO file.
+            # Here we use text mode for parity with the provided snippet.
+            with open(stem_list_base, "r") as f_in, open(stem_file_base, "w") as f_out:
+                record_count = 0
                 
-                # --- First Character Loop ('a'..'z') ---
-                for c1_code in range(ord('a'), ord('z') + 1):
-                    c1 = chr(c1_code)
-                    
-                    # --- Second Character Loop (' ' then 'a'..'z') ---
-                    # Note: Ada loop covers Character'(' ') and then Character'('a')..Character'('z')
-                    second_chars = [' '] + [chr(c) for c in range(ord('a'), ord('z') + 1)]
-                    
-                    for c2 in second_chars:
-                        # Record the start index for this pair
-                        self.bdlf[(c1, c2)] = record_count + 1
-                        
-                        # Logic to process specific stems and write to stem_file would occur here
-                        # In the snippet, 'I' represents the current record count
-                        
-                        # Record the end index for this pair
-                        self.bdll[(c1, c2)] = record_count 
+                # --- General Dictionary Special Case (ESSE stem) [cite: 617-626] ---
+                if self.d_k == DictionaryKind.General:
+                    line = f_in.readline()
+                    if line:
+                        record_count += 1
+                        self.bdlf[(' ', ' ')] = record_count
+                        # Logic: Write the record and update the ' ' pair index
+                        f_out.write(line)
+                        self.bdll[(' ', ' ')] = record_count
 
-                # Write final character pair indices to the index file
-                await self._write_index_file(indx_file_base)
+                # --- Main Stem Processing Loop [cite: 627-659] ---
+                ofc, osc = 'a', ' '
+                self.bdlf[(ofc, ' ')] = record_count + 1
+
+                for line in f_in:
+                    if not line.strip(): continue
+                    
+                    record_count += 1
+                    fc = line[0].lower()
+                    sc = line[1].lower()
+
+                    # Whitaker's character normalization [cite: 634-635]
+                    fc = fc.replace('v', 'u').replace('j', 'i')
+                    sc = sc.replace('v', 'u').replace('j', 'i')
+
+                    # Handle Character Pair Transitions [cite: 645-658]
+                    if fc != ofc:
+                        if osc == ' ': self.bdll[(ofc, osc)] = record_count - 1
+                        else: self.ddll[(ofc, osc)] = record_count - 1
+                        
+                        if sc == ' ': self.bdlf[(fc, sc)] = record_count
+                        else: self.ddlf[(fc, sc)] = record_count
+                        ofc, osc = fc, sc
+                    elif sc != osc:
+                        if osc == ' ': self.bdll[(fc, osc)] = record_count - 1
+                        else: self.ddll[(fc, osc)] = record_count - 1
+                        
+                        if sc == ' ': self.bdlf[(fc, sc)] = record_count
+                        else: self.ddlf[(fc, sc)] = record_count
+                        osc = sc
+
+                    f_out.write(line)
+
+                # Finalize last entry [cite: 660]
+                if osc == ' ': self.bdll[(ofc, osc)] = record_count
+                else: self.ddll[(ofc, osc)] = record_count
+
+            self._write_index_file(indx_file_base)
 
         except Exception as e:
             print(f"Fatal error during MAKESTEM: {e}")
             raise StemFileError(str(e))
 
     def _initialize_index_maps(self) -> None:
-        """Initializes Bdlf and Bdll maps to match the Ada starting state."""
-        for c1_code in range(ord('a'), ord('z') + 1):
-            c1 = chr(c1_code)
+        """Initializes all index maps to zero ."""
+        for c1 in [chr(c) for c in range(ord('a'), ord('z') + 1)]:
             for c2 in [' '] + [chr(c) for c in range(ord('a'), ord('z') + 1)]:
                 self.bdlf[(c1, c2)] = 0
                 self.bdll[(c1, c2)] = 0
+                self.ddlf[(c1, c2)] = 0
+                self.ddll[(c1, c2)] = 0
 
-    async def _write_index_file(self, filename: str) -> None:
-        """
-        Writes character-pair indices to the text INDX_File.
-        Matches the formatting of the Ada loops.
-        """
-        try:
-            with open(filename, "w", encoding="utf-8") as f:
-                # 1. Write space-second-char indices ('a'..'z' paired with ' ')
-                for c1_code in range(ord('a'), ord('z') + 1):
-                    c1 = chr(c1_code)
-                    c2 = ' '
-                    self._put_index_line(f, c1, c2)
+    def _write_index_file(self, filename: str) -> None:
+        """Writes character-pair indices to the INDX_File ."""
+        with open(filename, "w", encoding="utf-8") as f:
+            # 1. Write Bdlf/Bdll (Second char is space) [cite: 661-663]
+            for c1_code in range(ord('a'), ord('z') + 1):
+                c1, c2 = chr(c1_code), ' '
+                f.write(f"{c1}{c2} {self.bdlf[(c1, c2)]:>6} {self.bdll[(c1, c2)]:>6}\n")
 
-                # 2. Write full-character-pair indices ('a'..'z' paired with 'a'..'z')
+            # 2. Write Ddlf/Ddll (Both chars are letters) [cite: 664-666]
+            for c1_code in range(ord('a'), ord('z') + 1):
+                c1 = chr(c1_code)
+                for c2_code in range(ord('a'), ord('z') + 1):
+                    c2 = chr(c2_code)
+                    f.write(f"{c1}{c2} {self.ddlf[(c1, c2)]:>6} {self.ddll[(c1, c2)]:>6}\n")
                 for c1_code in range(ord('a'), ord('z') + 1):
                     c1 = chr(c1_code)
                     for c2_code in range(ord('a'), ord('z') + 1):
                         c2 = chr(c2_code)
                         self._put_index_line(f, c1, c2)
-        except OSError as e:
-            raise StemFileError(f"Failed to write index file: {e}")
 
-    def _put_index_line(self, f: TextIO, c1: str, c2: str) -> None:
+    def _put_index_line(self, f, c1: str, c2: str) -> None:
         """Helper to format and write a single index line."""
         f_idx = self.bdlf[(c1, c2)]
         l_idx = self.bdll[(c1, c2)]
@@ -149,10 +168,19 @@ class MakeStemService:
 
 # --- Public API ---
 
-async def main():
-    # Example for GENERAL dictionary kind
-    service = MakeStemService(DictionaryKind.GENERAL)
-    await service.run()
+def main():
+    """Implements the Ada Load_Dictionary prompt."""
+    print("What dictionary to use, GENERAL or SPECIAL (Reply G or S) => ", end="")
+    sys.stdout.flush()
+    choice = sys.stdin.read(1).upper()
+    
+    if choice == 'S':
+        d_k = DictionaryKind.Special
+    else:
+        d_k = DictionaryKind.General
+        
+    service = MakeStemService(d_k)
+    service.run()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

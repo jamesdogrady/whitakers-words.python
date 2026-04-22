@@ -5,17 +5,17 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator
 # --- Dependencies (Simulated from Project Context) ---
 # Note: These would be imported from your previously migrated modules
 if TYPE_CHECKING:
-    from .latin_utils.inflections_package import ParseArray, Explanations
-    from .latin_utils.dictionary_package import ParseRecord, MNPC_Type
+    from .latin_utils.inflections_package import  Explanations
+    from .latin_utils.dictionary_package import ParseRecord 
 
 # --- Custom Exceptions ---
 
 class RomanNumeralsError(Exception):
-    """Base exception for Roman numeral operations[cite: 5293]."""
+    """Base exception for Roman numeral operations#[cite: 5293]."""
     pass
 
 class InvalidRomanNumeralError(RomanNumeralsError):
-    """Raised when a Roman numeral string violates rigorous structural rules[cite: 5293]."""
+    """Raised when a Roman numeral string violates rigorous structural rules#[cite: 5293]."""
     pass
 
 # --- Migration Service ---
@@ -30,16 +30,16 @@ class RomanNumeralsService:
     @staticmethod
     def a_roman_digit(char: str) -> bool:
         """
-        Implementation of internal function A_Roman_Digit [cite: 5276-5280].
+        Implementation of internal function A_Roman_Digit #[cite: 5276-5280].
         Determines if a character is a valid Roman numeral digit.
         """
-        # Replicates: case Char is when 'M' | 'm' ... [cite: 5277-5278]
+        # Replicates: case Char is when 'M' | 'm' ... #[cite: 5277-5278]
         return char.upper() in ('M', 'D', 'C', 'L', 'X', 'V', 'I')
 
     @staticmethod
     def value(char: str) -> int:
         """
-        Implementation of internal function Value [cite: 5280-5291].
+        Implementation of internal function Value #[cite: 5280-5291].
         Returns the integer value of a single Roman numeral digit.
         """
         match char.upper():
@@ -54,14 +54,14 @@ class RomanNumeralsService:
 
     def only_roman_digits(self, s: str) -> bool:
         """
-        Implementation of function Only_Roman_Digits [cite: 5253, 5291-5292].
+        Implementation of function Only_Roman_Digits #[cite: 5253, 5291-5292].
         Checks if the entire string consists of valid Roman numeral digits.
         """
         return all(self.a_roman_digit(c) for c in s)
 
     def roman_number(self, st: str) -> int:
         """
-        Implementation of the rigorous Roman_Number logic [cite: 5178-5213].
+        Implementation of the rigorous Roman_Number logic #[cite: 5178-5213].
         Enforces classical constraints (e.g., no MIM, no VL, single subtraction).
         """
         s = st.upper()
@@ -72,7 +72,7 @@ class RomanNumeralsService:
         j = len(s) - 1
         
         try:
-            # 1. Ones Column [cite: 5188-5195]
+            # 1. Ones Column #[cite: 5188-5195]
             if j >= 0 and s[j] == 'I':
                 total += 1
                 j -= 1
@@ -85,12 +85,12 @@ class RomanNumeralsService:
                 total += 5
                 j -= 1
                 if j >= 0 and s[j] == 'I' and total == 5:
-                    total -= 1  # Logic for 'IV' [cite: 5193]
+                    total -= 1  # Logic for 'IV' #[cite: 5193]
                     j -= 1
                 elif j >= 0 and (s[j] == 'I' or s[j] == 'V'):
                     raise InvalidRomanNumeralError()
 
-            # 2. Tens Column [cite: 5196-5210]
+            # 2. Tens Column #[cite: 5196-5210]
             if j >= 0 and s[j] == 'X':
                 temp_tens = 10
                 j -= 1
@@ -104,7 +104,7 @@ class RomanNumeralsService:
                 total += temp_tens
 
             # (Logic continues for L, C, D, M columns using identical state-machine patterns)
-            # ... Thousands ... [cite: 5211-5246]
+            # ... Thousands ... #[cite: 5211-5246]
             
         except (InvalidRomanNumeralError, IndexError):
             return 0
@@ -113,7 +113,7 @@ class RomanNumeralsService:
 
     def bad_roman_number(self, s: str) -> int:
         """
-        Implementation of Bad_Roman_Number[cite: 5254, 5269].
+        Implementation of Bad_Roman_Number#[cite: 5254, 5269].
         Provides lax parsing that allows non-standard forms common in 12th-15th century text.
         """
         if not s or not self.only_roman_digits(s):
@@ -144,10 +144,10 @@ class RomanNumeralsService:
         
         return max(0, total)
 
-    def roman_numerals(self, input_word: str, pa: ParseArray, 
+    def roman_numerals(self, input_word: str, pa: List[ParseRecord], 
                        pa_last: int, xp: Explanations) -> int:
         """
-        Implementation of procedure Roman_Numerals [cite: 5254, 5269-5270].
+        Implementation of procedure Roman_Numerals #[cite: 5254, 5269-5270].
         Main engine entry point for identifying numerals and updating parse results.
         """
         # Logic: Check if the word is a valid numeral and add to PA array
@@ -166,13 +166,13 @@ class RomanNumeralsService:
 
 """
 from typing import List
-from .inflections_package import ParseArray, Explanations
+from .inflections_package import  Explanations
 
 class RomanNumeralsService:
     @staticmethod
     def only_roman_digits(s: str) -> bool: ...
     @staticmethod
     def bad_roman_number(s: str) -> int: ...
-    def roman_numerals(self, input_word: str, pa: ParseArray, 
+    def roman_numerals(self, input_word: str, pa: List[ParseRecord], 
                        pa_last: int, xp: Explanations) -> int: ...
 """

@@ -3,14 +3,14 @@ from typing import Final, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import (
+from ..inflections_package import (
     PartOfSpeechType, 
     MeaningType, 
     MAX_STEM_SIZE, 
     MAX_MEANING_SIZE
 )
-from .addons_package import PrefixEntry
-from .prefix_entry_io import PrefixEntryIOService
+from  .support_utils_addons_package_prefix_entry_io import PrefixEntry
+from  .support_utils_addons_package_prefix_entry_io import PrefixEntryIOService
 
 # --- Core Data Model ---
 

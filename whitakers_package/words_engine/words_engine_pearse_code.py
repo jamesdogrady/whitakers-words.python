@@ -5,7 +5,7 @@ from enum import IntEnum
 
 class Symbol(IntEnum):
     """
-    Expert migration of Symbol enumeration[cite: 3248, 3263].
+    Expert migration of Symbol enumeration#[cite: 3248, 3263].
     These codes are named for classicist Roger Pearse and used for pedagogical metadata.
     """
     UNKNOWN = 0        # 00
@@ -21,7 +21,7 @@ class Symbol(IntEnum):
 
 class PearseCodeService:
     """
-    Expert migration of the Words_Engine.Pearse_Code package to Python 3.12+ [cite: 3250-3252].
+    Expert migration of the Words_Engine.Pearse_Code package to Python 3.12+ #[cite: 3250-3252].
     Provides standardized formatting for metadata identifiers in Whitaker's engine.
     """
 

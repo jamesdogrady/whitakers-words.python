@@ -3,14 +3,14 @@ from typing import Final, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import (
+from ..inflections_package import (
     PartOfSpeechType, 
     MeaningType, 
     MAX_STEM_SIZE, 
     MAX_MEANING_SIZE
 )
-from .addons_package import TackonEntry
-from .tackon_entry_io import TackonEntryIOService
+from .support_utils_addons_package_target_entry_io import  TackonEntry
+
 
 # --- Core Data Model ---
 

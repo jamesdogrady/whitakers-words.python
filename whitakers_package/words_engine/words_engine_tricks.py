@@ -4,16 +4,15 @@ from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
 if TYPE_CHECKING:
-    from .latin_utils.dictionary_package import ParseArray, ParseRecord
+    from ..dictionary_package import  ParseRecord
     from .words_engine.explanation_package import Explanations
     from .words_engine.word_package import WordPackageService
 
-from .latin_utils.dictionary_package import Null_Parse_Record
-from .latin_utils.inflections_package import MAX_MEANING_SIZE
-from .latin_utils.strings_package import StringsPackage
-from .support_utils.word_parameters import WordParametersService as WordsMode
-from .support_utils.developer_parameters import DeveloperParametersService as WordsMdev
-from .words_engine.trick_tables import TrickClass, Trick, TricksT, get_tricks_table, get_slur_tricks_table
+from ..inflections_package import MAX_MEANING_SIZE
+from ..latin_utils import StringsPackage
+from ..support_utils import DeveloperParametersService as WordsMdev
+from .words_engine_trick_tables import TrickClass, Trick,  get_tricks_table, get_slur_tricks_table
+from .words_context import word_params
 
 # --- Exceptions ---
 
@@ -33,7 +32,7 @@ class TricksService:
     def __init__(self, word_service: WordPackageService):
         self.word_service = word_service
 
-    def syncope(self, w: str, pa: ParseArray, pa_last: int, xp: Explanations) -> int:
+    def syncope(self, w: str, pa: List[ParseRecord], pa_last: int, xp: Explanations) -> int:
         """
         Implementation of procedure Syncope.
         Identifies contracted/syncopated perfect verb forms (e.g., -astis for -avistis).
@@ -63,13 +62,13 @@ class TricksService:
         
         return pa_last
 
-    def try_tricks(self, w: str, pa: ParseArray, pa_last: int, 
+    def try_tricks(self, w: str, pa: List[ParseRecord] , pa_last: int, 
                    line_num: int, word_num: int, xp: Explanations) -> int:
         """
         Implementation of procedure Try_Tricks.
         Applies orthographic variations (e.g., 'ae' <-> 'e') to find dictionary matches.
         """
-        if not WordsMode.get_flag("Do_Tricks") or not w:
+        if not word_params.words_mode.get_flag("Do_Tricks") or not w:
             return pa_last
 
         pa_save = pa_last
@@ -114,13 +113,13 @@ class TricksService:
 
         return pa_last
 
-    def try_slury(self, w: str, pa: ParseArray, pa_last: int, 
+    def try_slury(self, w: str, pa:List[ParseRecord] , pa_last: int, 
                   line_num: int, word_num: int, xp: Explanations) -> int:
         """
         Implementation of procedure Try_Slury.
         Handles prefixes that slur into the stem (e.g., 'ad-q' -> 'acq').
         """
-        if not WordsMode.get_flag("Do_Slury") or not w:
+        if not word_params.words_mode.get_flag("Do_Slury") or not w:
             return pa_last
 
         pa_save = pa_last
@@ -166,13 +165,12 @@ class TricksService:
 
 """
 from typing import List
-from .latin_utils.dictionary_package import ParseArray
 from .words_engine.explanation_package import Explanations
 
 class TricksService:
-    def syncope(self, w: str, pa: ParseArray, pa_last: int, xp: Explanations) -> int: ...
-    def try_tricks(self, w: str, pa: ParseArray, pa_last: int, 
+    def syncope(self, w: str, pa:List[ParseRecord] , pa_last: int, xp: Explanations) -> int: ...
+    def try_tricks(self, w: str, pa: List[ParseRecord], pa_last: int, 
                    line_num: int, word_num: int, xp: Explanations) -> int: ...
-    def try_slury(self, w: str, pa: ParseArray, pa_last: int, 
+    def try_slury(self, w: str, pa:List[ParseRecord] , pa_last: int, 
                   line_num: int, word_num: int, xp: Explanations) -> int: ...
 """

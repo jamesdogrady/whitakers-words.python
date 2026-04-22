@@ -3,14 +3,13 @@ from typing import Final, List, Optional, Tuple
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.inflections_package import (
+from ..inflections_package import (
     PartOfSpeechType, 
     InflectionRecord, 
-    DictionaryKind,
-    DictionaryEntry
 )
-from .latin_utils.dictionary_package import ParseRecord, ParseArray
-from .support_utils.word_parameters import WordParametersService as WordsMode
+from ..dictionary_package import ParseRecord
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry
+from .words_context import word_params
 
 # --- Migration Service ---
 
@@ -62,7 +61,7 @@ class ListSweepService:
             # Logic: Suppress Key Check and Duplicate Handling
             should_compress = False
             
-            if WordsMode.get_flag("Trim_Output"):
+            if word_params.words_mode.get_flag("Trim_Output"):
                 # If we are trimming, check if current record matches previous
                 if opr is not None and pr.mnpc == opr.mnpc and pr.d_k == opr.d_k:
                     # Logic for Part-of-Speech specific key matching

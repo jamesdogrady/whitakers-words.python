@@ -8,7 +8,7 @@ from pathlib import Path
 from .latin_utils.strings_package import StringsPackage
 from .latin_utils.inflections_package import DictionaryEntry, NullDictionaryEntry
 from .latin_utils.latin_file_names import Dict_File_Name, Dict_Line_Name
-from .latin_utils.dictionary_package import DictionaryEntryIOService, DictIOService
+from .latin_utils.dictionary_package import DictionaryEntryIOService
 
 # --- Exceptions ---
 
@@ -92,7 +92,7 @@ class LinefileService:
             with open(input_filename, "rb") as dictfile, open(output_filename, "w", encoding="ascii") as output:
                 while True:
                     # Logic: Read binary Dictionary_Entry record using Direct_IO parity
-                    self.de = DictIOService.read_entry(dictfile)
+                    self.de = DictionaryEntryIOService.read_entry(dictfile)
                     if self.de is None:  # Replicates 'while not End_Of_File'
                         break
                     

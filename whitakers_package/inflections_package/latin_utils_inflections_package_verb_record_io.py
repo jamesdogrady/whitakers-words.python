@@ -3,27 +3,36 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
-from .inflections_package import (
-    DecnRecord,
-    PersonType,
-    NumberType,
-    TenseVoiceMoodRecord
-)
-from .decn_record_io import DecnRecordIOService
-from .tense_voice_mood_record_io import TenseVoiceMoodRecordIOService
+#from .latin_utils_inflections_package import (
+#   DecnRecord,
+#   PersonType,
+#   NumberType,
+#   TenseVoiceMoodRecord
+#
+from .latin_utils_inflections_package_decn_record_io import  DecnRecord
 
+from .latin_utils_inflections_package_decn_record_io import  DecnRecordIOService
+from .latin_utils_inflections_package import  NumberType
+from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVoiceMoodRecord
+
+from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVoiceMoodRecordIOService
+from .latin_utils_inflections_package import PersonType
+
+from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
 # --- Core Data Model ---
 
 class VerbRecord(BaseModel):
     """
     Expert migration of Verb_Record from Ada to Python 3.12+.
-    Represents the full inflectional identity of a Latin verb instance [cite: 1174-1176].
+    Represents the full inflectional identity of a Latin verb instance #[cite: 1174-1176].
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
     con: DecnRecord = Field(default_factory=DecnRecord)
     tense_voice_mood: TenseVoiceMoodRecord = Field(default_factory=TenseVoiceMoodRecord)
-    person: PersonType = Field(default=PersonType.X)
+    #person: PersonType = Field(default=PersonType.X)
+    # I''m not sure what the default should be
+    person: PersonType = Field(default=0)
     number: NumberType = Field(default=NumberType.X)
 
 # --- Migration Service ---
@@ -35,7 +44,7 @@ class VerbRecordIOService:
     """
 
     # Field widths matching legacy IO packages to ensure bit-parity with INFLECT.LAT
-    # Based on Whitaker's standard column alignments [cite: 1190-1197].
+    # Based on Whitaker's standard column alignments #[cite: 1190-1197].
     PERS_WIDTH: Final[int] = 1
     NUM_WIDTH: Final[int] = 1
 
@@ -43,27 +52,29 @@ class VerbRecordIOService:
     def get_from_string(source: str) -> Tuple[VerbRecord, int]:
         """
         Implementation of procedure Get (Source : String; Target : out Verb_Record; Last : out Integer).
-        Sequentially parses conjugation, tense/voice/mood, person, and number [cite: 1184-1188].
+        Sequentially parses conjugation, tense/voice/mood, person, and number #[cite: 1184-1188].
         """
-        # Note: Ada logic tracks a 'Low' offset through the string buffer [cite: 1184-1185].
+        # Note: Ada logic tracks a 'Low' offset through the string buffer #[cite: 1184-1185].
         
         # 1. Parse Conjugation Record (DecnRecord)
         con, low = DecnRecordIOService.get_from_string(source)
         
-        # 2. Skip Spacer and Parse Tense/Voice/Mood composite record [cite: 1185-1186]
-        low += 1
+        # 2. Skip Spacer and Parse Tense/Voice/Mood composite record #[cite: 1185-1186]
         tvm, last_tvm_pos = TenseVoiceMoodRecordIOService.get_from_string(source[low:])
+        print("HErE Verb Record",last_tvm_pos,low)
         low += last_tvm_pos
         
-        # 3. Skip Spacer and Parse Person [cite: 1187]
-        low += 1
-        person_segment = source[low : low + VerbRecordIOService.PERS_WIDTH].strip()
-        person = PersonType(int(person_segment)) if person_segment.isdigit() else PersonType.X
+        parts = get_parts_from_string(source,2,low)
+        if ( len(parts) != 2 ) :
+            return(VerbRecord(),low)
+        person_segment = parts[0][0]
+        print("HERE Created Verb Record Person" ,person_segment,parts)
+        person = PersonType(person_segment) 
         
-        # 4. Skip Spacer and Parse Number [cite: 1187-1188]
-        low += 1
-        num_segment = source[low : low + VerbRecordIOService.NUM_WIDTH].strip()
-        number = NumberType(int(num_segment)) if num_segment.isdigit() else NumberType.X
+        # 4. Skip Spacer and Parse Number #[cite: 1187-1188]
+        num_segment = parts[1][0]
+        print("HERE Created Verb Record, num",num_segment)
+        number = NumberType(num_segment)
 
         target = VerbRecord(
             con=con,
@@ -72,15 +83,15 @@ class VerbRecordIOService:
             number=number
         )
 
-        return target, low + VerbRecordIOService.NUM_WIDTH
+        return target, parts[1][1]
 
     @staticmethod
     def put_to_string(item: VerbRecord, buffer_length: int = 25) -> str:
         """
         Implementation of procedure Put (Target : out String; Item : in Verb_Record).
-        Serializes a VerbRecord into a fixed-width segment with space delimiters [cite: 1189-1199].
+        Serializes a VerbRecord into a fixed-width segment with space delimiters #[cite: 1189-1199].
         """
-        # Replicates sequential field + space assignment [cite: 1191-1197]
+        # Replicates sequential field + space assignment #[cite: 1191-1197]
         con_part = DecnRecordIOService.put_to_string(item.con, length=3)
         tvm_part = TenseVoiceMoodRecordIOService.put_to_string(item.tense_voice_mood, buffer_length=5)
         pers_part = f"{item.person.value:>{VerbRecordIOService.PERS_WIDTH}}"
@@ -89,7 +100,7 @@ class VerbRecordIOService:
         # Assemble with single spaces
         result = f"{con_part} {tvm_part} {pers_part} {num_part}"
         
-        # Fill remainder of string with spaces [cite: 1198-1199]
+        # Fill remainder of string with spaces #[cite: 1198-1199]
         # Target (High + 1 .. Target'Last) := (others => ' ');
         return result.ljust(buffer_length)
 
@@ -97,9 +108,9 @@ class VerbRecordIOService:
     def put_to_file(file: TextIO, item: VerbRecord) -> None:
         """
         Implementation of procedure Put (File : File_Type; Item : in Verb_Record).
-        Writes formatted verb metadata directly to a file stream [cite: 1180-1182].
+        Writes formatted verb metadata directly to a file stream #[cite: 1180-1182].
         """
-        # Ada: Decn_Record_IO.Put(File, Item.Con); Put(File, ' '); ... [cite: 1180-1181]
+        # Ada: Decn_Record_IO.Put(File, Item.Con); Put(File, ' '); ... #[cite: 1180-1181]
         DecnRecordIOService.put_to_file(file, item.con)
         file.write(" ")
         TenseVoiceMoodRecordIOService.put_to_file(file, item.tense_voice_mood)

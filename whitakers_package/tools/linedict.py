@@ -4,16 +4,20 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.inflections_package import (
-    DictionaryEntry, PartEntry, StemType, MeaningType, 
-    NullStemType, NullMeaningType, NullDictionaryEntry, 
+from ..inflections_package import (
+    DictionaryEntry, PartEntry, StemType, 
+    NullStemType, NullMeaningType,
     MAX_STEM_SIZE, MAX_MEANING_SIZE, NumberOfStems,
-    StemsType, NullStemsType, TranslationRecord, NullTranslationRecord
+    StemsType
 )
-from .latin_utils.strings_package import StringsPackage
-from .latin_utils.preface import PrefaceService as Preface
-from .latin_utils.config import Config
-from .latin_utils.dictionary_package import DictionaryEntryIOService
+from ..dictionary_package import TranslationRecord
+from ...support_tools import MeaningType
+from ..latin_utils import StringsPackage
+from ..latin_utils import PrefaceService as Preface
+from ..latin_utils import Config
+from ..latin_utils  import DictionaryEntryIOService
+
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import NullDictionaryEntry 
 
 # --- Exceptions ---
 
@@ -63,7 +67,7 @@ class LinedictService:
             print(f"Error: {self.input_path} not found.")
             return
 
-        Preface.put("Dictionary loading") [cite: 1]
+        Preface.put("Dictionary loading") #[cite: 1]
 
         try:
             with open(self.input_path, "r", encoding="ascii") as dictionary_file, \

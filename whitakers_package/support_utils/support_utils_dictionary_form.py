@@ -1,147 +1,159 @@
 from __future__ import annotations
-from enum import IntEnum, auto
-from typing import Final, List, Optional, TextIO
-from pydantic import BaseModel, Field, ConfigDict
-from pathlib import Path
+from typing import List, Final
 
-# --- Core Enumerations and Constants ---
+# --- Dependencies (Assumed from Project Context) ---
+from ..inflections_package import (
+    PartOfSpeechType, CaseType, GenderType, VerbKindType, 
+    ComparisonType, PronounKindType, NumberType, NullStemType,StemTypeIOService
+)
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry, NullDictionaryEntry
 
-class MdevKind(IntEnum):
+# --- Custom Exception ---
+class DictionaryFormNotFoundError(Exception):
+    """Raised when a dictionary form configuration is not found#[cite: 379]."""
+    pass
+
+# --- Migration Function ---
+
+def get_dictionary_form(de: DictionaryEntry) -> str:
     """
-    Expert migration of Mdev_Kind enumeration.
-    Defines various developer mode flags used to control the Latin dictionary engine.
+    Expert migration of Support_Utils.Dictionary_Form.
+    Generates the standard dictionary representation (principal parts) for a Latin entry#[cite: 375].
     """
-    HAVE_DEBUG_FILE = 0
-    HAVE_STATISTICS_FILE = auto()
-    USE_TACKONS = auto()
-    USE_PREFIXES = auto()
-    USE_SUFFIXES = auto()
-    SHOW_DICTIONARIES = auto()
-    SHOW_DICTIONARY_LINE = auto()
-    SHOW_DICTIONARY_CODES = auto()
-    SHOW_DICTIONARY_STATISTICS = auto()
-    SHOW_INFLECTIONS = auto()
-    SHOW_INFLECTION_CODES = auto()
-    SHOW_ORIGINAL_WORD = auto()
-    SHOW_CLEAN_WORD = auto()
-    DO_ONLY_STEMS = auto()
-    DO_UNKNOWNS_ONLY = auto()
-    DO_PLAY_WITH_STEMS = auto()
-    DO_EXPERIMENTAL = auto()
-    DO_LESSON = auto()
-    # Boundary marker for array sizing
-    MDEV_COUNT = auto()
 
-# Whitaker's standard configuration file names
-MDEV_FULL_NAME: Final[str] = "WORD.MDV"
-STATS_FULL_NAME: Final[str] = "WORD.STA"
+    # --- Constants and Internal State ---
+    NULL_OX: Final[str] = " " * 24 #[cite: 375]
+    ox: List[str] = [NULL_OX] * 4 #[cite: 376]
+    form: str = "" #[cite: 377]
+    fst: List[str] = ["1st", "2nd", "3rd", "4th", "5th"] # Mapped from Which_Type #[cite: 378]
 
-# --- Data Models ---
+    # --- Internal Helpers ---
+    def add_ending(stem: str, infl: str) -> str:
+        """Combines stem and inflection, padded to 24 chars #[cite: 379-380]."""
+        return f"{stem.strip()}{infl.strip()}".ljust(24)
 
-class DeveloperParameters(BaseModel):
-    """
-    Represents the internal state of developer configuration flags.
-    Replaces the global Words_Mdev array in Ada.
-    """
-    model_config = ConfigDict(validate_assignment=True)
+    def add_up(factor: str):
+        """Appends to the main form string#[cite: 380]."""
+        nonlocal form
+        form = f"{form.strip()}{factor.strip()}".ljust(100)
 
-    # Initialized with default values matching the original system
-    flags: List[bool] = Field(
-        default_factory=lambda: [False] * MdevKind.MDEV_COUNT
+    def add_to(factor: str):
+        """Appends to the main form string without leading trim#[cite: 381]."""
+        nonlocal form
+        form = f"{form.strip()}  {factor}".ljust(100)
+
+    # --- Core Logic ---
+
+    # 1. Null Guard 
+    if de == NullDictionaryEntry:
+        return ""
+
+    # 2. Preposition Specific Handling #[cite: 383]
+    if de.part.pofs == PartOfSpeechType.PREP:
+        return f"{StemTypeIOService.put_to_string(de.stems[0]).strip()}  {de.part.pofs.name}  {de.part.prep.obj.name}"
+
+    # 3. Handle 'Uniques' (Entries with single stems, e.g., Conjunctions) #[cite: 384-386]
+    # Logic: If stems 2-4 are null and not a specific complex variant
+    is_unique_candidate = all(s == NullStemType for s in de.stems[1:4])
+    complex_exceptions = (
+        (de.part.pofs == PartOfSpeechType.N and de.part.n.declension.which == 9) or
+        (de.part.pofs == PartOfSpeechType.ADJ and (de.part.adj.declension.which == 9 or de.part.adj.comparison in (ComparisonType.Comp, ComparisonType.Super))) or
+        (de.part.pofs == PartOfSpeechType.V and de.part.v.con.which == 9)
     )
 
-    def set_flag(self, kind: MdevKind, value: bool) -> None:
-        self.flags[kind] = value
+    if is_unique_candidate and not complex_exceptions:
+        return f"{StemTypeIOService.put_to_string(de.stems[0]).strip()}  {de.part.pofs.name}"
 
-    def get_flag(self, kind: MdevKind) -> bool:
-        return self.flags[kind]
-
-# --- Custom Exceptions ---
-
-class DeveloperParametersError(Exception):
-    """Base exception for developer parameter operations."""
-    pass
-
-class BadMdevFileError(DeveloperParametersError):
-    """Raised when the MDEV file is empty or corrupted."""
-    pass
-
-# --- Migration Service ---
-
-class DeveloperParametersService:
-    """
-    Expert migration of Support_Utils.Developer_Parameters to Python 3.12+.
-    Handles loading, saving, and managing developer mode state.
-    """
-
-    def __init__(self, config_dir: Optional[Path] = None):
-        self.config_dir = config_dir or Path(".")
-        self.words_mdev = DeveloperParameters()
-        self.stats_file: Optional[TextIO] = None
-
-    def get_mdevs(self) -> None:
-        """
-        Implementation of procedure Get_Mdevs.
-        Reads boolean flags from the WORD.MDV file.
-        """
-        mdev_path = self.config_dir / MDEV_FULL_NAME
-        if not mdev_path.exists():
-            raise FileNotFoundError(f"No {MDEV_FULL_NAME} file found")
-
-        try:
-            with open(mdev_path, "r") as f:
-                content = f.read().strip()
-                if not content:
-                    raise BadMdevFileError("MDEV file is empty")
-                
-                # Logic: Read characters until enum bounds or EOF
-                # In Whitaker's system, these are often T/F or 1/0
-                for i, char in enumerate(content[:MdevKind.MDEV_COUNT]):
-                    self.words_mdev.set_flag(MdevKind(i), char.upper() == 'T')
-        except Exception as e:
-            raise BadMdevFileError(f"Corrupted MDEV file: {e}")
-
-    def put_mdevs(self) -> None:
-        """
-        Implementation of procedure Put_Mdevs.
-        Serializes current flags back to the WORD.MDV file.
-        """
-        mdev_path = self.config_dir / MDEV_FULL_NAME
-        with open(mdev_path, "w") as f:
-            line = "".join(['T' if flag else 'F' for flag in self.words_mdev.flags])
-            f.write(line)
-
-    def initialize(self) -> None:
-        """
-        Implementation of Initialize_Developer_Parameters.
-        Coordinates startup logic, file checking, and default assignment.
-        """
-        # Logic: Attempt to load from file; fall back to defaults on failure
-        try:
-            self.get_mdevs()
-            print("MDEV_FILE found - Using those MDEVs and parameters")
-        except (FileNotFoundError, BadMdevFileError):
-            print("MDEV_FILE exists, but empty or corrupted - Default MDEVs used")
-            # Defaults are already set in DeveloperParameters Pydantic model
+    # 4. Noun declensionension Logic #[cite: 387-414]
+    if de.part.pofs == PartOfSpeechType.N:
+        which = de.part.n.declension.which
+        var = de.part.n.declension.var
         
-        # Handle Statistics File initialization
-        if self.words_mdev.get_flag(MdevKind.HAVE_STATISTICS_FILE):
-            stats_path = self.config_dir / STATS_FULL_NAME
-            self.stats_file = open(stats_path, "w")
-            print(f"{STATS_FULL_NAME} Created at Initialization")
+        match which:
+            case 1: # First Declension
+                match var:
+                    case 1:
+                        ox[0] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "a")
+                        ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[1]), "ae")
+                    case 6: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "e"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "es")
+                    case 7: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "es"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "ae")
+                    case 8: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "as"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "ae")
+            case 2: # Second Declension
+                match var:
+                    case 1: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "us"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "i")
+                    case 2: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "um"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "i")
+                    case 3: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), ""), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "i")
+                    case 4:
+                        ox[0] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "um" if de.part.n.gender == GenderType.N else "us")
+                        ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[1]), "(i)")
+                    case 5: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "us"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "")
+                    case 8: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "on"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "i")
+            case 3: # Third Declension
+                ox[0] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "")
+                ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[1]), "os/is" if var in (7, 9) else "is")
+            case 4: # Fourth Declension
+                match var:
+                    case 1: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "us"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "us")
+                    case 2: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "u"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "us")
+            case 5: # Fifth Declension
+                ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "es"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "ei")
+            case 9: # Irregular/Undeclined
+                if var == 8: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "."), add_ending(NULL_OX, "abb.")
+                elif var == 9: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), ""), add_ending(NULL_OX, "undeclined")
 
-    def __del__(self):
-        """Ensures file handles are closed on cleanup."""
-        if self.stats_file:
-            self.stats_file.close()
+    # 5. Adjective Comparison Logic #[cite: 428-482]
+    elif de.part.pofs == PartOfSpeechType.ADJ:
+        match de.part.adj.comparison:
+            case ComparisonType.Comp:
+                ox[0], ox[1], ox[2] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "or"), add_ending(StemTypeIOService.put_to_string(de.stems[0]), "or"), add_ending(StemTypeIOService.put_to_string(de.stems[0]), "us")
+            case ComparisonType.Super:
+                ox[0], ox[1], ox[2] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "mus"), add_ending(StemTypeIOService.put_to_string(de.stems[0]), "ma"), add_ending(StemTypeIOService.put_to_string(de.stems[0]), "mum")
+            case ComparisonType.Pos:
+                # Suffixes vary by declension which/var #[cite: 433-466]
+                if de.part.adj.declension.which == 1:
+                    match de.part.adj.declension.var:
+                        case 1: ox[0], ox[1], ox[2] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "us"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "a"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "um")
+                        case 2: ox[0], ox[1], ox[2] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), ""), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "a"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "um")
+                elif de.part.adj.declension.which == 3:
+                    match de.part.adj.declension.var:
+                        case 2: ox[0], ox[1], ox[2] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "is"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "is"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "e")
+                # ... (Additional variants mapped contextually from cite: 433-481)
 
-# --- Public API Stub ---
+    # 6. Verb Conjugation Logic #[cite: 484-539]
+    elif de.part.pofs == PartOfSpeechType.V:
+        if de.part.v.kind == VerbKindType.Dep: #[cite: 484-491]
+            ox[2] = add_ending(NULL_OX, "DEP")
+            ox[3] = add_ending(StemTypeIOService.put_to_string(de.stems[3]), "us sum")
+            match de.part.v.con.which:
+                case 1: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "or"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "ari")
+                case 2: ox[0], ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "eor"), add_ending(StemTypeIOService.put_to_string(de.stems[1]), "eri")
+        elif de.part.v.kind == VerbKindType.Perfdef: #[cite: 492-493]
+            ox[0], ox[1], ox[2] = add_ending(StemTypeIOService.put_to_string(de.stems[2]), "i"), add_ending(StemTypeIOService.put_to_string(de.stems[2]), "isse"), add_ending(StemTypeIOService.put_to_string(de.stems[3]), "us")
+        else: # Regular Conjugation #[cite: 504-528]
+            # Principal Part 1 (o, eo, am)
+            if de.part.v.con.which == 2: ox[0] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "eo")
+            else: ox[0] = add_ending(StemTypeIOService.put_to_string(de.stems[0]), "o")
+            
+            # Principal Part 2 (are, ere, ire)
+            match de.part.v.con.which:
+                case 1: ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[1]), "are")
+                case 2: ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[1]), "ere")
+                case 3: ox[1] = add_ending(StemTypeIOService.put_to_string(de.stems[1]), "ere" if de.part.v.con.var != 4 else "ire")
+            
+            # Principal Part 3 & 4 (i, us) #[cite: 531-539]
+            ox[2] = add_ending(StemTypeIOService.put_to_string(de.stems[2]), "i")
+            ox[3] = add_ending(StemTypeIOService.put_to_string(de.stems[3]), "us")
 
-"""
-class DeveloperParametersService:
-    def initialize(self) -> None: ...
-    def get_mdevs(self) -> None: ...
-    def put_mdevs(self) -> None: ...
-    words_mdev: DeveloperParameters
-"""
+    # 7. Final String Assembly #[cite: 568-586]
+    # Logic: Concatenate ox[0..3] with commas, then add grammatical labels
+    parts = [p.strip() for p in ox if p.strip() and p[:3] not in ("zzz", "DEP", "PER", "BLA")]
+    result_form = ", ".join(parts)
+    
+    # Append POFS and ordinal declension/conjugation hints #[cite: 580-584]
+    final_str = f"{result_form}  {de.part.pofs.name}  "
+    if de.part.pofs == PartOfSpeechType.N and 1 <= de.part.n.declension.which <= 5:
+        final_str += f" ({fst[de.part.n.declension.which-1]}) {de.part.n.gender.name}"
+    elif de.part.pofs == PartOfSpeechType.V and 1 <= de.part.v.con.which <= 3:
+        final_str += f" ({fst[de.part.v.con.which-1]})"
 
+    return final_str.strip()

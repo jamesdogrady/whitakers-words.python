@@ -6,7 +6,8 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .config import ConfigurationMode, ExecutionMethod
+from ..latin_utils.latin_utils_config import ConfigurationMode, ExecutionMethod
+
 from .words_main import WordsMainService
 from .word_parameters import WordParametersService
 from .developer_parameters import DeveloperParametersService

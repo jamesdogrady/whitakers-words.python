@@ -28,9 +28,9 @@ class PrefixRecordIOService:
     def get_from_string(source: str) -> Tuple[PrefixRecord, int]:
         """
         Implementation of procedure Get (Source : String; Target : out Prefix_Record; Last : out Integer).
-        Returns a null record and indicates that no characters were consumed [cite: 2563-2564].
+        Returns a null record and indicates that no characters were consumed #[cite: 2563-2564].
         """
-        # Ada: Target := Null_Prefix_Record; Last := Source'First - 1; [cite: 2563-2564]
+        # Ada: Target := Null_Prefix_Record; Last := Source'First - 1; #[cite: 2563-2564]
         # In Python, we return the record and the offset 0 to signify no consumption.
         return PrefixRecord(), 0
 
@@ -48,9 +48,9 @@ class PrefixRecordIOService:
     def put_to_file(file: TextIO, item: PrefixRecord) -> None:
         """
         Implementation of procedure Put (File : File_Type; Item : in Prefix_Record).
-        In the Ada source, this is a null operation [cite: 2562-2563].
+        In the Ada source, this is a null operation #[cite: 2562-2563].
         """
-        # Ada: procedure Put is null; [cite: 2562-2563]
+        # Ada: procedure Put is null; #[cite: 2562-2563]
         pass
 
 # --- Public API Stub (.pyi equivalent) ---

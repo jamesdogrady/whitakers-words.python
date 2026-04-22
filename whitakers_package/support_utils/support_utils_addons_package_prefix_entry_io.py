@@ -3,9 +3,7 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import StemType
-from .stem_type_io import StemTypeIOService
-
+from ..inflections_package import StemType,NullStemType , StemTypeIOService
 # --- Core Data Model ---
 
 class PrefixEntry(BaseModel):
@@ -15,8 +13,8 @@ class PrefixEntry(BaseModel):
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
-    root: StemType = Field(default_factory=StemType)
-    target: StemType = Field(default_factory=StemType)
+    root: StemType = Field(default=NullStemType,alais="Root");
+    target: StemType = Field(default=NullStemType,alias="Root");
 
 
 # --- Migration Service ---

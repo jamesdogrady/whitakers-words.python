@@ -8,7 +8,7 @@ class PutStatService:
     """
     Expert migration of the Words_Engine.Put_Stat procedure to Python 3.12+.
     Provides a centralized logging utility for internal engine statistics 
-    and diagnostic traces [cite: 3566-3568].
+    and diagnostic traces #[cite: 3566-3568].
     """
 
     @staticmethod

@@ -11,7 +11,7 @@ class ConjunctionRecord(BaseModel):
     
     In Whitaker's WORDS system, conjunctions (like interjections) are null records 
     because they do not inflect and thus require no internal state storage for 
-    case, number, or gender [cite: 2719, 2725-2726].
+    case, number, or gender #[cite: 2719, 2725-2726].
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
@@ -28,9 +28,9 @@ class ConjunctionRecordIOService:
     def get_from_string(source: str) -> Tuple[ConjunctionRecord, int]:
         """
         Implementation of procedure Get (Source : String; Target : out Conjunction_Record; Last : out Integer).
-        Returns a null record and indicates that no characters were consumed [cite: 2725-2726].
+        Returns a null record and indicates that no characters were consumed #[cite: 2725-2726].
         """
-        # Target := Null_Conjunction_Record; Last := Source'First - 1; [cite: 2725-2726]
+        # Target := Null_Conjunction_Record; Last := Source'First - 1; #[cite: 2725-2726]
         # In Python, we return the record and the offset 0 to signify no consumption.
         return ConjunctionRecord(), 0
 
@@ -48,9 +48,9 @@ class ConjunctionRecordIOService:
     def put_to_file(file: TextIO, item: ConjunctionRecord) -> None:
         """
         Implementation of procedure Put (File : File_Type; Item : in Conjunction_Record).
-        In the Ada source, this is a null operation [cite: 2723-2724].
+        In the Ada source, this is a null operation #[cite: 2723-2724].
         """
-        # procedure Put is null; [cite: 2723-2724]
+        # procedure Put is null; #[cite: 2723-2724]
         pass
 
 # --- Public API Stub (.pyi equivalent) ---

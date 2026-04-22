@@ -3,7 +3,8 @@ from typing import TextIO
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import ComparisonType
+
+from ..inflections_package.latin_utils_inflections_package import  ComparisonType
 
 # --- Core Logic Implementation ---
 
@@ -24,21 +25,35 @@ class AdverbEntryIOService:
     """
 
     @staticmethod
-    def get(input_str: str) -> AdverbEntry:
+    def get(input_str: str) -> Tuple[AdverbEntry, int] :
         """
         Implementation of procedure Get (Item : out Adverb_Entry).
         Reads the comparison integer from the input string.
         """
         # Integer_IO.Get in Ada skips leading whitespace and reads the next integer
-        parts = input_str.split()
-        if not parts:
-            return AdverbEntry()
+        parts = []
+        found_parts=0;
+        part_start_idx=-1;
+        for i, char in enumerate(input_str):
+            if char.isspace():
+                if part_start_idx != -1 :
+                    parts.append( input_str[part_start_idx:i]);
+                    part_start_idx=-1;
+                    found_parts = found_parts + 1;
+                    if ( found_parts >=1 ) :
+                        break;
+            else:
+                if part_start_idx == -1 :
+                    part_start_idx = i
+        if found_parts == 0 :
+            return AdverbEntry(),0
 
         try:
             # Map the integer value to the ComparisonType enum
-            return AdverbEntry(comparison=ComparisonType(int(parts[0])))
+            print("ADV ",parts[0],i);
+            return (AdverbEntry(comparison=ComparisonType(parts[0])),i)
         except (ValueError, IndexError):
-            return AdverbEntry()
+            return (AdverbEntry(),0)
 
     @staticmethod
     def put(output: TextIO, item: AdverbEntry) -> None:
@@ -49,6 +64,11 @@ class AdverbEntryIOService:
         # Ada Integer_IO.Put utilizes default field widths for alignment
         # A width of 2 is used here to maintain visual parity with the legacy DICTLINE format.
         output.write(f"{item.comparison.value:>2}")
+
+    def put_to_string(item:AdverbEntry) -> str :
+        buffer: List[str] = []
+        buffer.append(f"{item.comparison.value:>2}")
+        return "".join(buffer);
 
 # --- Public API Stub (.pyi equivalent) ---
 

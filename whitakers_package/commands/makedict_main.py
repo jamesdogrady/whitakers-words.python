@@ -3,10 +3,9 @@ import sys
 from typing import NoReturn
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .banner import BannerService
+from .banner  import BannerService
 from .makedict import MakeDictService
-from .preface import PrefaceService, PrefaceConfig
-from .developer_parameters import DeveloperParametersService
+from ..latin_utils import PrefaceService,Config 
 
 async def main() -> NoReturn:
     """
@@ -16,9 +15,9 @@ async def main() -> NoReturn:
     try:
         # 1. Initialize core infrastructure services
         # Note: PrefaceConfig would ideally be loaded from a global CONFIG package
-        config = PrefaceConfig(suppress_preface=False)
-        preface = PrefaceService(config)
-        dev_params = DeveloperParametersService()
+        config = Config(suppress_preface=False)
+        preface = PrefaceService()
+        preface.set_config(config)
         
         # 2. Instantiate component services
         banner_service = BannerService(preface)

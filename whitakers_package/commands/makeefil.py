@@ -4,8 +4,8 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.inflections_package import PartOfSpeechType, FrequencyType
-from .words_engine.english_support_package import (
+from ..inflections_package import PartOfSpeechType, FrequencyType
+from ..words_engine import (
     EwdsRecord, 
     NULL_EWDS_RECORD, 
     EnglishSupportService

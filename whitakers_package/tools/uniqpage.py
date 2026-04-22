@@ -4,12 +4,13 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.inflections_package import (
+from ..inflections_package import (
     StemType, QualityRecord, KindEntry, TranslationRecord, 
-    MeaningType, NullStemType, PartOfSpeechType, VerbKindType,
+     NullStemType, PartOfSpeechType, VerbKindType,
     MAX_STEM_SIZE, MAX_MEANING_SIZE
 )
-from .latin_utils.strings_package import StringsPackage
+from .latin_utils import StringsPackage
+from ../support_utils import MeaningType
 
 # --- Exceptions ---
 
@@ -23,7 +24,7 @@ class UniqpageService:
     """
     Expert migration of the 'Uniqpage' Ada utility to Python 3.12+.
     Transforms the multi-line UNIQUES.LAT format into a single-line .PG format 
-    suitable for sorting and paper dictionary generation [cite: 3226-3228].
+    suitable for sorting and paper dictionary generation #[cite: 3226-3228].
     """
 
     def __init__(self, input_path: str = "UNIQUES.LAT", output_path: str = "UNIQPAGE.PG"):
@@ -32,11 +33,11 @@ class UniqpageService:
 
     def run(self) -> None:
         """
-        Main execution loop. Processes the uniques file entry-by-entry [cite: 3249-3251].
+        Main execution loop. Processes the uniques file entry-by-entry #[cite: 3249-3251].
         """
         print(f"{self.input_path} -> {self.output_path}")
         print("Takes UNIQUES form, single lines it, puts # at beginning,")
-        print("producing a .PG file for sorting to produce paper dictionary [cite: 3249-3251].")
+        print("producing a .PG file for sorting to produce paper dictionary #[cite: 3249-3251].")
 
         if not self.input_path.exists():
             print(f"Error: {self.input_path} not found.")
@@ -46,9 +47,9 @@ class UniqpageService:
             with open(self.input_path, "r", encoding="ascii") as input_file, \
                  open(self.output_path, "w", encoding="ascii") as output_file:
                 
-                # Replicates: while not End_Of_File loop [cite: 3252]
+                # Replicates: while not End_Of_File loop #[cite: 3252]
                 while True:
-                    # 1. Read Stem Line [cite: 3253]
+                    # 1. Read Stem Line #[cite: 3253]
                     stem_line = input_file.readline()
                     if not stem_line:
                         break
@@ -64,13 +65,13 @@ class UniqpageService:
                     # Simplified metadata extraction for the report utility:
                     qual, kind, tran = self._parse_metadata(meta_line)
 
-                    # 3. Read Meaning Line [cite: 3258]
+                    # 3. Read Meaning Line #[cite: 3258]
                     mean_line = input_file.readline()
                     if not mean_line:
                         break
                     meaning = StringsPackage.head(mean_line.strip(), MAX_MEANING_SIZE)
 
-                    # 4. Assemble and Write Single-Line Output [cite: 3261-3264]
+                    # 4. Assemble and Write Single-Line Output #[cite: 3261-3264]
                     self._write_output_line(output_file, stem, qual, kind, tran, meaning)
 
             print("Reconstruction complete.")
@@ -93,8 +94,8 @@ class UniqpageService:
         kind = KindEntry()
         tran = TranslationRecord()
 
-        # Logic: Extract Pofs and Kind [cite: 3255]
-        # Logic: Extract Tran flags (Age, Area, Geo, Freq, Source) [cite: 3255-3257]
+        # Logic: Extract Pofs and Kind #[cite: 3255]
+        # Logic: Extract Tran flags (Age, Area, Geo, Freq, Source) #[cite: 3255-3257]
         if len(parts) >= 2:
             # First non-blank is Qual/Pofs logic
             # Second block often contains the single-character flags
@@ -111,25 +112,25 @@ class UniqpageService:
     def _write_output_line(self, file: TextIO, stem: str, qual: QualityRecord, 
                           kind: KindEntry, tran: TranslationRecord, mean: str) -> None:
         """
-        Formats the output into the standard single-line .PG format [cite: 3261-3264].
+        Formats the output into the standard single-line .PG format #[cite: 3261-3264].
         """
-        # 1. Pedagogical Marker and Stem [cite: 3261]
+        # 1. Pedagogical Marker and Stem #[cite: 3261]
         file.write(f"#{stem}")
 
-        # 2. Quality Record formatting [cite: 3262]
+        # 2. Quality Record formatting #[cite: 3262]
         # file.write(qual.to_string()) # Simulation of Quality_Record_IO.Put
 
-        # 3. Specific Verb Kind formatting [cite: 3262-3263]
+        # 3. Specific Verb Kind formatting #[cite: 3262-3263]
         if qual.pofs == PartOfSpeechType.V:
-            # Replicates: if Kind.V_Kind in Gen .. Perfdef [cite: 3262]
+            # Replicates: if Kind.V_Kind in Gen .. Perfdef #[cite: 3262]
             # Image usually includes spaces in Whitaker's Ada context
             file.write(f"  {kind.v_kind.name}  ")
 
-        # 4. Metadata Brackets [cite: 3263-3264]
+        # 4. Metadata Brackets #[cite: 3263-3264]
         # Replicates: [Age Area Geo Freq Source]
         file.write(f" [{tran.age}{tran.area}{tran.geo}{tran.freq}{tran.source}]")
 
-        # 5. Meaning with :: delimiter [cite: 3264]
+        # 5. Meaning with :: delimiter #[cite: 3264]
         file.write(f" :: {mean}\n")
 
 # --- Public API Stub (.pyi equivalent) ---

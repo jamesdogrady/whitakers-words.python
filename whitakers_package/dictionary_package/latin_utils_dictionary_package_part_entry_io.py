@@ -3,16 +3,19 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import PartOfSpeech
-from .noun_entry_io import NounEntry, NounEntryIOService
-from .verb_entry_io import VerbEntry, VerbEntryIOService
-from .adjective_entry_io import AdjectiveEntry, AdjectiveEntryIOService
-from .adverb_entry_io import AdverbEntry, AdverbEntryIOService
-from .numeral_entry_io import NumeralEntry, NumeralEntryIOService
-from .preposition_entry_io import PrepositionEntry, PrepositionEntryIOService
-from .conjunction_entry_io import ConjunctionEntry, ConjunctionEntryIOService
-from .interjection_entry_io import InterjectionEntry, InterjectionEntryIOService
+from  ..inflections_package.latin_utils_inflections_package import PartOfSpeechType
+from .latin_utils_dictionary_package_noun_entry_io import NounEntry, NounEntryIOService
+from .latin_utils_dictionary_package_verb_entry_io import VerbEntry, VerbEntryIOService
+from .latin_utils_dictionary_package_adjective_entry_io import AdjectiveEntry, AdjectiveEntryIOService
+from .latin_utils_dictionary_package_adverb_entry_io import AdverbEntry, AdverbEntryIOService
+from .latin_utils_dictionary_package_numeral_entry_io import NumeralEntry, NumeralEntryIOService
+from .latin_utils_dictionary_package_preposition_entry_io import PrepositionEntry, PrepositionEntryIOService
+from .latin_utils_dictionary_package_conjunction_entry_io import ConjunctionEntry, ConjunctionEntryIOService
+from .latin_utils_dictionary_package_interjection_entry_io import InterjectionEntry, InterjectionEntryIOService
+from .latin_utils_dictionary_package_pronoun_entry_io import PronounEntry, PronounEntryIOService
+from .latin_utils_dictionary_package_propack_entry_io import PropackEntry,PropackEntryIOService 
 
+from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
 # --- Core Data Model ---
 
 class PartEntry(BaseModel):
@@ -23,7 +26,7 @@ class PartEntry(BaseModel):
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
-    pofs: PartOfSpeech = Field(..., alias="Pofs")
+    pofs: PartOfSpeechType = Field(..., alias="Pofs")
     
     # Variant fields
     n: Optional[NounEntry] = None
@@ -32,8 +35,10 @@ class PartEntry(BaseModel):
     adv: Optional[AdverbEntry] = None
     num: Optional[NumeralEntry] = None
     prep: Optional[PrepositionEntry] = None
+    pron : Optional[PronounEntry] = None
     conj: Optional[ConjunctionEntry] = None
     interj: Optional[InterjectionEntry] = None
+    pack: Optional[PropackEntry] = None
 
 # --- Migration Service ---
 
@@ -56,43 +61,63 @@ class PartEntryIOService:
         
         # 1. Parse the Part of Speech identifier (typically first field)
         # Using a slice to simulate Part_Of_Speech_Type_IO behavior
-        pofs_str = source[0:2].strip()
-        pofs = PartOfSpeech(pofs_str) if pofs_str else PartOfSpeech.X
+        parts = get_parts_from_string(source,2,0) 
+        if ( len(parts) != 2 ) :
+            return (PartEntry(),0);
+        pofs_str =parts[0][0]
+        pofs = PartOfSpeechType(pofs_str) if pofs_str else PartOfSpeechType.X
+        # parts[1] is the first entry in the varient string which starts at 
+        # parts[1][1] - len (parts[1][0])
+
+        # next non white space
+        index = parts[1][1] - len(parts[1][0])
         
         # Segment for variant data starts after POFS
-        variant_source = source[2:]
-        last_idx = 2
+        variant_source = source[index:]
+        last_idx = index;
         
         # 2. Case-based delegation to specific POS IO services
+        print("Start of case",pofs,pofs==PartOfSpeechType.PREP)
         match pofs:
-            case PartOfSpeech.N:
+            case PartOfSpeechType.N:
                 n_entry, last = NounEntryIOService.get_from_string(variant_source)
-                return PartEntry(pofs=pofs, n=n_entry), last_idx + last
-            case PartOfSpeech.V:
+                return PartEntry(Pofs=pofs, n=n_entry), last_idx + last
+            case PartOfSpeechType.V:
                 # Note: SUPINE and VPAR also use VerbEntry data in the original engine
                 v_entry, last = VerbEntryIOService.get_from_string(variant_source)
-                return PartEntry(pofs=pofs, v=v_entry), last_idx + last
-            case PartOfSpeech.ADJ:
-                adj_entry, last = AdjectiveEntryIOService.get_from_string(variant_source)
-                return PartEntry(pofs=pofs, adj=adj_entry), last_idx + last
-            case PartOfSpeech.ADV:
-                adv_entry, last = AdverbEntryIOService.get_from_string(variant_source)
-                return PartEntry(pofs=pofs, adv=adv_entry), last_idx + last
-            case PartOfSpeech.NUM:
+                print("Making Verb entry last is ",last,last_idx)
+                return PartEntry(Pofs=pofs, v=v_entry), last_idx + last
+            case PartOfSpeechType.ADJ:
+                (adj_entry,last)  = AdjectiveEntryIOService.get(variant_source)
+                print("Creating partEntry");
+                return PartEntry(Pofs=pofs, adj=adj_entry), last_idx + last
+            case PartOfSpeechType.ADV:
+                adv_entry, last = AdverbEntryIOService.get(variant_source)
+                print("Made adv",last_idx,last);
+                return PartEntry(Pofs=pofs, adv=adv_entry), last_idx + last
+            case PartOfSpeechType.NUM:
                 num_entry, last = NumeralEntryIOService.get_from_string(variant_source)
-                return PartEntry(pofs=pofs, num=num_entry), last_idx + last
-            case PartOfSpeech.PREP:
+                return PartEntry(Pofs=pofs, num=num_entry), last_idx + last
+            case PartOfSpeechType.PREP:
                 prep_entry, last = PrepositionEntryIOService.get_from_string(variant_source)
-                return PartEntry(pofs=pofs, prep=prep_entry), last_idx + last
-            case PartOfSpeech.CONJ:
+                return  PartEntry(Pofs=pofs, prep=prep_entry), last_idx + last
+            case PartOfSpeechType.CONJ:
                 conj_entry, last = ConjunctionEntryIOService.get_from_string(variant_source)
-                return PartEntry(pofs=pofs, conj=conj_entry), last_idx + last
-            case PartOfSpeech.INTERJ:
-                int_entry, last = InterjectionEntryIOService.get_from_string(variant_source)
-                return PartEntry(pofs=pofs, interj=int_entry), last_idx + last
+                return PartEntry(Pofs=pofs, conj=conj_entry), last_idx - 1
+            case PartOfSpeechType.INTERJ:
+                int_entry= InterjectionEntryIOService.get(variant_source)
+                # we skip to the first char
+                return PartEntry(Pofs=pofs, interj=int_entry), last_idx -1
+            case PartOfSpeechType.PRON:
+                (pron_entry,last) = PronounEntryIOService.get_from_string(variant_source)
+                print(type(pron_entry))
+                return PartEntry(Pofs=pofs, pron=pron_entry), last_idx +last 
+            case PartOfSpeechType.PACK:
+                (pack_entry,last) = PropackEntryIOService.get_from_string(variant_source)
+                return PartEntry(Pofs=pofs, pack=pack_entry), last_idx +last 
             case _:
                 # Handle X, TACKON, PREFIX, SUFFIX (which have null record metadata)
-                return PartEntry(pofs=pofs), last_idx
+                return PartEntry(Pofs=pofs), last_idx
 
     @staticmethod
     def put_to_string(item: PartEntry) -> str:
@@ -105,22 +130,24 @@ class PartEntryIOService:
         
         # Appends formatted variant data based on active POFS
         match item.pofs:
-            case PartOfSpeech.N if item.n:
+            case PartOfSpeechType.N if item.n:
                 result += NounEntryIOService.put_to_string(item.n)
-            case PartOfSpeech.V if item.v:
+            case PartOfSpeechType.V if item.v:
                 result += VerbEntryIOService.put_to_string(item.v)
-            case PartOfSpeech.ADJ if item.adj:
+            case PartOfSpeechType.ADJ if item.adj:
                 result += AdjectiveEntryIOService.put_to_string(item.adj)
-            case PartOfSpeech.NUM if item.num:
+            case PartOfSpeechType.NUM if item.num:
                 result += NumeralEntryIOService.put_to_string(item.num)
-            case PartOfSpeech.ADV if item.adv:
+            case PartOfSpeechType.ADV if item.adv:
                 result += AdverbEntryIOService.put_to_string(item.adv)
-            case PartOfSpeech.PREP if item.prep:
+            case PartOfSpeechType.PREP if item.prep:
                 result += PrepositionEntryIOService.put_to_string(item.prep)
-            case PartOfSpeech.CONJ if item.conj:
+            case PartOfSpeechType.CONJ if item.conj:
                 result += ConjunctionEntryIOService.put_to_string(item.conj)
-            case PartOfSpeech.INTERJ if item.interj:
+            case PartOfSpeechType.INTERJ if item.interj:
                 result += InterjectionEntryIOService.put_to_string(item.interj)
+            case PartOfSpeechType.PRON if item.pron:
+                result += PronounEntryIOService.put_to_string(item.pron)
             case _:
                 # X, VPAR, SUPINE, etc. provide no additional entry data
                 pass
@@ -139,11 +166,11 @@ class PartEntryIOService:
         
         # Delegates to specific record IO
         match item.pofs:
-            case PartOfSpeech.N if item.n:
+            case PartOfSpeechType.N if item.n:
                 NounEntryIOService.put_to_file(file, item.n)
-            case PartOfSpeech.V if item.v:
+            case PartOfSpeechType.V if item.v:
                 VerbEntryIOService.put_to_file(file, item.v)
-            case PartOfSpeech.ADJ if item.adj:
+            case PartOfSpeechType.ADJ if item.adj:
                 AdjectiveEntryIOService.put_to_file(file, item.adj)
             # ... and so on for all parts of speech
             case _:

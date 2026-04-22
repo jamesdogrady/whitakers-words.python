@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.preface import PrefaceService as Preface
+from ..latin_utils import PrefaceService as Preface
 
 # --- Core Enumerations and Constants ---
 
@@ -23,12 +23,14 @@ class ExecutionMethod(IntEnum):
     """Mapped from Method_Type in Whitaker's system."""
     INTERACTIVE = 0
     COMMAND_LINE_INPUT = auto()
-    # Other methods as defined in the legacy spec
+    COMMAND_LINE_FILES = auto()
 
 # Whitaker's standard configuration file names
 MODE_FULL_NAME: Final[str] = "WORD.MOD"
 OUTPUT_FULL_NAME: Final[str] = "WORD.OUT"
 UNKNOWNS_FULL_NAME: Final[str] = "WORD.UNK"
+Change_Parameters_Character : Final[str]        = '#'
+Change_Language_Character : Final[str] = '~'
 
 # --- Data Models ---
 
@@ -68,11 +70,22 @@ class WordParametersService:
     Handles loading, saving, and managing runtime mode state and associated files.
     """
 
-    def __init__(self, config_dir: Optional[Path] = None):
-        self.config_dir = config_dir or Path(".")
+    def __init__(self) :
+        self.command_line_string = ""
+        self.config_dir = Path(".")
         self.words_mode = WordParameters()
-        self.output_file: Optional[TextIO] = None
-        self.unknowns_file: Optional[TextIO] = None
+        self.output_file  = None
+        self.unknowns_file = None
+
+    def set_args(self,args:List[str] = None) :
+        self.command_line_string = ""
+        if len(args) == 0 :
+            self.mode=ExecutionMethod.INTERACTIVE
+        elif ( len(args) == 1 )  :
+            self.mode=ExecutionMethod.COMMAND_LINE_FILES
+        else:
+            self.mode = ExecutionMethod.COMMAND_LINE_INPUT
+            self.command_line_string = args[1]
 
     def get_modes(self) -> None:
         """
@@ -105,11 +118,12 @@ class WordParametersService:
             line = "".join(['T' if flag else 'F' for flag in self.words_mode.flags])
             f.write(line)
 
-    def initialize(self, method: ExecutionMethod) -> None:
+    def initialize(self ) -> None:
         """
         Implementation of Initialize_Word_Parameters.
         Coordinates mode loading and file handle creation.
         """
+        method=self.mode
         # 1. Handle Mode File
         try:
             self.get_modes()

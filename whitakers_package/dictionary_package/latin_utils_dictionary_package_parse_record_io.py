@@ -1,16 +1,18 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
+from .latin_utils_dictionary_package import  ParseRecord
+from .latin_utils_dictionary_package import  DictionaryKind
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .dictionary_package import (
-    ParseRecord, 
-    MAX_STEM_SIZE, 
-    DictionaryKind,
-    MNPC_TYPE,
-    NULL_PARSE_RECORD
-)
-from .inflections_package import InflectionRecord
+from  ..inflections_package.latin_utils_inflections_package  import MAX_STEM_SIZE,InflectionRecord
+
+#from .dictionary_package import (
+#    MAX_STEM_SIZE, 
+#    MNPC_TYPE,
+#    NULL_PARSE_RECORD
+#)
+
 
 # --- Logic Implementation ---
 

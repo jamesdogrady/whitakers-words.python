@@ -4,12 +4,15 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.inflections_package import (
-    DictionaryEntry, PartEntry, AgeType, AreaType, GeoType,
-    FrequencyType, SourceType, MAX_STEM_SIZE, MAX_MEANING_SIZE,
+from ..inflections_package import (
+    DictionaryEntry,  AgeType, 
+    FrequencyType,  MAX_STEM_SIZE, MAX_MEANING_SIZE,
     NullDictionaryEntry
 )
-from .latin_utils.strings_package import StringsPackage
+from ..dictionary_package import (
+            AreaType,GeoType,SourceType,PartEntry
+)
+from ..latin_utils import StringsPackage
 
 # --- Constants ---
 
@@ -146,4 +149,4 @@ class ListDictService:
 
 if __name__ == "__main__":
     service = ListDictService()
-    service.run()j
+    service.run()

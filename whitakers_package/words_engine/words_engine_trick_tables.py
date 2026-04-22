@@ -5,12 +5,12 @@ from pydantic import BaseModel, Field, ConfigDict
 
 
 class TricksException(Exception):
-    """Exception raised for invalid trick table lookups[cite: 9633, 9664]."""
+    """Exception raised for invalid trick table lookups#[cite: 9633, 9664]."""
     pass
 
 
 class TrickClass(Enum):
-    """Expert migration of Trick_Class enumeration[cite: 9633, 9664]."""
+    """Expert migration of Trick_Class enumeration#[cite: 9633, 9664]."""
     TC_FLIP_FLOP = "TC_Flip_Flop"
     TC_FLIP = "TC_Flip"
     TC_INTERNAL = "TC_Internal"
@@ -19,7 +19,7 @@ class TrickClass(Enum):
 
 class Trick(BaseModel):
     """
-    Expert migration of the Trick variant record [cite: 9634-9639, 9665-9670].
+    Expert migration of the Trick variant record #[cite: 9634-9639, 9665-9670].
     Maintains the structural logic of the Ada source using optional fields for variants.
     """
     model_config = ConfigDict(validate_assignment=True)
@@ -37,7 +37,7 @@ class Trick(BaseModel):
     s1: str = Field(default="", alias="S1")
 
 
-# Constants for Any_Tricks and Mediaeval_Tricks [cite: 9643-9650, 9674-9681]
+# Constants for Any_Tricks and Mediaeval_Tricks #[cite: 9643-9650, 9674-9681]
 ANY_TRICKS: Final[List[Trick]] = [
     Trick(Op=TrickClass.TC_INTERNAL, I1="ae", I2="e"),
     Trick(Op=TrickClass.TC_INTERNAL, I1="bul", I2="bol"),
@@ -83,7 +83,7 @@ MEDIAEVAL_TRICKS: Final[List[Trick]] = [
     Trick(Op=TrickClass.TC_INTERNAL, I1="t", I2="th"),
 ]
 
-# Character-specific Trick Tables [cite: 9693-9713]
+# Character-specific Trick Tables #[cite: 9693-9713]
 _TRICKS_MAP: Dict[str, List[Trick]] = {
     'a': [
         Trick(Op=TrickClass.TC_FLIP_FLOP, FF1="adgn", FF2="agn"),
@@ -167,7 +167,7 @@ _TRICKS_MAP: Dict[str, List[Trick]] = {
     'z': [Trick(Op=TrickClass.TC_FLIP, FF3="z", FF4="di")],
 }
 
-# Slur Tricks Tables [cite: 9732-9738]
+# Slur Tricks Tables #[cite: 9732-9738]
 _SLUR_TRICKS_MAP: Dict[str, List[Trick]] = {
     'a': [
         Trick(Op=TrickClass.TC_FLIP_FLOP, FF1="abs", FF2="aps"),
@@ -200,13 +200,13 @@ _SLUR_TRICKS_MAP: Dict[str, List[Trick]] = {
 
 
 def member(needle: str, haystack: List[str]) -> bool:
-    """Expert migration of the Member function [cite: 9688-9689]."""
+    """Expert migration of the Member function #[cite: 9688-9689]."""
     return needle in haystack
 
 
 def common_prefix(s: str) -> bool:
     """
-    Expert migration of Common_Prefix [cite: 9689-9692].
+    Expert migration of Common_Prefix #[cite: 9689-9692].
     Rejects common prefixes that might confuse the engine.
     """
     common_prefixes: Final[List[str]] = [
@@ -218,7 +218,7 @@ def common_prefix(s: str) -> bool:
 
 def get_tricks_table(c: str) -> List[Trick]:
     """
-    Expert migration of Get_Tricks_Table [cite: 9673, 9714-9731].
+    Expert migration of Get_Tricks_Table #[cite: 9673, 9714-9731].
     Uses a dictionary lookup to maintain logic parity with O(1) performance.
     """
     char = c.lower()
@@ -229,7 +229,7 @@ def get_tricks_table(c: str) -> List[Trick]:
 
 def get_slur_tricks_table(c: str) -> List[Trick]:
     """
-    Expert migration of Get_Slur_Tricks_Table [cite: 9673, 9739-9746].
+    Expert migration of Get_Slur_Tricks_Table #[cite: 9673, 9739-9746].
     """
     char = c.lower()
     if char in _SLUR_TRICKS_MAP:
@@ -241,14 +241,14 @@ def get_slur_tricks_table(c: str) -> List[Trick]:
 
 # 1. Variant Records: Ada's variant records (records with discriminants) were migrated 
 #    to a Pydantic model with optional fields. This satisfies the "Data Integrity" 
-#    requirement while allowing Pythonic instantiation [cite: 9634-9639, 9665-9670].
+#    requirement while allowing Pythonic instantiation #[cite: 9634-9639, 9665-9670].
 # 2. Performance: The case statements in Ada were replaced with dictionaries (_TRICKS_MAP 
 #    and _SLUR_TRICKS_MAP) for O(1) character-based lookups, maintaining logic 
-#    parity while improving efficiency in Python [cite: 9714-9731, 9739-9746].
+#    parity while improving efficiency in Python #[cite: 9714-9731, 9739-9746].
 # 3. String Handling: Ada's Unbounded_String and the "+" renaming were abstracted. 
 #    Since Python strings are natively dynamic and unbounded, direct string 
-#    operations were used for logic parity[cite: 9641, 9672].
+#    operations were used for logic parity#[cite: 9641, 9672].
 # 4. Error Handling: The Ada Tricks_Exception was mapped to a custom Python 
-#    TricksException class[cite: 9633, 9664, 9731, 9746].
+#    TricksException class#[cite: 9633, 9664, 9731, 9746].
 # 5. Type Safety: Strict typing and Pydantic validation ensure that fields like 'max_val' 
-#    maintain integer integrity as required by the legacy codebase[cite: 9634, 9665].
+#    maintain integer integrity as required by the legacy codebase#[cite: 9634, 9665].

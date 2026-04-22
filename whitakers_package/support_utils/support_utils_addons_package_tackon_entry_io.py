@@ -3,8 +3,7 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import StemType
-from .stem_type_io import StemTypeIOService
+from ..inflections_package import StemType,StemTypeIOService,NullStemType
 
 # --- Core Data Model ---
 
@@ -16,7 +15,7 @@ class TackonEntry(BaseModel):
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
     # In the Ada source, Tackon_Entry is characterized by a single 'Base' field.
-    base: StemType = Field(default_factory=StemType)
+    base: StemType = Field(default=NullStemType)
 
 
 # --- Migration Service ---

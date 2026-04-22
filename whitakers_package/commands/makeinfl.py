@@ -5,12 +5,13 @@ from pathlib import Path
 import functools
 
 # --- Dependencies (Simulated from previously migrated modules) ---
-from .latin_utils.inflections_package import (
-    InflectionRecord, NullInflectionRecord, MAX_ENDING_SIZE, 
-    PartOfSpeechType, NullEndingRecord
+from ..inflections_package import (
+    InflectionRecord,InflectionRecordIOService, NullInflectionRecord, MAX_ENDING_SIZE, 
+    PartOfSpeechType
 )
-from .latin_utils.strings_package import StringsPackage
-from .support_utils.addons_package import AddonsService, PrefixItem, SuffixItem
+
+from ..latin_utils import StringsPackage
+from ..support_utils import  PrefixItem, SuffixItem
 
 # --- Exceptions ---
 
@@ -68,6 +69,7 @@ class MakeinflService:
         2. Suffix (Reversed, then alphabetic)
         3. Part of Speech (Ascending)
         """
+        print("COMPARE",type(l),type(r))
         # 1. Ending Size
         if l.ending.size < r.ending.size: return -1
         if l.ending.size > r.ending.size: return 1
@@ -116,14 +118,15 @@ class MakeinflService:
         try:
             with open(path, "r", encoding="ascii") as f:
                 for line in f:
-                    if not line.strip() or line.startswith("--"):
+                    line = line.strip();
+                    if not line or line.startswith("--"):
                         continue
                     
                     # Logic: Replicate Inflection_Record_IO.Get
                     # This assumes a parser for the fixed-width/delimiter INFLECTS.LAT format
-                    # ir = InflectionRecordParser.parse(line)
-                    # self.lel_array.append(ir)
-                    pass
+                    print(line)
+                    ir, _ = InflectionRecordIOService.get_from_string(line)
+                    self.lel_array.append(ir)
         except Exception as e:
             raise InflectionProcessingError(f"Error reading {path}: {e}")
 

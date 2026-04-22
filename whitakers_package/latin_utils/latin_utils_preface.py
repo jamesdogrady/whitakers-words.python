@@ -17,7 +17,7 @@ class PrefaceService:
     """
     Expert migration of Latin_Utils.Preface to Python 3.12+.
     Provides a controlled output stream for dictionary headers and metadata reports,
-    allowing for silence based on configuration [cite: 5384-5386].
+    allowing for silence based on configuration #[cite: 5384-5386].
     """
 
     # Global configuration instance (Default)
@@ -55,8 +55,9 @@ class PrefaceService:
     def put_line(item: str) -> None:
         """
         Implementation of procedure Put_Line (Item : String).
-        Writes a string followed by a newline[cite: 5385].
+        Writes a string followed by a newline#[cite: 5385].
         """
+        print("put line",PrefaceService._config.suppress_preface,item)
         if not PrefaceService._config.suppress_preface:
             print(item)
 
@@ -64,7 +65,7 @@ class PrefaceService:
     def new_line(spacing: int = 1) -> None:
         """
         Implementation of procedure New_Line (Spacing : Ada.Text_IO.Positive_Count := 1).
-        Outputs the specified number of line breaks[cite: 5385].
+        Outputs the specified number of line breaks#[cite: 5385].
         """
         if not PrefaceService._config.suppress_preface:
             if spacing > 0:
@@ -75,7 +76,7 @@ class PrefaceService:
     def put_int(item: int, width: Optional[int] = None) -> None:
         """
         Implementation of procedure Put (Item : Integer; Width : Ada.Text_IO.Field).
-        Writes an integer with optional right-justified padding[cite: 5386].
+        Writes an integer with optional right-justified padding#[cite: 5386].
         """
         if not PrefaceService._config.suppress_preface:
             if width and width > 0:

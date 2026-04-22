@@ -28,9 +28,9 @@ class TackonRecordIOService:
     def get_from_string(source: str) -> Tuple[TackonRecord, int]:
         """
         Implementation of procedure Get (Source : String; Target : out Tackon_Record; Last : out Integer).
-        Returns a null record and indicates that no characters were consumed [cite: 1123-1124].
+        Returns a null record and indicates that no characters were consumed #[cite: 1123-1124].
         """
-        # Ada: Target := Null_Tackon_Record; Last := Source'First - 1; [cite: 1123-1124]
+        # Ada: Target := Null_Tackon_Record; Last := Source'First - 1; #[cite: 1123-1124]
         # In Python, we return the record and the offset 0 to signify no consumption.
         return TackonRecord(), 0
 
@@ -38,7 +38,7 @@ class TackonRecordIOService:
     def put_to_string(length: int = 20) -> str:
         """
         Implementation of procedure Put (Target : out String; Item : in Tackon_Record).
-        Returns a space-filled string to maintain column alignment in report files [cite: 1124-1125].
+        Returns a space-filled string to maintain column alignment in report files #[cite: 1124-1125].
         """
         # Ada: Target := (others => ' '); 
         # Standard record width for these inflection blocks is typically 20 characters.
@@ -48,9 +48,9 @@ class TackonRecordIOService:
     def put_to_file(file: TextIO, item: TackonRecord) -> None:
         """
         Implementation of procedure Put (File : File_Type; Item : in Tackon_Record).
-        In the Ada source, this is a null operation [cite: 1121-1122].
+        In the Ada source, this is a null operation #[cite: 1121-1122].
         """
-        # Ada: procedure Put is null; [cite: 1121-1122]
+        # Ada: procedure Put is null; #[cite: 1121-1122]
         pass
 
 # --- Public API Stub (.pyi equivalent) ---

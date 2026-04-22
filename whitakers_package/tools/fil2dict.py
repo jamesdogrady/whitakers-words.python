@@ -5,10 +5,9 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.strings_package import StringsPackage
-from .latin_utils.inflections_package import DictionaryEntry, NullDictionaryEntry
-from .latin_utils.latin_file_names import Dict_File_Name, Dict_Line_Name
-from .latin_utils.dictionary_package import DictionaryEntryIOService, DictIOService
+from .latin_utils  import StringsPackage
+from .latin_utils import Dict_File_Name, Dict_Line_Name
+ffrom ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import NullDictionaryEntry ,DictionaryEntry,DictionaryEntryIOService
 
 # --- Exceptions ---
 
@@ -25,7 +24,7 @@ class InvalidDictionaryKindError(Fil2DictError):
 class DictionaryKind(Enum):
     """
     Expert migration of Dictionary_Kind.
-    Defines the types of dictionary files processed by Whitaker's engine [cite: 5313-5314, 5318-5319].
+    Defines the types of dictionary files processed by Whitaker's engine #[cite: 5313-5314, 5318-5319].
     """
     XXX = auto()
     GENERAL = auto()
@@ -40,7 +39,7 @@ class DictionaryKind(Enum):
 class Fil2DictService:
     """
     Expert migration of the Fil2dict Ada procedure to Python 3.12+.
-    Reconstructs a DICTLINE (text format) from a binary DICTFILE [cite: 5314-5323].
+    Reconstructs a DICTLINE (text format) from a binary DICTFILE #[cite: 5314-5323].
     """
 
     def __init__(self):
@@ -49,7 +48,7 @@ class Fil2DictService:
 
     def get_user_choice(self) -> DictionaryKind:
         """
-        Implementation of the interactive dictionary selection logic [cite: 5317-5320].
+        Implementation of the interactive dictionary selection logic #[cite: 5317-5320].
         """
         print("Takes a DICTFILE.D_K and reconstructs the DICTLINE.D_K it came from")
         prompt = "What dictionary to list, GENERAL or SPECIAL (Reply G or S) => "
@@ -72,7 +71,7 @@ class Fil2DictService:
 
     def run(self) -> None:
         """
-        Main execution loop for binary-to-text reconstruction [cite: 5321-5322].
+        Main execution loop for binary-to-text reconstruction #[cite: 5321-5322].
         """
         # 1. Selection logic
         self.d_k = self.get_user_choice()
@@ -91,7 +90,7 @@ class Fil2DictService:
             with open(input_filename, "rb") as dictfile, open(output_filename, "w", encoding="ascii") as dictline:
                 while True:
                     # Logic: Read binary Dictionary_Entry record 
-                    self.de = DictIOService.read_entry(dictfile)
+                    self.de = DictionaryEntryIOService.read_entry(dictfile)
                     if self.de is None:  # Replicates 'while not End_Of_File'
                         break
                     

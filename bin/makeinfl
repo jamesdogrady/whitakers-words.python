@@ -1,0 +1,1 @@
+python3 -m whitakers_package.commands.makeinfl $@

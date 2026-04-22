@@ -3,8 +3,7 @@ from typing import Final, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import StemType, StemKeyType
-from .stem_type_io import StemTypeIOService
+from ..inflections_package import StemType, StemKeyType,StemTypeIOService,NullStemType
 
 # --- Core Data Model ---
 
@@ -15,9 +14,9 @@ class SuffixEntry(BaseModel):
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
-    root: StemType = Field(default_factory=StemType)
+    root: StemType = Field(default=NullStemType)
     root_key: StemKeyType = Field(default=0)
-    target: StemType = Field(default_factory=StemType)
+    target: StemType = Field(default=NullStemType)
     target_key: StemKeyType = Field(default=0)
 
 

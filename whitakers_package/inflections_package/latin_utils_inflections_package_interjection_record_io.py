@@ -11,7 +11,7 @@ class InterjectionRecord(BaseModel):
     
     In Whitaker's WORDS system, interjections (like conjunctions) are null records 
     because they do not inflect and thus require no internal state storage for 
-    case, number, or gender [cite: 3003-3004].
+    case, number, or gender #[cite: 3003-3004].
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
@@ -28,9 +28,9 @@ class InterjectionRecordIOService:
     def get_from_string(source: str) -> Tuple[InterjectionRecord, int]:
         """
         Implementation of procedure Get (Source : String; Target : out Interjection_Record; Last : out Integer).
-        Returns a null record and indicates that no characters were consumed [cite: 3009-3010].
+        Returns a null record and indicates that no characters were consumed #[cite: 3009-3010].
         """
-        # Ada: Target := Null_Interjection_Record; Last := Source'First - 1; [cite: 3009-3010]
+        # Ada: Target := Null_Interjection_Record; Last := Source'First - 1; #[cite: 3009-3010]
         # In Python, we return the record and the offset 0 to signify no consumption.
         return InterjectionRecord(), 0
 
@@ -48,9 +48,9 @@ class InterjectionRecordIOService:
     def put_to_file(file: TextIO, item: InterjectionRecord) -> None:
         """
         Implementation of procedure Put (File : File_Type; Item : in Interjection_Record).
-        In the Ada source, this is a null operation [cite: 3007-3008].
+        In the Ada source, this is a null operation #[cite: 3007-3008].
         """
-        # Ada: procedure Put is null; [cite: 3007-3008]
+        # Ada: procedure Put is null; #[cite: 3007-3008]
         pass
 
 # --- Public API Stub (.pyi equivalent) ---

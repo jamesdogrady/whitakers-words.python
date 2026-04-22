@@ -4,20 +4,20 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator
 from pathlib import Path
 
 # --- Dependencies (Simulated from previously migrated modules) ---
-from .latin_utils.inflections_package import (
+from ..inflections_package import (
     PartOfSpeechType, 
     FrequencyType, 
-    DictionaryKind
 )
+from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
 
 # --- Core Constants and Subtypes ---
 
-# Fixed-width sizes for English word metadata [cite: 5504-5505, 5531-5532]
-EWORD_SIZE: Final[int] = 24
+# Fixed-width sizes for English word metadata #[cite: 5504-5505, 5531-5532]
+EWORD_SIZE: Final[int] = 38
 AUX_WORD_SIZE: Final[int] = 12
 LINE_NUMBER_WIDTH: Final[int] = 10
 PRIORITY_WIDTH: Final[int] = 3
-NWIDTH: Final[int] = 5  # For numeric segments semi, kind, rank [cite: 5552]
+NWIDTH: Final[int] = 5  # For numeric segments semi, kind, rank #[cite: 5552]
 
 class PriorityType(int):
     """Expert migration of Priority_Type range 0 .. 99."""
@@ -32,7 +32,7 @@ class PriorityType(int):
 class EwdsRecord(BaseModel):
     """
     Expert migration of Ewds_Record.
-    Represents an entry in the English-to-Latin mapping database [cite: 5509-5511, 5536-5538].
+    Represents an entry in the English-to-Latin mapping database #[cite: 5509-5511, 5536-5538].
     """
     model_config = ConfigDict(validate_assignment=True)
 
@@ -48,11 +48,11 @@ class EwdsRecord(BaseModel):
     @field_validator("w", "aux")
     @classmethod
     def pad_string_fields(cls, v: str, info) -> str:
-        """Ensures string fields maintain fixed-width parity via space padding[cite: 5600, 5629]."""
+        """Ensures string fields maintain fixed-width parity via space padding#[cite: 5600, 5629]."""
         target_size = EWORD_SIZE if info.field_name == "w" else AUX_WORD_SIZE
         return v.ljust(target_size)[:target_size]
 
-# Null record constant [cite: 5511, 5538]
+# Null record constant #[cite: 5511, 5538]
 NULL_EWDS_RECORD: Final[EwdsRecord] = EwdsRecord()
 
 
@@ -61,11 +61,11 @@ NULL_EWDS_RECORD: Final[EwdsRecord] = EwdsRecord()
 class EnglishSupportService:
     """
     Expert migration of Words_Engine.English_Support_Package logic.
-    Handles I/O and state management for the English dictionary lookup[cite: 5504, 5531].
+    Handles I/O and state management for the English dictionary lookup#[cite: 5504, 5531].
     """
 
     def __init__(self):
-        # Global state migrated to instance attributes [cite: 5517, 5544]
+        # Global state migrated to instance attributes #[cite: 5517, 5544]
         self.english_dictionary_available: List[bool] = [False] * 11
         self.number_of_ewords: int = 0
 
@@ -73,7 +73,7 @@ class EnglishSupportService:
     def get_from_string(source: str) -> Tuple[EwdsRecord, int]:
         """
         Implementation of Ewds_Record_Io.Get (S : String; P : out Ewds_Record; Last : out Integer).
-        Parses a fixed-width string segment[cite: 5515, 5542].
+        Parses a fixed-width string segment#[cite: 5515, 5542].
         """
         # Whitaker's fixed-width consumption logic
         low = 0
@@ -89,37 +89,36 @@ class EnglishSupportService:
         # 3. Line Number (10)
         n = int(source[low : low + LINE_NUMBER_WIDTH].strip() or 0)
         low += LINE_NUMBER_WIDTH + 1
-        
+
+        parts = get_parts_from_string(source,5,low) 
+        if ( not parts ) :
+            return(EwdsRecord(),low)
         # 4. Part of Speech (Enum Width)
-        pofs_segment = source[low : low + 3].strip()
+        pofs_segment = parts[0][0]
         pofs = PartOfSpeechType(pofs_segment) if pofs_segment else PartOfSpeechType.X
-        low += 4
+        low = parts[0][1]
         
         # 5. Frequency (Enum Width)
-        freq_segment = source[low : low + 3].strip()
+        freq_segment = parts[1][0]
         freq = FrequencyType(freq_segment) if freq_segment else FrequencyType.X
-        low += 4
         
-        # 6. Numeric metadata fields (using NWIDTH=5) [cite: 5552]
-        semi = int(source[low : low + NWIDTH].strip() or 0)
-        low += NWIDTH + 1
+        # 6. Numeric metadata fields (using NWIDTH=5) #[cite: 5552]
+        semi = parts[2][0]
         
-        kind = int(source[low : low + NWIDTH].strip() or 0)
-        low += NWIDTH + 1
+        kind = int(parts[3][0])
         
-        rank = int(source[low : low + NWIDTH].strip() or 0)
-        last = low + NWIDTH
+        rank = int(parts[4][0])
 
         return EwdsRecord(
             w=w, aux=aux, n=n, pofs=pofs, 
             freq=freq, semi=semi, kind=kind, rank=rank
-        ), last
+        ), parts[4][1]
 
     @staticmethod
     def put_to_string(item: EwdsRecord) -> str:
         """
         Implementation of Ewds_Record_Io.Put (S : out String; P : in Ewds_Record).
-        Serializes a record into Whitaker's fixed-width string format[cite: 5516, 5543].
+        Serializes a record into Whitaker's fixed-width string format#[cite: 5516, 5543].
         """
         # Building segments with spacers mimicking Ada body logic
         segments = [
@@ -137,7 +136,7 @@ class EnglishSupportService:
     def write_to_file(self, file: TextIO, item: EwdsRecord) -> None:
         """
         Implementation of procedure Put (F : File_Type; P : in Ewds_Record).
-        Writes formatted entry with spacers to a text stream[cite: 5514, 5541].
+        Writes formatted entry with spacers to a text stream#[cite: 5514, 5541].
         """
         file.write(self.put_to_string(item) + "\n")
 

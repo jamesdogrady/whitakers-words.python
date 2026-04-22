@@ -3,23 +3,24 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import (
-    DeclensionRecord, 
+from .latin_utils_inflections_package import (
     CaseType, 
     NumberType, 
     GenderType
 )
+from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
+from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
 
 # --- Core Data Model ---
 
 class PronounRecord(BaseModel):
     """
     Expert migration of the Pronoun_Record from Ada to Python 3.12+.
-    Represents the full inflectional identity of a Latin pronoun instance [cite: 2663-2664].
+    Represents the full inflectional identity of a Latin pronoun instance #[cite: 2663-2664].
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
-    declension: DeclensionRecord = Field(default_factory=DeclensionRecord, alias="decl")
+    declension: DecnRecord = Field(default_factory=DecnRecord, alias="decl")
     case: CaseType = Field(default=CaseType.X, alias="of_case")
     number: NumberType = Field(default=NumberType.X)
     gender: GenderType = Field(default=GenderType.X)
@@ -29,7 +30,7 @@ class PronounRecord(BaseModel):
 class PronounRecordIOService:
     """
     Migration of the Pronoun_Record_IO package body.
-    Handles fixed-width parsing and formatting for pronoun inflection metadata[cite: 2649, 2662].
+    Handles fixed-width parsing and formatting for pronoun inflection metadata#[cite: 2649, 2662].
     """
 
     # Field widths matching legacy IO packages to ensure bit-parity with INFLECT.LAT
@@ -44,41 +45,41 @@ class PronounRecordIOService:
         Implementation of procedure Get (Source : String; Target : out Pronoun_Record; Last : out Integer).
         Sequentially parses declension, case, number, and gender fields .
         """
-        # Note: Ada logic tracks a 'Low' offset through the string buffer [cite: 2672-2673].
+          # 1. Parse Conjugation (Mapped to DecnRecord) #[cite: 2468]
+        con, low = DecnRecordIOService.get_from_string(source)
         
-        # 1. Parse Declension Record (typically 2 chars)
-        # Decn_Record_IO.Get (Source (Low + 1 .. Source'Last), Target.Decl, Low); [cite: 2673]
-        decl_segment = source[0:2]
+        # 2. Skip Spacer and Parse Case #[cite: 2469]
+        parts = get_parts_from_string(source,3,low)
+        if ( len(parts) != 3 ) :
+            return(VparRecord(),low)
+        case_segment = parts[0][0]
+        case = CaseType((case_segment)) 
         
-        # 2. Skip Spacer and Parse Case [cite: 2673-2674]
-        # Low := Low + 1;
-        case_segment = source[3:5].strip()
+        # 3. Skip Spacer and Parse Number #[cite: 2470]
+        num_segment = parts[1][0]
+        number = NumberType(num_segment) 
         
-        # 3. Skip Spacer and Parse Number [cite: 2674-2675]
-        # Low := Low + 1;
-        num_segment = source[6:8].strip()
-        
-        # 4. Skip Spacer and Parse Gender [cite: 2675-2676]
-        # Low := Low + 1;
-        gend_segment = source[9:11].strip()
+        # 4. Skip Spacer and Parse Gender #[cite: 2471]
+        gend_segment = parts[2][0]
+        gender = GenderType(gend_segment) if gend_segment else GenderType.X
 
         # Construct record. Conversion/Enum lookup assumes standard Whitaker integer codes.
         target = PronounRecord(
-            # declension=DeclensionRecordIOService.get_from_string(decl_segment),
-            case=CaseType(int(case_segment)) if case_segment.isdigit() else CaseType.X,
-            number=NumberType(int(num_segment)) if num_segment.isdigit() else NumberType.X,
-            gender=GenderType(gend_segment) if gend_segment else GenderType.X
+            # declension=DecnRecordIOService.get_from_string(decl_segment),
+            case=CaseType(case_segment) ,
+            number=NumberType(num_segment) ,
+            gender=GenderType(gend_segment) 
         )
 
-        return target, 11 [cite: 2676]
+        return target, parts[2][1]
 
     @staticmethod
     def put_to_string(item: PronounRecord, buffer_length: int = 20) -> str:
         """
         Implementation of procedure Put (Target : out String; Item : in Pronoun_Record).
-        Serializes a PronounRecord into a fixed-width segment with space delimiters [cite: 2677-2686].
+        Serializes a PronounRecord into a fixed-width segment with space delimiters #[cite: 2677-2686].
         """
-        # Replicates sequential field + space assignment [cite: 2678-2684]
+        # Replicates sequential field + space assignment #[cite: 2678-2684]
         parts = [
             f"{item.declension.to_string():<{PronounRecordIOService.DECN_WIDTH}}",
             f"{item.case.value:>{PronounRecordIOService.CASE_WIDTH}}",
@@ -86,7 +87,7 @@ class PronounRecordIOService:
             f"{item.gender.value:>{PronounRecordIOService.GEND_WIDTH}}"
         ]
         
-        # Assemble with single spaces [cite: 2680, 2681, 2683]
+        # Assemble with single spaces #[cite: 2680, 2681, 2683]
         result = " ".join(parts)
         
         # Fill remainder of string with spaces 
@@ -97,9 +98,9 @@ class PronounRecordIOService:
     def put_to_file(file: TextIO, item: PronounRecord) -> None:
         """
         Implementation of procedure Put (File : File_Type; Item : in Pronoun_Record).
-        Writes formatted pronoun metadata directly to a file stream [cite: 2668-2670].
+        Writes formatted pronoun metadata directly to a file stream #[cite: 2668-2670].
         """
-        # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... [cite: 2668-2669]
+        # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... #[cite: 2668-2669]
         file.write(f"{item.declension.to_string()} ")
         file.write(f"{item.case.value:>{PronounRecordIOService.CASE_WIDTH}} ")
         file.write(f"{item.number.value:>{PronounRecordIOService.NUM_WIDTH}} ")

@@ -1,24 +1,26 @@
 from __future__ import annotations
-import asyncio
 from typing import Final, List, Optional, TextIO
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .dictionary_package import (
-    DictionaryEntry, 
-    DictionaryKind, 
-    PartEntry, 
-    TranslationRecord,
-    DictionaryIO,
-    NULL_STEM_TYPE,
+from ..inflections_package.latin_utils_inflections_package import  (
+    NullStemType,
     MAX_STEM_SIZE,
-    MAX_MEANING_SIZE,
-    VerbEntry
+    DecnRecord,
+    MAX_MEANING_SIZE
 )
-from .latin_file_names import LatinFileNameManager
-from .line_stuff import LineStuffService
-from .strings_package import StringsService
+from ..dictionary_package import (
+    DictionaryKind, 
+    VerbEntry,
+    PartEntry, 
+    PartEntryIOService,
+)
+from ..support_utils import LineStuffService
+from ..latin_utils import StringsPackage
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry,DictionaryEntryIOService
+from ..dictionary_package.latin_utils_dictionary_package_translation_record_io import TranslationRecord,TranslationRecordIOService
+from ..inflections_package.latin_utils_inflections_package_stem_type_io import StemTypeIOService
 
 # --- Constants & Offsets ---
 # Precise character offsets derived from the Ada fixed-width parsing logic
@@ -45,12 +47,12 @@ class MakeDictService:
     def __init__(self, porting: bool = True):
         # Maps to the PORTING boolean constant in the Ada body
         self.porting: bool = porting 
-        self.fn_manager = LatinFileNameManager()
-        self.dict_io = DictionaryIO()
-        self.strings_service = StringsService()
+        #self.fn_manager = LatinFileNameManager()
+        self.dict_file=None
+        self.strings_service = StringsPackage()
         self.line_service = LineStuffService()
 
-    async def run(self) -> None:
+    def run(self) -> None:
         """
         Main execution logic for the MAKEDICT procedure.
         Handles interactive selection, file management, and record processing.
@@ -61,18 +63,24 @@ class MakeDictService:
         
         # Interactive selection mapping to the Choice variable logic
         choice = input("What dictionary to list, GENERAL or SPECIAL (Reply G or S) => ").strip().upper()
+        suffix = ""
         if choice.startswith('G'):
-            d_k = DictionaryKind.GENERAL
+            d_k = DictionaryKind.General
+            suffix="GEN"
         elif choice.startswith('S'):
-            d_k = DictionaryKind.SPECIAL
+            d_k = DictionaryKind.Special
+            suffix="SPECIAL"
         else:
             print("No such dictionary")
             return
 
         # System-dependent file naming
-        input_name = self.fn_manager.add_file_name_extension("DICTLINE", d_k.name)
-        dict_file_name = self.fn_manager.add_file_name_extension("DICTFILE", d_k.name)
-        stem_list_name = self.fn_manager.add_file_name_extension("STEMLIST", d_k.name)
+        #input_name = self.fn_manager.add_file_name_extension("DICTLINE", d_k.name)
+        #dict_file_name = self.fn_manager.add_file_name_extension("DICTFILE", d_k.name)
+        #stem_list_name = self.fn_manager.add_file_name_extension("STEMLIST", d_k.name)
+        input_name = "DICTLINE." + suffix
+        dict_file_name = "DICTFILE." + suffix
+        stem_list_name = "STEMLIST." + suffix
 
         j: int = 0  # Record counter (DICT_IO.COUNT)
 
@@ -83,7 +91,8 @@ class MakeDictService:
 
             with open(input_name, "r", encoding="utf-8") as input_file:
                 # Open binary DICTFILE for direct record writing
-                async with self.dict_io.open_for_write(dict_file_name) as dict_file:
+                #async with self.dict_io.open_for_write(dict_file_name) as dict_file:
+                with open(dict_file_name,"w") as dict_file:
                     
                     stem_list: Optional[TextIO] = None
                     if not self.porting:
@@ -100,22 +109,25 @@ class MakeDictService:
                             entry = self._parse_line(line)
                             
                             # Ada: DICT_IO.WRITE(DICT_FILE(D_K), DE, J);
-                            await dict_file.write_record(entry, j)
+                            #await dict_file.write(entry, j)
+                            print("Got Entry:",entry);
+                            dict_file.write(DictionaryEntryIOService.put_to_string(entry)+ "\n")
 
                             if stem_list:
-                                await self._write_to_stem_list(stem_list, entry, j)
+                                self._write_to_stem_list(stem_list, entry, j)
 
                         except Exception as e:
                             print(f"Exception at record {j}: {e}")
                             print(f"Line content: {line.strip()}")
 
                     # --- Special Logic for ESSE (Verb 'to be') ---
-                    if d_k == DictionaryKind.GENERAL:
+                    if d_k == DictionaryKind.General:
                         j += 1
                         esse_entry = self._create_esse_entry()
-                        await dict_file.write_record(esse_entry, j)
+                        #await dict_file.write_record(esse_entry, j)
+                        dict_file.write(esse_entry)
                         if stem_list:
-                            await self._write_to_stem_list(stem_list, esse_entry, j)
+                            self._write_to_stem_list(stem_list, esse_entry, j)
 
                     if stem_list:
                         stem_list.close()
@@ -131,41 +143,47 @@ class MakeDictService:
         Uses the exact offsets defined by the Ada START_STEM constants.
         """
         # Slicing logic to capture stems and parts
-        stems = [
-            line[START_STEM_1 : START_STEM_1 + MAX_STEM_SIZE],
-            line[START_STEM_2 : START_STEM_2 + MAX_STEM_SIZE],
-            line[START_STEM_3 : START_STEM_3 + MAX_STEM_SIZE],
-            line[START_STEM_4 : START_STEM_4 + MAX_STEM_SIZE],
-        ]
+        stem1,last = StemTypeIOService.get_from_string(line[START_STEM_1 : START_STEM_1 + MAX_STEM_SIZE])
+        stem2,last= StemTypeIOService.get_from_string(line[START_STEM_2 : START_STEM_2 + MAX_STEM_SIZE])
+        stem3,last =  StemTypeIOService.get_from_string(line[START_STEM_3 : START_STEM_3 + MAX_STEM_SIZE])
+        stem4,last =     StemTypeIOService.get_from_string(line[START_STEM_4 : START_STEM_4 + MAX_STEM_SIZE])
+        stems = [ stem1,stem2,stem3,stem4 ]
+        print("HERE",line)
 
-        part = PartEntry.from_string(line[START_PART:])
-        tran = TranslationRecord.from_string(line[START_PART + 15:])
-        meaning = line[START_PART + 25:].strip()[:MAX_MEANING_SIZE]
+        (part,last) = PartEntryIOService.get_from_string(line[START_PART:])
+        last=last+START_PART
+        print("HERE:  getting translation from",line[last:],last)
+        (tran,last) = TranslationRecordIOService.get_from_string(line[last:])
+        last=last+START_PART
+        meaning = line[last:].strip()[:MAX_MEANING_SIZE]
+        print("HERE",type(part),type(tran));
 
+        print("Got stems", type(stems))
         return DictionaryEntry(stems=stems, part=part, tran=tran, mean=meaning)
 
     def _create_esse_entry(self) -> DictionaryEntry:
         """Manually constructs the ESSE entry for the GENERAL dictionary."""
         return DictionaryEntry(
             stems=["s".ljust(18), " ".ljust(18), "fu".ljust(18), "fut".ljust(18)],
-            part=PartEntry(pofs="V", v=VerbEntry(con=(5, 1), kind="TO_BE")),
+            part=PartEntry(pofs="V", v=VerbEntry(con=DecnRecord(5, 1), kind="TO_BE")),
             tran=TranslationRecord(freq="A"),
             mean="be; exist; (also used to form verb perfect passive tenses) with NOM PERF PPL"
         )
 
-    async def _write_to_stem_list(self, f: TextIO, de: DictionaryEntry, index: int) -> None:
+    def _write_to_stem_list(self, f: TextIO, de: DictionaryEntry, index: int) -> None:
         """
         Writes valid stems to the STEMLIST index file.
         Implements the conditional logic for nouns, adjectives, and verbs.
         """
-        for i, stem in enumerate(de.stems, start=1):
-            if stem.strip() and stem != NULL_STEM_TYPE:
+        for i, stem_value in enumerate(de.stems, start=1):
+            stem= StemTypeIOService.put_to_string(stem_value)
+            if stem.strip() and stem != NullStemType:
                 # Mirroring the formatting for the secondary index file
                 line = f"{stem:<19} {de.part.pofs.name:<5} {i:>2} {index:>6}\n"
                 f.write(line)
 
 # --- Public API Stubs ---
 
-async def run_makedict() -> None:
+def run_makedict() -> None:
     """Entry point for the MAKEDICT service logic."""
     pass

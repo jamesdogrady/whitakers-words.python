@@ -3,7 +3,7 @@ from typing import Final, Set
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import PartOfSpeech
+from  ..inflections_package import PartOfSpeechType
 
 # --- Custom Exceptions ---
 
@@ -30,7 +30,8 @@ class WeedService:
     def __init__(self):
         self.model_config = ConfigDict(frozen=True)
 
-    def weed_all(self, word: str, pofs: PartOfSpeech) -> str:
+    @staticmethod
+    def weed_all(word: str, pofs: PartOfSpeechType) -> str:
         """
         Implementation of procedure WEED_ALL.
         If a word matches 'weed' criteria, it is replaced by backslashes.
@@ -80,5 +81,5 @@ class WeedService:
 from .inflections_package import PartOfSpeech
 
 class WeedService:
-    def weed_all(self, word: str, pofs: PartOfSpeech) -> str: ...
+    def weed_all( word: str, pofs: PartOfSpeechType) -> str: ...
 """

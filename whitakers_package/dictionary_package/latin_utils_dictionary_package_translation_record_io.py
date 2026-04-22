@@ -3,11 +3,11 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .inflections_package import (
-    AgeType,
+from  ..inflections_package.latin_utils_inflections_package import AgeType,FrequencyType,get_parts_from_string
+
+from .latin_utils_dictionary_package import (
     AreaType,
     GeoType,
-    FrequencyType,
     SourceType
 )
 
@@ -45,19 +45,22 @@ class TranslationRecordIOService:
         """
         # Note: Ada code uses a 'Low' offset to skip leading whitespace and spacers.
         # 1. Parse Age
-        age_str = source[0:1].strip()
+        parts = get_parts_from_string(source,5,0)
+        if ( len(parts) != 5 ) :
+            return TranslationRecord(),0;
+        age_str = parts[0][0]
         
         # 2. Skip Spacer and Parse Area
-        area_str = source[2:3].strip()
+        area_str = parts[1][0]
         
         # 3. Skip Spacer and Parse Geography
-        geo_str = source[4:5].strip()
+        geo_str = parts[2][0]
         
         # 4. Skip Spacer and Parse Frequency
-        freq_str = source[6:7].strip()
+        freq_str = parts[3][0]
         
         # 5. Skip Spacer and Parse Source
-        src_str = source[8:9].strip()
+        src_str = parts[4][0]
 
         target = TranslationRecord(
             age=AgeType(age_str) if age_str else AgeType.X,
@@ -67,7 +70,7 @@ class TranslationRecordIOService:
             source=SourceType(src_str) if src_str else SourceType.X
         )
 
-        return target, 9
+        return target,parts[4][1]
 
     @staticmethod
     def put_to_string(item: TranslationRecord) -> str:
