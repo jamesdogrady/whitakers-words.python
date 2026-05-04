@@ -8,6 +8,7 @@ from .latin_utils_dictionary_package_dictionary_entry_io import  ParseRecord
 from .latin_utils_dictionary_package_interjection_entry_io import  InterjectionEntry
 from .latin_utils_dictionary_package_interjection_entry_io import  InterjectionEntryIOService
 from .latin_utils_dictionary_package_kind_entry_io import  KindEntry
+from .latin_utils_dictionary_package_kind_entry_io import  NullKindEntry
 from .latin_utils_dictionary_package_kind_entry_io import  KindEntryIOService
 from .latin_utils_dictionary_package_noun_entry_io import  NounEntry
 from .latin_utils_dictionary_package_noun_entry_io import  NounEntryIOService
@@ -29,4 +30,4 @@ from .latin_utils_dictionary_package import  DictionaryPackageService
 from .latin_utils_dictionary_package import  GeoType
 from .latin_utils_dictionary_package import  SourceType
 from .latin_utils_dictionary_package import  number_of_stems
-from .latin_utils_dictionary_package_dictionary_entry_io import NullParseRecord
+from .latin_utils_dictionary_package_dictionary_entry_io import NullParseRecord,Null_MNPC

@@ -41,9 +41,7 @@ from .support_utils_line_stuff_suffix_line_io import  NotFoundError
 from .support_utils_line_stuff_suffix_line_io import  dictionary_form
 from .support_utils_line_stuff_tackon_line_io import  TackonLine
 from .support_utils_line_stuff_tackon_line_io import  TackonLineIOService
-from .support_utils_line_stuff_unique_entry_io import  KindEntryIO
 from .support_utils_line_stuff_unique_entry_io import  QualityRecord
-from .support_utils_line_stuff_unique_entry_io import  QualityRecordIO
 from .support_utils_line_stuff_unique_entry_io import  UniqueEntry
 from .support_utils_line_stuff_unique_entry_io import  UniqueEntryError
 from .support_utils_line_stuff import  DictionaryItem

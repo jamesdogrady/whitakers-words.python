@@ -27,6 +27,7 @@ class KindEntry(BaseModel):
     vpar_kind: Optional[int] = Field(default=None)
     supine_kind: Optional[int] = Field(default=None)
 
+NullKindEntry = KindEntry(Pofs=PartOfSpeechType.X);
 # --- Migration Service ---
 
 class KindEntryIOService:

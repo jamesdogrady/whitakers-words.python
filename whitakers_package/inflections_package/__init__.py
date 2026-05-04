@@ -1,4 +1,4 @@
-from .latin_utils_inflections_package_decn_record_io import  DecnRecord
+from .latin_utils_inflections_package_decn_record_io import   DecnRecord
 from .latin_utils_inflections_package_decn_record_io import  DecnRecordIOService
 from .latin_utils_inflections_package_ending_record_io import  EndingRecord
 from .latin_utils_inflections_package_ending_record_io import  NullEndingRecord
@@ -8,6 +8,7 @@ from .latin_utils_inflections_package_inflection_record_io import  NullInflectio
 from .latin_utils_inflections_package_stem_type_io import  StemTypeIOService
 from .latin_utils_inflections_package_quality_record_io import  QualityRecord
 from .latin_utils_inflections_package_quality_record_io import  QualityRecordIOService
+from .latin_utils_inflections_package_quality_record_io import  NullQualityRecord
 from .latin_utils_inflections_package_vpar_record_io import  DictionaryPackageService,VparRecord
 from .latin_utils_inflections_package_verb_record_io import VerbRecord 
 from .latin_utils_inflections_package_supine_record_io import SupineRecord
@@ -41,3 +42,5 @@ from .latin_utils_inflections_package import FixType
 from .latin_utils_inflections_package import NullFixType
 from .latin_utils_inflections_package import MAX_MEANING_SIZE
 from .latin_utils_inflections_package import MAX_ENDING_SIZE
+from .latin_utils_inflections_package import SIZE_OF_INFLECTIONS_SECTION
+from .latin_utils_inflections_package import InflectionsPackage

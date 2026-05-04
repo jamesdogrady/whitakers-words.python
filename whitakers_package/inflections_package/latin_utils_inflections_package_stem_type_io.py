@@ -34,6 +34,7 @@ class StemTypeIOService:
 
     # Matches Stem_Type_IO.Default_Width (typically MAX_STEM_SIZE)
     DEFAULT_WIDTH: Final[int] = MAX_STEM_SIZE
+    STRUCT_FORMAT: Final[str] = "<18s50sii"
 
     @staticmethod
     def get_from_string(source: str) -> Tuple[StemType, int]:
@@ -104,6 +105,58 @@ class StemTypeIOService:
             
         stem_str = "".join(result_chars).ljust(StemTypeIOService.DEFAULT_WIDTH)
         return StemType(value=stem_str)
+    # Format String: 
+    # <  : Little-endian (Standard for Whitaker's Intel-based binaries)
+    # 18s: 18-byte string (Stem)
+    # 50s: 50-byte string (Part Entry / Grammatical metadata)
+    # i  : 32-bit signed integer (Key)
+    # i  : 32-bit signed integer (MNPC)
+
+    @classmethod
+    def unpack(cls, raw_bytes: bytes) -> DictionaryStem:
+        """
+        Unpacks a 76-byte binary record into a DictionaryStem object.
+        Replicates Ada's Stem_Io.Read behavior.
+        """
+        if len(raw_bytes) != 76:
+            raise ValueError(f"Invalid record size: expected 76 bytes, got {len(raw_bytes)}")
+
+        # 1. Primary Unpack
+        stem_raw, part_raw, key, mnpc = struct.unpack(cls.STRUCT_FORMAT, raw_bytes)
+
+        # 2. Process Stem
+        # Decodes to ASCII and removes null padding/trailing spaces
+        stem = stem_raw.decode('ascii').strip('\x00').strip()
+
+        # 3. Process Part Entry (The 50-byte variant record)
+        # The first byte of this segment is the POFS (Part of Speech) discriminant
+        pofs_code = part_raw[0]
+        pofs = PartOfSpeechType(pofs_code)
+
+        # 4. Delegate sub-record extraction
+        # Each part of speech has a specific layout within the remaining 49 bytes.
+        part_data = cls._unpack_part_entry(pofs, part_raw[1:])
+
+        return DictionaryStem(
+            stem=stem,
+            part=part_data,
+            key=key,
+            mnpc=mnpc
+        )
+
+    @staticmethod
+    def _unpack_part_entry(pofs: PartOfSpeechType, data: bytes):
+        """
+        Unpacks specific grammatical fields from the 50-byte Part segment.
+        Replicates the variant record mapping in Dictionary_Package.
+        """
+        # Logic here depends on your NounRecord/VerbRecord layouts.
+        # Example: Nouns use 4 bytes for Declension/Variant and 1 byte for Gender.
+        if pofs == PartOfSpeechType.N:
+            # Replicates Noun_Record layout
+            return NounRecord(...)
+        
+        return PartEntry(pofs=pofs)
 
 
 # --- Public API Stub (.pyi equivalent) ---

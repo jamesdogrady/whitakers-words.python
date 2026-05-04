@@ -11,7 +11,6 @@ from .latin_utils_inflections_package_decn_record_io import  DecnRecordIOService
 from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
 
 from .latin_utils_inflections_package import (
-     CaseTypeIOService, 
      CaseType,NumberType,GenderType,
     NumberTypeIOService, GenderTypeIOService
 )
@@ -110,7 +109,46 @@ class SupineRecordIOService:
     def write(cls, file: TextIO, item: SupineRecord) -> None:
         """Writes a SupineRecord to a text stream [cite: 5390-5392]."""
         file.write(cls.put_to_string(item))
+    
+    @staticmethod
+    def from_bytes(data: bytes) -> SupineRecord :
+        """
+        Deserializes a SupineRecord directly from binary data to support Ada 
+        Unchecked_Conversion or Stream_IO binary representations.
+        """
+        current_idx = 0
+        
+        con, consumed = DecnRecordIOService.from_bytes(data[current_idx:])
+        current_idx += consumed
+        case_val= data[offset:offset+1].decode('ascii').strip() or 'X'
+        of_case=CaseType(case_val);
 
+        current_idx += 1
+        
+        number, consumed = NumberTypeIOService.from_bytes(data[current_idx:])
+        current_idx += consumed
+        
+        gender, consumed = GenderTypeIOService.from_bytes(data[current_idx:])
+        current_idx += consumed
+        
+        return SupineRecord(
+            con=con,
+            of_case=of_case,
+            number=number,
+            gender=gender
+        )
+
+    @staticmethod
+    def to_bytes(item: SupineRecord) -> bytes:
+        """
+        Serializes a SupineRecord directly to binary data.
+        """
+        buffer = bytearray()
+        buffer.extend(DecnRecordIOService.to_bytes(item.con))
+        buffer.extend(CaseTypeIOService.to_bytes(item.of_case))
+        buffer.extend(NumberTypeIOService.to_bytes(item.number))
+        buffer.extend(GenderTypeIOService.to_bytes(item.gender))
+        return bytes(buffer)
 # --- Public API Stub (.pyi equivalent) ---
 
 """

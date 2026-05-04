@@ -1,189 +1,239 @@
 from __future__ import annotations
-from typing import Final, List, Optional, Tuple, BinaryIO, TextIO
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Final, List, Optional, Tuple, Dict, BinaryIO, TextIO
+from pydantic import BaseModel, ConfigDict
 from pathlib import Path
-import functools
 
 # --- Dependencies (Simulated from previously migrated modules) ---
 from ..inflections_package import (
-    InflectionRecord,InflectionRecordIOService, NullInflectionRecord, MAX_ENDING_SIZE, 
-    PartOfSpeechType
+    InflectionRecord, InflectionRecordIOService, NullInflectionRecord, 
+    MAX_ENDING_SIZE, PartOfSpeechType,  SIZE_OF_INFLECTIONS_SECTION
 )
 
-from ..latin_utils import StringsPackage
-from ..support_utils import  PrefixItem, SuffixItem
-
 # --- Exceptions ---
-
-class MakeinflError(Exception):
-    """Base exception for the Makeinfl utility."""
-    pass
-
-class InflectionProcessingError(MakeinflError):
-    """Raised during the parsing or sorting of inflection records."""
-    pass
-
-# --- Core Data Models ---
-
-class InflectionIndex(BaseModel):
-    """
-    Expert migration of the indexing arrays (Belf, Bell, Lelf, Lell, etc.).
-    Maintains Whitaker's optimized character-based lookup offsets.
-    """
-    model_config = ConfigDict(validate_assignment=True)
-
-    # 2D arrays indexed by [Ending_Size][Last_Character_Ordinal]
-    # Replicates: array (0 .. Max_Ending_Size, Character) of Integer
-    first_idx: List[List[int]] = Field(
-        default_factory=lambda: [[0 for _ in range(256)] for _ in range(MAX_ENDING_SIZE + 1)]
-    )
-    last_idx: List[List[int]] = Field(
-        default_factory=lambda: [[0 for _ in range(256)] for _ in range(MAX_ENDING_SIZE + 1)]
-    )
+class MakeinflError(Exception): pass
+class InflectionProcessingError(MakeinflError): pass
 
 # --- Migration Service ---
 
 class MakeinflService:
     """
-    Expert migration of the 'Makeinfl' Ada utility.
-    Processes raw inflection data and addons to produce an optimized, 
-    indexed binary database for the Whitaker engine.
+    Expert migration of the 'Makeinfl' Ada utility .
+    Processes raw inflection data into the 5-section INFLECTS.SEC format.
     """
+    
+    # 570 records per section #[cite: 2457-2459]
+    MAX_LEL_ENTRIES: Final[int] = SIZE_OF_INFLECTIONS_SECTION 
+    RECORD_SIZE_BYTES: Final[int] = 28 # Example size, must match your exact struct
 
-    MAX_LEL_ENTRIES: Final[int] = 5000
-
-    def __init__(self):
-        self.lel_array: List[InflectionRecord] = []
-        self.m_count: int = 0
+    def __init__(self, porting: bool = True):
+        self.porting = porting
+        self.number_of_inflections: int = 0
         
-        # Index models for different inflection categories
-        self.belf_bell = InflectionIndex() # Blank endings
-        self.lelf_lell = InflectionIndex() # Regular endings
-        self.pelf_pell = InflectionIndex() # Addons (Prefixes/Suffixes)
-
-    def _inflection_compare(self, l: InflectionRecord, r: InflectionRecord) -> int:
-        """
-        Implementation of Whitaker's rigorous inflection sort logic.
-        Orders by:
-        1. Ending Size (Ascending)
-        2. Suffix (Reversed, then alphabetic)
-        3. Part of Speech (Ascending)
-        """
-        print("COMPARE",type(l),type(r))
-        # 1. Ending Size
-        if l.ending.size < r.ending.size: return -1
-        if l.ending.size > r.ending.size: return 1
-
-        # 2. Suffix (Handled as reversed for optimized tail-matching)
-        ls, rs = l.ending.suf[::-1], r.ending.suf[::-1]
-        if ls < rs: return -1
-        if ls > rs: return 1
-
-        # 3. Part of Speech priority
-        if l.qual.pofs.value < r.qual.pofs.value: return -1
-        if l.qual.pofs.value > r.qual.pofs.value: return 1
-        
-        return 0
+        # Replicates: type Latin_Inflections is array (0 .. Max_Ending_Size, Character)
+        # Using a Dict of Lists to replicate the Ada linked-list buckets #[cite: 2621-2623]
+        self.l_i: Dict[Tuple[int, str], List[InflectionRecord]] = {}
 
     def run(self, input_lat: Path = Path("INFLECTS.LAT"), 
-            output_raw: Path = Path("INFLECTS.RAW"),
-            output_sec: Path = Path("INFLECTS.SEC")) -> None:
-        """
-        Main execution loop. Replaces the manual Heapsort with optimized Python sorting 
-        while preserving bit-parity for indices.
-        """
-        print(f"Reading {input_lat}...")
-        self._load_inflections(input_lat)
+            output_sec: Path = Path("INFLECTS.SEC"),
+            output_lin: Path = Path("INFLECTS.LIN")) -> None:
+        """Main execution sequence #[cite: 2669-2694]."""
+        print(f"Produces {output_sec.name} file from {input_lat.name}.")
         
-        # Logic: Sorting the inflection database
-        # Replaces Heapsort (1 .. M) with Timsort using the migrated comparison logic
-        self.lel_array.sort(key=functools.cmp_to_key(self._inflection_compare))
+        self._load_inflections_list(input_lat)
+        self._list_to_lel_file(output_sec)
         
-        print(f"Writing sorted binary database {output_raw}...")
-        self._write_binary_database(output_raw)
-        
-        print("Generating character-based indices...")
-        self._generate_indices()
-        
-        print(f"Finalizing indexed section file {output_sec}...")
-        self._write_section_file(output_sec)
-        
-        print(f"Success: Processed {len(self.lel_array)} inflections.")
+        if not self.porting:
+            print(f"using FILE_INFLECTIONS_SECTIONS, also produces {output_lin.name} file") #[cite: 2670]
+            self._generate_lin_file(output_sec, output_lin)
 
-    def _load_inflections(self, path: Path) -> None:
-        """Reads the raw text inflection list."""
-        if not path.exists():
-            raise FileNotFoundError(f"Source file {path} not found.")
-
+    def _load_inflections_list(self, path: Path) -> None:
+        """
+        Implementation of Load_Inflections_List #[cite: 2625-2637].
+        Populates the character-and-size binned buckets.
+        """
+        print("Begin  LOAD_INFLECTIONS_LIST") #[cite: 2626]
+        self.number_of_inflections = 0
+        self.l_i.clear()
+        
         try:
             with open(path, "r", encoding="ascii") as f:
                 for line in f:
-                    line = line.strip();
-                    if not line or line.startswith("--"):
+                    s = line.strip()
+                    if not s or s.startswith("--"):
                         continue
                     
-                    # Logic: Replicate Inflection_Record_IO.Get
-                    # This assumes a parser for the fixed-width/delimiter INFLECTS.LAT format
-                    print(line)
-                    ir, _ = InflectionRecordIOService.get_from_string(line)
-                    self.lel_array.append(ir)
+                    ir, _ = InflectionRecordIOService.get_from_string(s) #[cite: 2629]
+                    sn = ir.ending.size
+                    sx = ' ' if sn == 0 else ir.ending.suf[sn - 1] #[cite: 2630-2632]
+                    
+                    key = (sn, sx)
+                    if key not in self.l_i:
+                        self.l_i[key] = []
+                        
+                    # CRITICAL: Insert at 0 replicates Ada's `new Inflection_Item'(Ir, L_I(Sn, Sx))`
+                    # This reverses the list order exactly as the Ada linked-list does.
+                    self.l_i[key].insert(0, ir) 
+                    self.number_of_inflections += 1
+                    
         except Exception as e:
             raise InflectionProcessingError(f"Error reading {path}: {e}")
-
-    def _generate_indices(self) -> None:
-        """
-        Iterates over the sorted database to calculate lookup boundaries.
-        Matches Whitaker's logic of finding the first and last occurrence for each 
-        ending size and character.
-        """
-        # Logic: Reset all indices
-        for i in range(len(self.lel_array)):
-            ir = self.lel_array[i]
-            size = ir.ending.size
             
-            # Whitaker handles blank endings (size 0) separately in Belf/Bell
-            if size == 0:
-                self._update_index(self.belf_bell, size, ' ', i + 1)
-            else:
-                # Regular endings use the last character of the suffix
-                last_char = ir.ending.suf[size - 1]
-                self._update_index(self.lelf_lell, size, last_char, i + 1)
+        print(f"INFLECTIONS_LIST LOADED   {self.number_of_inflections}") #[cite: 2636]
 
-    def _update_index(self, index: InflectionIndex, size: int, char: str, pos: int) -> None:
-        """Helper to track first/last boundaries per size and character."""
-        ord_c = ord(char)
-        if index.first_idx[size][ord_c] == 0:
-            index.first_idx[size][ord_c] = pos
-        index.last_idx[size][ord_c] = pos
+    def _is_qu_pronoun(self, ir: InflectionRecord) -> bool:
+        """Helper to identify the Qu-Pronoun kludge #[cite: 2643, 2662-2663]."""
+        if ir.qual.pofs == PartOfSpeechType.PRON and ir.qual.pron is not None:
+            return ir.qual.pron.decl.which in (1, 2)
+        return False
 
-    def _write_binary_database(self, path: Path) -> None:
+    def _list_to_lel_file(self, path: Path) -> None:
         """
-        Serializes the sorted InflectionRecords to a binary file.
-        Replicates Direct_IO behavior using bit-aligned serialization.
+        Implementation of List_To_Lel_File .
+        Constructs the 5 distinct 570-record blocks.
         """
         with open(path, "wb") as f:
-            for ir in self.lel_array:
-                # Replicates: Dict_IO.Write (Inflections_File, Lel (I))
-                # f.write(InflectionRecordSerializer.to_bytes(ir))
-                pass
+            # Section 5: Blank Endings #[cite: 2639-2641]
+            lel_5 = self._extract_section([(' ', ' ')], condition=lambda ir: True)
+            self._write_section(f, 5, lel_5)
 
-    def _write_section_file(self, path: Path) -> None:
+            # Section 1: 'a' .. 'i' (excluding Qu-Pronouns) #[cite: 2642-2646]
+            lel_1 = self._extract_section(self._char_range('a', 'i'), 
+                                          condition=lambda ir: not self._is_qu_pronoun(ir))
+            self._write_section(f, 1, lel_1)
+
+            # Section 2: 'm' .. 'r' (excluding Qu-Pronouns) #[cite: 2647-2651]
+            lel_2 = self._extract_section(self._char_range('m', 'r'), 
+                                          condition=lambda ir: not self._is_qu_pronoun(ir))
+            self._write_section(f, 2, lel_2)
+
+            # Section 3: 's' (excluding Qu-Pronouns) #[cite: 2652-2656]
+            lel_3 = self._extract_section([('s', 's')], 
+                                          condition=lambda ir: not self._is_qu_pronoun(ir))
+            self._write_section(f, 3, lel_3)
+
+            # Section 4: 't' .. 'u' PLUS all Qu-Pronouns #[cite: 2657-2665]
+            lel_4 = self._extract_section(self._char_range('t', 'u'), condition=lambda ir: True)
+            
+            # The Kludge: Sweep everything again for Qu-Pronouns 
+            for ch in [chr(i) for i in range(ord('a'), ord('z')+1)]:
+                for n in range(MAX_ENDING_SIZE, 0, -1):
+                    key = (n, ch)
+                    if key in self.l_i:
+                        for ir in self.l_i[key]:
+                            if self._is_qu_pronoun(ir):
+                                lel_4.append(ir)
+            
+            self._write_section(f, 4, lel_4)
+
+    def _char_range(self, start: str, end: str) -> List[Tuple[str, str]]:
+        return [(chr(i), chr(i)) for i in range(ord(start), ord(end) + 1)]
+
+    def _extract_section(self, char_ranges: List[Tuple[str, str]], condition) -> List[InflectionRecord]:
+        """Iterates over the buckets (reverse size, alphabetic chars) to build a section."""
+        section_data = []
+        for start_ch, end_ch in char_ranges:
+            for ch_ord in range(ord(start_ch), ord(end_ch) + 1):
+                ch = chr(ch_ord)
+                # Reverse loop over Max_Ending_Size down to 1 #[cite: 2642]
+                for n in range(MAX_ENDING_SIZE, 0, -1):
+                    key = (n, ch)
+                    if key in self.l_i:
+                        for ir in self.l_i[key]:
+                            if condition(ir):
+                                section_data.append(ir)
+        return section_data
+
+    def _write_section(self, file_handle: BinaryIO, section_index: int, records: List[InflectionRecord]) -> None:
+        """Pads the block to MAX_LEL_ENTRIES and writes it at the correct Direct_IO offset."""
+        if len(records) > self.MAX_LEL_ENTRIES:
+            raise ValueError(f"Section {section_index} exceeds maximum size of {self.MAX_LEL_ENTRIES}")
+            
+        # 1-based index calculation for file offset
+        offset = (section_index - 1) * (self.MAX_LEL_ENTRIES * self.RECORD_SIZE_BYTES)
+        file_handle.seek(offset)
+        
+        for ir in records:
+            file_handle.write(InflectionRecordIOService.to_bytes(ir))
+            
+        # Pad the remainder of the block with Null records #[cite: 2624]
+        null_bytes = InflectionRecordIOService.to_bytes(NullInflectionRecord)
+        for _ in range(self.MAX_LEL_ENTRIES - len(records)):
+            file_handle.write(null_bytes)
+
+    def _generate_lin_file(self, input_sec: Path, output_lin: Path) -> None:
         """
-        Writes the binary index section used by the engine for O(1) tail-matching.
-        This file acts as a structured header for the morphological parser.
+        Generates the human-readable .LIN dump of the binary inflections database
+        with strict fixed-width columns replicating Ada's Set_Col #[cite: 1323-1332].
         """
-        with open(path, "wb") as f:
-            # Serializes the first_idx and last_idx 2D arrays into the fixed-length SEC format
-            pass
+        # In Ada, the output writes Bel (Blank endings, mapped to Section 5) first, 
+        # followed sequentially by Lel sections 1 through 4#[cite: 1325, 1328].
+        section_order = [5, 1, 2, 3, 4]
+        
+        with open(input_sec, "rb") as sec_file, open(output_lin, "w", encoding="ascii") as lin_file:
+            for section in section_order:
+                # 1-based offset calculation
+                offset = (section - 1) * (self.MAX_LEL_ENTRIES * self.RECORD_SIZE_BYTES)
+                sec_file.seek(offset)
+                
+                # Bel array contains 80 records, Lel sections contain 570 records
+                records_to_read = 80 if section == 5 else self.MAX_LEL_ENTRIES
+                
+                for _ in range(records_to_read):
+                    raw_bytes = sec_file.read(self.RECORD_SIZE_BYTES)
+                    if not raw_bytes or len(raw_bytes) < self.RECORD_SIZE_BYTES:
+                        break
+                        
+                    ir = InflectionRecordIOService.from_bytes(raw_bytes)
+                    
+                    # Skip Null_Inflection_Record #[cite: 1325, 1329]
+                    if self._is_null_record(ir):
+                        continue
+                        
+                    # --- Fixed Width Column Formatting ---
+                    # Ada's Set_Col sets the 1-based column for the NEXT string printed.
+                    # Col 1: Quality_Record (Implicit start)
+                    # Col 50: Stem_Key_Type #[cite: 1326, 1330]
+                    # Col 52: Ending_Record #[cite: 1326, 1330]
+                    # Col 62: Age_Type #[cite: 1327, 1331]
+                    # Col 64: Frequency_Type #[cite: 1327, 1331]
+                    
+                    # Convert fields to strings using your established serialization logic
+                    qual_str = self._format_quality(ir.qual) 
+                    key_str = str(ir.key)
+                    ending_str = self._format_ending(ir.ending)
+                    age_str = ir.age.name
+                    freq_str = ir.freq.name
+                    
+                    # Python ljust() simulates Ada's absolute column positioning.
+                    # Col 50 means padding the first string to 49 characters.
+                    # Col 52 means padding the second string to 2 characters (50 + 2 = 52).
+                    # Col 62 means padding the third string to 10 characters (52 + 10 = 62).
+                    # Col 64 means padding the fourth string to 2 characters (62 + 2 = 64).
+                    
+                    line = (
+                        qual_str.ljust(49) +
+                        key_str.ljust(2) +
+                        ending_str.ljust(10) +
+                        age_str.ljust(2) +
+                        freq_str
+                    )
+                    
+                    lin_file.write(line + "\n")
 
-# --- Public API Stub (.pyi equivalent) ---
+    # --- Formatting Helper Stubs (to match Text_IO defaults) ---
 
-"""
-class MakeinflService:
-    def run(self, input_lat: Path, output_raw: Path, output_sec: Path) -> None: ...
-"""
+    def _format_quality(self, qual: QualityRecord) -> str:
+        """Helper: Replicates Ada's Quality_Record_IO.Put"""
+        ret_str = QualityRecordIOService.put_to_string();
+        # Returns a space-separated string of the variant's active fields
+        # Note: Must be implemented to match Ada's Enumeration_IO output
+        #return f"{qual.pofs.name}"
+        return ret_str
 
-# --- Execution Entry Point ---
+    def _format_ending(self, ending: EndingRecord) -> str:
+        """Helper: Replicates Ada's Ending_Record_IO.Put"""
+        # Ending_Record_IO puts the integer size, then the fixed-width string
+        return f"{ending.size}  {ending.suf.strip()}"
 
 if __name__ == "__main__":
     service = MakeinflService()

@@ -2,13 +2,14 @@
 
 .PHONY: all
 
-all: data
+all: data install
 
 # Executable targets are phony (see above), so we tell Make to only
 # check that they exist but ignore the timestamp.  This is not
 # perfect, but at least Make
 # * updates the output data if the input data changes
 # * builds the generator if it does not exist yet
+PYTHON_DATA_DIR="whitakers_package"/data
 
 DICTFILE.GEN: DICTLINE.GEN 
 	echo g | bin/wakedict $<
@@ -17,7 +18,7 @@ DICTFILE.GEN: DICTLINE.GEN
 STEMLIST.GEN: DICTLINE.GEN 
 	rm -f -- $@
 	bin/sorter < stemlist-sort.txt
-	mv -f -- STEMLIST_new.GEN $@
+	mv STEMLIST_new.GEN STEMLIST.GEN
 	rm -f STEMLIST_generated.GEN
 	rm -f WORK.
 
@@ -40,6 +41,8 @@ GENERATED_DATA_FILES := DICTFILE.GEN STEMFILE.GEN INDXFILE.GEN EWDSLIST.GEN \
 .PHONY: data
 
 data: $(GENERATED_DATA_FILES)
+install : data
+	cp $(GENERATED_DATA_FILES) $(PYTHON_DATA_DIR)
 
 .PHONY: clean_data
 

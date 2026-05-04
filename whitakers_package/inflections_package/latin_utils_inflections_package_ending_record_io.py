@@ -8,6 +8,13 @@ from ..inflections_package.latin_utils_inflections_package import  get_parts_fro
 # Whitaker's system defines the maximum length of a word ending suffix.
 MAX_ENDING_SIZE: Final[int] = 10 
 
+# Structural format for binary packing/unpacking:
+# '<i'  = Little-endian 32-bit integer (Standard Ada Integer representation on x86)
+# '10s' = 10-byte string (MAX_ENDING_SIZE)
+# Total size = 14 bytes
+BINARY_STRUCT_FORMAT: Final[str] = f'<i{MAX_ENDING_SIZE}s'
+BINARY_STRUCT_SIZE: Final[int] = struct.calcsize(BINARY_STRUCT_FORMAT)
+
 # --- Custom Exceptions ---
 
 class EndingRecordError(Exception):
@@ -103,6 +110,39 @@ class EndingRecordIOService:
 
 # --- Public API Stub (.pyi equivalent) ---
 
+    @staticmethod
+    def from_bytes(data: bytes) -> EndingRecord:
+        """
+        Unpacks an EndingRecord from its binary representation.
+        Expects a 32-bit integer followed by exactly MAX_ENDING_SIZE bytes for the suffix.
+        """
+        if len(data) != BINARY_STRUCT_SIZE:
+            raise EndingRecordError(f"Binary unpack failed. Expected {BINARY_STRUCT_SIZE} bytes, got {len(data)} bytes.")
+        
+        try:
+            size, suf_bytes = struct.unpack(BINARY_STRUCT_FORMAT, data)
+            return EndingRecord(
+                size=size,
+                suf=suf_bytes.decode('ascii').ljust(MAX_ENDING_SIZE)
+            )
+        except struct.error as e:
+            raise EndingRecordError(f"Failed to unpack binary struct: {e}") from e
+        except UnicodeDecodeError as e:
+            raise EndingRecordError(f"Failed to decode binary suffix as ASCII: {e}") from e
+
+    @staticmethod
+    def to_bytes(item: EndingRecord) -> bytes:
+        """
+        Packs an EndingRecord into a binary format.
+        Stores the size as a 32-bit integer and pads the suffix to exactly MAX_ENDING_SIZE bytes.
+        """
+        try:
+            suf_bytes = item.suf.ljust(MAX_ENDING_SIZE)[:MAX_ENDING_SIZE].encode('ascii')
+            return struct.pack(BINARY_STRUCT_FORMAT, item.size, suf_bytes)
+        except struct.error as e:
+            raise EndingRecordError(f"Failed to pack binary struct: {e}") from e
+        except UnicodeEncodeError as e:
+            raise EndingRecordError(f"Failed to encode suffix to ASCII: {e}") from e
 """
 from typing import TextIO, Tuple
 from .inflections_package import EndingRecord

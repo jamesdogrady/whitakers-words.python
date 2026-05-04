@@ -1,6 +1,7 @@
 from typing import TextIO, Annotated, Tuple, Final
 from pydantic import BaseModel, Field, StringConstraints, ConfigDict
 
+from ..inflections_package import QualityRecord,NullQualityRecord
 # --- Types & Constants ---
 # Assuming these constants based on the Ada package specifications
 MAX_STEM_SIZE: Final[int] = 19
@@ -12,10 +13,6 @@ class UniqueEntryError(Exception):
     """Base exception for UniqueEntry IO operations."""
     pass
 
-class QualityRecord(BaseModel):
-    model_config = ConfigDict(frozen=True)
-    pofs: str = Field(..., description="Part of speech")
-    data: str = "" # Placeholder for internal QualityRecord fields
 
 class UniqueEntry(BaseModel):
     model_config = ConfigDict(validate_assignment=True)
@@ -27,16 +24,8 @@ class UniqueEntry(BaseModel):
 
 # --- Mocking external IO logic mentioned in Ada 'use' clauses ---
 # In a real migration, these would be imported from separate modules.
-class QualityRecordIO:
-    DEFAULT_WIDTH: int = QUALITY_WIDTH
-    
-    @staticmethod
-    def get(source: TextIO | str) -> QualityRecord:
-        # Implementation depends on Quality_Record_IO spec
-        return QualityRecord(pofs="N", data="example")
 
-class KindEntryIO:
-    DEFAULT_WIDTH: int = KIND_WIDTH
+
 
 # --- Main IO Module ---
 

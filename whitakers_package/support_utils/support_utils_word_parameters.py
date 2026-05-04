@@ -76,6 +76,7 @@ class WordParametersService:
         self.words_mode = WordParameters()
         self.output_file  = None
         self.unknowns_file = None
+        self.change_language_character = Change_Language_Character;
 
     def set_args(self,args:List[str] = None) :
         self.command_line_string = ""

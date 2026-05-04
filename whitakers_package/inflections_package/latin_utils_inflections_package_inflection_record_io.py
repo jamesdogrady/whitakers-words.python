@@ -120,6 +120,59 @@ class InflectionRecordIOService:
         EndingRecordIOService.put_to_file(file, item.ending)
         file.write(f" {item.age.value:1} {item.freq.value:1}")
 
+    @staticmethod
+    def to_bytes(item: InflectionRecord) -> bytes:
+        """
+        Replicates Ada's Direct_IO.Write for Inflection_Record[cite: 2652].
+        Packs the record into a fixed-width binary sequence.
+        """
+        # Delegate to sub-component serializers
+        qual_bytes = QualityRecordIOService.to_bytes(item.qual)
+        ending_bytes = EndingRecordIOService.to_bytes(item.ending)
+        
+        # Pack the primitive enum/integer types (assuming 1 byte each)
+        # Format: < B B B (Key, Age, Freq)
+        # Note: Padding bytes ('x') may need to be adjusted based on Ada compiler alignment
+        primitive_bytes = struct.pack(
+            "<BBB", 
+            item.key,
+            list(AgeType).index(item.age),
+            list(FrequencyType).index(item.freq)
+        )
+        
+        # Concatenate into the final block
+        return qual_bytes + primitive_bytes[:1] + ending_bytes + primitive_bytes[1:]
+
+    @staticmethod
+    def from_bytes(raw_bytes: bytes) -> InflectionRecord:
+        """
+        Replicates Ada's Direct_IO.Read for Inflection_Record[cite: 2686].
+        Unpacks the fixed-width binary sequence.
+        """
+        # Note: Offset slicing depends on the specific byte-width of sub-components
+        # Assuming QualityRecord is 12 bytes and EndingRecord is 8 bytes for this layout
+        QUAL_SIZE = 12
+        ENDING_SIZE = 8
+        
+        qual_record = QualityRecordIOService.from_bytes(raw_bytes[:QUAL_SIZE])
+        
+        # Unpack primitive 1
+        key_val = struct.unpack_from("<B", raw_bytes, QUAL_SIZE)[0]
+        
+        ending_offset = QUAL_SIZE + 1
+        ending_record = EndingRecordIOService.from_bytes(raw_bytes[ending_offset : ending_offset + ENDING_SIZE])
+        
+        # Unpack primitives 2 and 3
+        prim_offset = ending_offset + ENDING_SIZE
+        age_val, freq_val = struct.unpack_from("<BB", raw_bytes, prim_offset)
+        
+        return InflectionRecord(
+            qual=qual_record,
+            key=key_val,
+            ending=ending_record,
+            age=list(AgeType)[age_val],
+            freq=list(FrequencyType)[freq_val]
+        )
 # --- Public API Stub (.pyi equivalent) ---
 
 """

@@ -230,10 +230,15 @@ if __name__ == "__main__":
     sorter = LatinSorterService()
     # Mocking user input for a sample Latin dictionary sort #[cite: 3020-3036]
     sorter.criteria.append(SortCriteria(m=1, n=18, s_type=SortType.U, way=WayType.I))
+    sorter.criteria.append(SortCriteria(m=20, n=24, s_type=SortType.P, way=WayType.I))
+    sorter.criteria.append(SortCriteria(m=1, n=18, s_type=SortType.A, way=WayType.I))
+    sorter.criteria.append(SortCriteria(m=1, n=56, s_type=SortType.C, way=WayType.I))
     
     try:
-        choice = input("What file to sort from ==>");
-        if choice :
-          sorter.run(Path(choice), Path("DICTLINE.OUT"))
+        in_file= Path("STEMLIST_generated.GEN")
+        out_file = Path("STEMLIST_new.GEN")
+        #choice = input("What file to sort from ==>");
+        # if choice
+        sorter.run(in_file,out_file)
     except Exception as e:
         print(f"SORT terminated: {e} #[cite: 3176-3179]")

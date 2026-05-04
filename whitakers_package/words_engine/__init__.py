@@ -7,3 +7,5 @@ from .words_engine_word_package import WordPackageService
 from .words_engine_explanation_package import  Explanations
 from .words_context import dev_params
 from .words_context import word_params
+from .words_context import word_package
+from .words_engine_initialization import InitializationService

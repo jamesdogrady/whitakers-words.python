@@ -120,6 +120,52 @@ class VparRecordIOService:
         file.write(f"{item.gender.value:>{VparRecordIOService.GEND_WIDTH}} ")
         TenseVoiceMoodRecordIOService.put_to_file(file, item.tense_voice_mood)
 
+    @staticmethod
+    def to_bytes(item:VparRecord) -> bytes:
+        """
+        Packs the VparRecord into a strict binary format compatible with Ada records.
+        Assuming Enums are represented as 1-byte chars and nested records have to_bytes().
+        """
+        return b"".join([
+            item.con.to_bytes(),
+            item.case.value.encode('ascii').ljust(1, b' '),
+            item.number.value.encode('ascii').ljust(1, b' '),
+            item.gender.value.encode('ascii').ljust(1, b' '),
+            item.tense_voice_mood.to_bytes()
+        ])
+
+    @staticmethod
+    def from_bytes( data: bytes) -> 'VparRecord':
+        """
+        Unpacks a VparRecord from Ada-compatible binary data.
+        Requires nested records to implement `from_bytes` and return the consumed length.
+        """
+        offset = 0
+        
+        con, consumed = DecnRecord.from_bytes(data[offset:])
+        offset += consumed
+        
+        case_val = data[offset:offset+1].decode('ascii').strip() or 'X'
+        offset += 1
+        
+        num_val = data[offset:offset+1].decode('ascii').strip() or 'X'
+        offset += 1
+        
+        gend_val = data[offset:offset+1].decode('ascii').strip() or 'X'
+        offset += 1
+        
+        tvm, consumed = TenseVoiceMoodRecord.from_bytes(data[offset:])
+        
+        return VparRecord(
+            con=con,
+            case=CaseType(case_val),
+            number=NumberType(num_val),
+            gender=GenderType(gend_val),
+            tense_voice_mood=tvm
+        )
+
+
+
 
 class DictionaryPackageService:
     """

@@ -43,6 +43,7 @@ class AdjectiveRecordIOService:
     GEND_WIDTH: Final[int] = 2
     COMP_WIDTH: Final[int] = 2
 
+    BIN_FORMAT: Final[str] = ">BBBB" 
     @staticmethod
     def get_from_string(source: str) -> Tuple[AdjectiveRecord, int]:
         """
@@ -122,6 +123,43 @@ class AdjectiveRecordIOService:
         file.write(f"{item.number.value:>{AdjectiveRecordIOService.NUM_WIDTH}} ") ##[cite: 2617]
         file.write(f"{item.gender.value:>{AdjectiveRecordIOService.GEND_WIDTH}} ") ##[cite: 2618]
         file.write(f"{item.comparison.value:>{AdjectiveRecordIOService.COMP_WIDTH}}") ##[cite: 2618]
+    
+    @staticmethod
+    def to_bytes(item: AdjectiveRecord) -> bytes:
+        """
+        Serializes the AdjectiveRecord into a raw byte structure for Ada memory parity.
+        """
+        # Serialize DecnRecord separately then pack enumeration indices 
+        decn_bytes = item.declension.to_bytes()
+        enum_bytes = struct.pack(
+            AdjectiveRecordIOService.BIN_FORMAT,
+            item.case.value if isinstance(item.case.value, int) else 0,
+            item.number.value if isinstance(item.number.value, int) else 0,
+            ord(item.gender.value) if isinstance(item.gender.value, str) else 0,
+            item.comparison.value if isinstance(item.comparison.value, int) else 0
+        )
+        return decn_bytes + enum_bytes
+
+    @staticmethod
+    def from_bytes(data: bytes) -> AdjectiveRecord:
+        """
+        Deserializes raw bytes directly into an AdjectiveRecord.
+        Requires DecnRecord.from_bytes() exact length for slicing.
+        """
+        # Assume DecnRecord parses its own bytes and returns bytes consumed or has fixed length.
+        # Let's assume DECN_BYTES_LEN is defined in DecnRecordIOService
+        DECN_LEN = getattr(DecnRecordIOService, "BYTE_SIZE", 2)
+        
+        decn_rec = DecnRecord.from_bytes(data[:DECN_LEN])
+        enum_data = struct.unpack(AdjectiveRecordIOService.BIN_FORMAT, data[DECN_LEN:DECN_LEN + struct.calcsize(AdjectiveRecordIOService.BIN_FORMAT)])
+        
+        return AdjectiveRecord(
+            declension=decn_rec,
+            case=CaseType(enum_data[0]),
+            number=NumberType(enum_data[1]),
+            gender=GenderType(chr(enum_data[2])) if enum_data[2] != 0 else GenderType.X,
+            comparison=ComparisonType(enum_data[3])
+        )
 
 # --- Public API Stub (.pyi equivalent) ---
 

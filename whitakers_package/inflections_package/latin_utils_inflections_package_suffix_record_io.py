@@ -50,3 +50,19 @@ class SuffixRecordIOService:
         In the Ada source, this is a null operation #[cite: 3140-3141].
         """
         pass
+    
+    @staticmethod
+    def to_bytes(item: SuffixRecord) -> bytes:
+        """
+        Serializes the record to binary for direct Ada structure compatibility.
+        Since Suffix_Record is a null record in Ada, it effectively occupies 0 bytes.
+        """
+        return b""
+
+    @staticmethod
+    def from_bytes( data: bytes) -> SuffixRecord:
+        """
+        Deserializes the record from binary.
+        Expects 0 bytes for a null record representation.
+        """
+        return SuffixRecord();

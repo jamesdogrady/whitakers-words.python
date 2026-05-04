@@ -52,6 +52,22 @@ class PrefixRecordIOService:
         """
         # Ada: procedure Put is null; #[cite: 2562-2563]
         pass
+    @staticmethod
+    def from_bytes(data: bytes) -> Tuple[PrefixRecord, int]:
+        """
+        Reads the Ada Direct_IO/Sequential_IO binary representation. 
+        Since the underlying Ada record is null, it consumes 0 bytes.
+        Returns the record and the number of bytes consumed (0).
+        """
+        return PrefixRecord(), 0
+
+    @staticmethod
+    def to_bytes(item: PrefixRecord) -> bytes:
+        """
+        Writes the Ada Direct_IO/Sequential_IO binary representation.
+        Since the underlying Ada record is null, it produces 0 bytes.
+        """
+        return b""
 
 # --- Public API Stub (.pyi equivalent) ---
 

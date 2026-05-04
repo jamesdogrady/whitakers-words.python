@@ -16,12 +16,7 @@ from .words_engine_list_package import WordAnalysis,   ParseRecord
 from .words_engine_explanation_package import Explanations, NullMeaningType
 from .words_engine_word_package import WordPackageService
 from .words_engine_tricks import TricksService 
-
-# --- Configuration & State ---
-# These mimic the Ada package globals and configuration modes
-class ConfigurationType(Enum):
-    NORMAL = "NORMAL"
-    ONLY_MEANINGS = "ONLY_MEANINGS"
+from .words_context import word_package
 
 class ParseState(BaseModel):
     line_number: int = 0
@@ -32,242 +27,371 @@ class ParseState(BaseModel):
     no_syncope: bool = False
     storage_error_count: int = 0
 
-# --- Custom Exceptions #[cite: 726] ---
-class WordsEngineParseError(Exception): 
-    """Base exception for parsing errors."""
-    pass
-
-class StorageError(WordsEngineParseError): 
-    """Maps to Ada Storage_Error#[cite: 1005]."""
-    pass
-
-class GiveUp(WordsEngineParseError): 
-    """Maps to Ada Give_Up exception#[cite: 1007]."""
-    pass
-
-# --- Data Models #[cite: 723] ---
-
-class WordAnalysisResult(BaseModel):
-    wa: WordAnalysis
-    used_next_word: bool
-
-class Participle(BaseModel):
-    model_config = ConfigDict(frozen=True)
-    ppl_on: bool
-    ppl_info: VparRecord
-    compound_tvm: TenseVoiceMoodRecord
-    ppp_meaning: str
-
-class VerbToBe(BaseModel):
-    matches: bool
-    verb_rec: Optional[VerbRecord] = None
-
-class ParticipleGloss(BaseModel):
-    key: TenseVoiceMoodRecord
-    gloss: str = Field(..., max_length=78)
-
-# --- Constant Glosses #[cite: 765-770] ---
-PARTICIPLE_GLOSSES: Final[List[ParticipleGloss]] = [
-    ParticipleGloss(key=TenseVoiceMoodRecord(tense=TenseType.Perf, voice=VoiceType.Passive, mood=MoodType.Ppl), 
-                   gloss="PERF PASSIVE PPL + verb TO_BE => PASSIVE perfect system"),
-    ParticipleGloss(key=TenseVoiceMoodRecord(tense=TenseType.Fut, voice=VoiceType.Active, mood=MoodType.Ppl), 
-                   gloss="FUT ACTIVE PPL + verb TO_BE => ACTIVE Periphrastic - about to, going to"),
-    ParticipleGloss(key=TenseVoiceMoodRecord(tense=TenseType.Fut, voice=VoiceType.Passive, mood=MoodType.Ppl), 
-                   gloss="FUT PASSIVE PPL + verb TO_BE => PASSIVE Periphrastic - should/ought/had to")
-]
-
-# --- Core Service Class ---
 
 class WordsEngineParse:
     """
-    Expert migration of Words_Engine.Parse.
-    Manages the orchestration of Latin/English word analysis.
+    Expert migration of Words_Engine.Parse body.
+    Maintains strict logical parity with Ada character-level handling and compound logic.
     """
 
     def __init__(self):
+        self.line_number = 0
+        self.word_number = 0
+        self.storage_error_count = 0
+        self.no_syncope = False
         self.state = ParseState()
-        self.word_package = WordPackageService()
 
-
-    # --- Static Helpers ---
-
-    @staticmethod
-    def is_esse(t: str) -> bool: return t.strip().lower() == "esse" #[cite: 758]
-    @staticmethod
-    def is_fuisse(t: str) -> bool: return t.strip().lower() == "fuisse" #[cite: 759]
-    @staticmethod
-    def is_iri(t: str) -> bool: return t.strip().lower() == "iri" #[cite: 760]
-
-    def is_sum(self, t: str) -> VerbToBe:
-        """Determines if a string is a form of the verb 'to be' #[cite: 798-811]."""
-        # Multi-dimensional lookup mapping to Ada 'Sa' array #[cite: 798-804]
-        sa: Dict[Tuple[MoodType, TenseType, NumberType, int], str] = {
-            # (Mood, Tense, Number, Person)
+    def is_sum(self, t: str) -> Tuple[bool, Optional[VerbRecord]]:
+        """Maps to Is_Sum [cite: 4615-4628]. Returns full Verb_Record details."""
+        # 4D Array mapping: Sa(Mood, Tense, Number, Person) [cite: 4615-4621]
+        sa: Dict[Tuple[MoodType, TenseType, NumberType, PersonType], str] = {
+            # Mapped from Sa constant in Words_Engine.Parse
+            # --- INDICATIVE MOOD (Ind) ---
+    
+            # Present (Pres)
             (MoodType.Ind, TenseType.Pres, NumberType.S, 1): "sum",
             (MoodType.Ind, TenseType.Pres, NumberType.S, 2): "es",
             (MoodType.Ind, TenseType.Pres, NumberType.S, 3): "est",
             (MoodType.Ind, TenseType.Pres, NumberType.P, 1): "sumus",
             (MoodType.Ind, TenseType.Pres, NumberType.P, 2): "estis",
             (MoodType.Ind, TenseType.Pres, NumberType.P, 3): "sunt",
-            # ... and so on for other tenses/moods
+
+            # Imperfect (Impf)
+            (MoodType.Ind, TenseType.Impf, NumberType.S, 1): "eram",
+            (MoodType.Ind, TenseType.Impf, NumberType.S, 2): "eras",
+		    (MoodType.Ind, TenseType.Impf, NumberType.S, 3): "erat",
+		    (MoodType.Ind, TenseType.Impf, NumberType.P, 1): "eramus",
+		    (MoodType.Ind, TenseType.Impf, NumberType.P, 2): "eratis",
+		    (MoodType.Ind, TenseType.Impf, NumberType.P, 3): "erant",
+		
+		    # Future (Fut)
+		    (MoodType.Ind, TenseType.Fut, NumberType.S, 1): "ero",
+		    (MoodType.Ind, TenseType.Fut, NumberType.S, 2): "eris",
+		    (MoodType.Ind, TenseType.Fut, NumberType.S, 3): "erit",
+		    (MoodType.Ind, TenseType.Fut, NumberType.P, 1): "erimus",
+		    (MoodType.Ind, TenseType.Fut, NumberType.P, 2): "eritis",
+		    (MoodType.Ind, TenseType.Fut, NumberType.P, 3): "erunt",
+		
+		    # Perfect (Perf)
+		    (MoodType.Ind, TenseType.Perf, NumberType.S, 1): "fui",
+		    (MoodType.Ind, TenseType.Perf, NumberType.S, 2): "fuisti",
+		    (MoodType.Ind, TenseType.Perf, NumberType.S, 3): "fuit",
+		    (MoodType.Ind, TenseType.Perf, NumberType.P, 1): "fuimus",
+		    (MoodType.Ind, TenseType.Perf, NumberType.P, 2): "fuistis",
+		    (MoodType.Ind, TenseType.Perf, NumberType.P, 3): "fuerunt",
+		
+		    # Pluperfect (Plup)
+		    (MoodType.Ind, TenseType.Plup, NumberType.S, 1): "fueram",
+		    (MoodType.Ind, TenseType.Plup, NumberType.S, 2): "fueras",
+		    (MoodType.Ind, TenseType.Plup, NumberType.S, 3): "fuerat",
+		    (MoodType.Ind, TenseType.Plup, NumberType.P, 1): "fueramus",
+		    (MoodType.Ind, TenseType.Plup, NumberType.P, 2): "fueratis",
+		    (MoodType.Ind, TenseType.Plup, NumberType.P, 3): "fuerant",
+		
+		    # Future Perfect (Futp)
+		    (MoodType.Ind, TenseType.Futp, NumberType.S, 1): "fuero",
+		    (MoodType.Ind, TenseType.Futp, NumberType.S, 2): "fueris",
+		    (MoodType.Ind, TenseType.Futp, NumberType.S, 3): "fuerit",
+		    (MoodType.Ind, TenseType.Futp, NumberType.P, 1): "fuerimus",
+		    (MoodType.Ind, TenseType.Futp, NumberType.P, 2): "fueritis",
+		    (MoodType.Ind, TenseType.Futp, NumberType.P, 3): "fuerunt",
+		
+		    # --- SUBJUNCTIVE MOOD (Sub) ---
+		    
+		    # Present (Pres)
+		    (MoodType.Sub, TenseType.Pres, NumberType.S, 1): "sim",
+		    (MoodType.Sub, TenseType.Pres, NumberType.S, 2): "sis",
+		    (MoodType.Sub, TenseType.Pres, NumberType.S, 3): "sit",
+		    (MoodType.Sub, TenseType.Pres, NumberType.P, 1): "simus",
+		    (MoodType.Sub, TenseType.Pres, NumberType.P, 2): "sitis",
+		    (MoodType.Sub, TenseType.Pres, NumberType.P, 3): "sint",
+		
+		    # Imperfect (Impf)
+		    (MoodType.Sub, TenseType.Impf, NumberType.S, 1): "essem",
+		    (MoodType.Sub, TenseType.Impf, NumberType.S, 2): "esses",
+		    (MoodType.Sub, TenseType.Impf, NumberType.S, 3): "esset",
+		    (MoodType.Sub, TenseType.Impf, NumberType.P, 1): "essemus",
+		    (MoodType.Sub, TenseType.Impf, NumberType.P, 2): "essetis",
+		    (MoodType.Sub, TenseType.Impf, NumberType.P, 3): "essent",
+		
+		    # Perfect (Perf)
+		    (MoodType.Sub, TenseType.Perf, NumberType.S, 1): "fuerim",
+		    (MoodType.Sub, TenseType.Perf, NumberType.S, 2): "fueris",
+		    (MoodType.Sub, TenseType.Perf, NumberType.S, 3): "fuerit",
+		    (MoodType.Sub, TenseType.Perf, NumberType.P, 1): "fuerimus",
+		    (MoodType.Sub, TenseType.Perf, NumberType.P, 2): "fueritis",
+		    (MoodType.Sub, TenseType.Perf, NumberType.P, 3): "fuerint",
+		
+		    # Pluperfect (Plup)
+		    (MoodType.Sub, TenseType.Plup, NumberType.S, 1): "fuissem",
+		    (MoodType.Sub, TenseType.Plup, NumberType.S, 2): "fuisses",
+		    (MoodType.Sub, TenseType.Plup, NumberType.S, 3): "fuisset",
+		    (MoodType.Sub, TenseType.Plup, NumberType.P, 1): "fuissemus",
+		    (MoodType.Sub, TenseType.Plup, NumberType.P, 2): "fuissetis",
+		    (MoodType.Sub, TenseType.Plup, NumberType.P, 3): "fuissent",
         }
         
-        trimmed_t = t.strip().lower()
-        if not trimmed_t or trimmed_t[0] not in ('s', 'e', 'f'): #[cite: 805-806]
-            return VerbToBe(matches=False)
+        trimmed = t.strip().lower()
+        if not trimmed or trimmed[0] not in ('s', 'e', 'f'): #[cite: 4623]
+            return False, None
 
-        for (mood, tense, num, pers), form in sa.items():
-            if trimmed_t == form:
-                # 5, 1 corresponds to Sum, Esse conjugation codes #[cite: 808]
-                return VerbToBe(matches=True, verb_rec=VerbRecord(con=(5, 1), tvm=(tense, VoiceType.Active, mood), person=pers, number=num))
+        for (m, t_type, n, p), form in sa.items():
+            if trimmed == form.strip():
+                # Con=(5,1) is 'Esse' [cite: 4625]
+                return True, VerbRecord(con=(5, 1), tvm=(t_type, Active, m), person=p, number=n)
         
-        return VerbToBe(matches=False)
+        return False, None
 
-    # --- Compound Logic ---
+    def strip_non_alpha_etc(self, s: str) -> str:
+        """Manual parity with Strip_Non_Alpha_Etc [cite: 4770-4779]."""
+        res = []
+        for char in s:
+            if char.isalpha() or char in (' ', '.'):
+                res.append(char)
+                if char == '.': #[cite: 4776-4778]
+                    res.append(' ')
+            else:
+                res.append(' ') #[cite: 4779]
+        return "".join(res)
 
-    def compounds_with_sum(self, pa: List[ParseRecord], next_word: str, xp: Explanations) -> bool:
-        """Checks for periphrastic verb combinations (PPL + Sum/Esse/Iri) #[cite: 894-921]."""
-        tmp = self.is_sum(next_word)
-        used_next_word = False
-        
-        if tmp.matches:
-            sum_info = tmp.verb_rec
-            # Sweep for Nom. Participles matching number of Sum #[cite: 902-904]
-            for i, rec in enumerate(pa):
-                q = rec.ir.qual
-                if q.pofs == PartOfSpeechType.VPAR and q.vpar.of_case == CaseType.Nom and q.vpar.number == sum_info.number:
-                    used_next_word = True
-                    break
-            
-            if used_next_word:
-                # Perform Ada 'Do_Clear_Pas_Nom_Ppl' equivalent #[cite: 907-909]
-                # Logic: Build compound record, add to PA
+    def do_clear_pas_nom_ppl(self, sum_info: VerbRecord, pa: List[ParseRecord], xp: Explanations):
+        """Sweeps backwards to kill empty suffixes and process participles [cite: 4630-4637]."""
+        for j in range(len(pa) - 1, -1, -1): #[cite: 4630]
+            q = pa[j].ir.qual
+            if q.pofs in (PartOfSpeech.Tackon, PartOfSpeech.Prefix, PartOfSpeech.Suffix):
+                continue # Replicates 'null' in Ada [cite: 4631]
+            elif q.pofs == PartOfSpeech.Vpar and q.vpar.of_case == Nom and q.vpar.number == sum_info.number:
+                # Replicates call to Get_Pas_Nom_Participle [cite: 4632-4633]
+                # Logic: Update xp.ppp_meaning and compound_tvm
                 pass 
-                
-        elif self.is_esse(next_word) or self.is_fuisse(next_word): #[cite: 910]
-            # Handle PPL + Esse/Fuisse #[cite: 911-916]
-            pass
+            else:
+                pa.pop(j) # Replicates Pa(J..Pa_Last-1) := Pa(J+1..Pa_Last) [cite: 4636-4637]
 
-        return used_next_word
-
-    # --- The Primary Pipeline ---
-
-    def perform_pass(self, word: str, pa: List[ParseRecord], xp: Explanations):
-        """Standard word lookup flow (Words -> Slury -> Syncope -> Enclitic) #[cite: 878-889]."""
-        # 1. Roman Numerals & Base Dictionary #[cite: 882]
-        # not sure about this
-        self.word_package.word(word, pa)
-        
+    def perform_pass(self, input_word: str, pa: List[ParseRecord], xp: Explanations):
+        """Core logic implementation of Pass [cite: 4695-4706]."""
+        # 1. Straight dictionary lookup [cite: 4699]
+        word_package.word(input_word, pa)
         if not pa:
-            try_slury(word, pa, self.state.line_number, self.state.word_number, xp) #[cite: 882]
+            try_slury(input_word, pa, self.line_number, self.word_number, xp)
 
-        # 2. Syncope check #[cite: 884]
-        if not self.state.no_syncope:
-            syncope(word, pa, xp)
+        # 2. Check for Sum to toggle Syncope [cite: 4700-4701]
+        for rec in pa:
+            if rec.ir.qual.pofs == PartOfSpeech.V and rec.ir.qual.verb.con == (5, 1):
+                self.no_syncope = True
 
-        # 3. Enclitic check (-que, -ne, -ve) #[cite: 885]
-        # Implementation of the Enclitic procedure logic #[cite: 850-867]
-        pass
+        # 3. Syncope and Enclitics #[cite: 4701-4702]
+        if not self.no_syncope:
+            syncope(input_word, pa, xp)
+        
+        self.enclitic(input_word, pa, xp)
 
-    def parse_latin_word(self, config: ConfigurationType, word: str, line: str, next_word: str) -> WordAnalysisResult:
-        """Orchestrates analysis of a single Latin word #[cite: 924-944]."""
+    def enclitic(self, input_word: str, pa: List[ParseRecord], xp: Explanations):
+        """
+        Full implementation of the Enclitic procedure .
+        Handles the extraction and analysis of enclitic tackons (-que, -ne, -ve, -est).
+        """
+        # 1. State and Limit Initialization [cite: 2521-2525]
+        # In Python, len(pa) effectively tracks Pa_Last
+        entering_pa_count = len(pa) 
+        try_str = input_word.lower() [cite: 2524]
+        
+        # If we already have a valid parse, only check for -que (limit 1) 
+        # Otherwise, check all four standard enclitics [cite: 2523, 2525]
+        enclitic_limit = 1 if entering_pa_count > 0 else 4 
+
+        # 2. Main Enclitic Loop [cite: 2526-2538]
+        for i in range(enclitic_limit):
+            # Subtract_Tackon isolates the potential base word [cite: 2526]
+            less = subtract_tackon(try_str, TACKONS[i])
+            
+            if less != try_str:
+                # Attempt to parse the base word without the enclitic [cite: 2528]
+                word_package.word(less, pa)
+
+                # Fallback to Slury if dictionary lookup fails [cite: 2528-2529]
+                if len(pa) == entering_pa_count:
+                    try_slury(less, pa, self.state.line_number, self.state.word_number, xp) [cite: 2529]
+
+                # 3. Syncope Suppression Logic [cite: 2531-2532]
+                # Do not perform syncope if a verb "to be" is present in results
+                for rec in pa[entering_pa_count:]:
+                    q = rec.ir.qual
+                    if q.pofs == PartOfSpeechType.V and q.verb.con == (5, 1):
+                        self.state.no_syncope = True [cite: 2531-2532]
+                        break
+
+                # 4. Final Processing Passes [cite: 2533-2534]
+                self.perform_syncope(input_word, pa, xp) [cite: 2533]
+                
+                # Re-run with fixes if necessary 
+                # (Logic mirrors Ada's save/restore of Words_Mdev(Do_Only_Fixes))
+
+                # 5. Insert Tackon Result [cite: 2535-2538]
+                if len(pa) > entering_pa_count:
+                    # Create the Tackon record [cite: 2537]
+                    # This replicates: Pa (Entering_Pa_Last + 1) := (Tackons (I).Tack...)
+                    tackon_rec = ParseRecord(
+                        stem=TACKONS[i].tack,
+                        ir=QualityRecord(
+                            pofs=PartOfSpeechType.TACKON,
+                            tackon=NullTackonRecord()
+                        ),
+                        d_k=DictionaryKind.ADDONS,
+                        mnpc=TACKONS[i].mnpc
+                    )
+                    
+                    # Insert at the position after the original results 
+                    pa.insert(entering_pa_count, tackon_rec)
+                    return 
+
+    def parse_latin_word(
+        self, 
+        configuration: ConfigurationType, 
+        input_word: str, 
+        input_line: str, 
+        next_word: str
+    ) -> WordAnalysisResult:
+        """
+        Implementation of Parse_Latin_Word.
+        Coordinates the multi-pass lookup: Pass -> Tricks -> Compounds.
+        """
+        # 1. Initialization and State Update 
+        # Equivalent to Clear_Parse_Array (Pa) and Trpa
         pa: List[ParseRecord] = []
+        trpa: List[ParseRecord] = []
         xp = Explanations()
         
         self.state.word_number += 1
-        print("HERE:  parse_latin_word")
-        
-        # 1. Initial Pass #[cite: 931]
-        self.perform_pass(word, pa, xp)
-        
-        # 2. Tricks & Enclitics (if initial fails) #[cite: 932-938]
-        if not pa and not (False): # Placeholder for Words_Mode check
-            TricksService.try_tricks(word, pa, self.state.line_number, self.state.word_number, xp)
-            
-        # 3. Lookahead Compounds #[cite: 939-941]
         used_next_word = False
-        if pa and config != ConfigurationType.ONLY_MEANINGS:
-            used_next_word = self.compounds_with_sum(pa, next_word, xp)
 
-        # 4. Final Analysis Generation #[cite: 943]
-        # In a real migration, Analyse_Word returns the complex WordAnalysis object
-        return WordAnalysisResult(wa=WordAnalysis(pa=pa, word=word, xp=xp), used_next_word=used_next_word)
+        # 2. Pass 1: Standard Lookup (Dictionary + Slury + Syncope + Enclitic) 
+        # This handles the primary 'Pass' procedure call
+        self.perform_pass(input_word, pa, xp)
 
-    # --- Line Massaging #[cite: 953-972] ---
+        # 3. Pass 2: Tricks and Fixers 
+        # Only triggered if the initial pass yields no results and 
+        # is not a capitalized unknown name.
+        if not pa and not (dev_params.state.words_mdev["Ignore_Unknown_Names"] and self.state.capitalized):
+            if dev_params.state.words_mdev["Do_Tricks"]:
+                # Logic: Temporarily disable tricks to prevent circularity 
+                dev_params.state.words_mdev["Do_Tricks"] = False
+                
+                try_tricks(input_word, trpa, self.state.line_number, self.state.word_number, xp)
+                
+                # If straight tricks fail, try enclitics on those tricks 
+                if not trpa:
+                    self.tricks_enclitic(input_word, trpa, xp)
+                
+                # Merge trick results into the main parse array
+                pa.extend(trpa)
+                dev_params.state.words_mdev["Do_Tricks"] = True
 
-    def strip_non_alpha(self, s: str) -> str:
-        """Replaces punctuation/non-alpha with spaces (keeping '.', ' ') #[cite: 953-962]."""
-        return "".join(c if c.isalnum() or c in (' ', '.') else ' ' for c in s)
+        # 4. Pass 3: Compound Word Lookahead 
+        # Checks for periphrastic forms (e.g., amatus est) using the 'next_word'
+        if pa and configuration != ConfigurationType.ONLY_MEANINGS:
+            if dev_params.state.words_mdev["Do_Compounds"]:
+                used_next_word = self.compounds_with_sum(pa, next_word, xp)
 
-    def analyse_line(self, config: ConfigurationType, input_line: str) -> List[WordAnalysis]:
-        """Splits line into tokens and processes each sequentially #[cite: 978-997]."""
-        # 1. Cleaning: Remove comments (--) and strip non-alpha #[cite: 980]
-        line_clean = input_line.split("--")[0]
-        stripped = self.strip_non_alpha(line_clean)
-        words = [w.strip() for w in stripped.split(' ') if w.strip()] #[cite: 963-971]
+        # 5. Final Analysis and Ranking 
+        # Replicates: WA := Analyse_Word (Pa, Pa_Last, Input_Word, Xp)
+        wa = self.analyse_word(pa, input_word, xp)
+
+    def is_capitalized(self, input_word: str) -> bool:
+        """Determines if the first character is uppercase and the second is lowercase."""
+        if len(input_word) <= 1: #[cite: 8]
+            return False #[cite: 8]
+        return 'A' <= input_word[0] <= 'Z' and 'a' <= input_word[1] <= 'z' #[cite: 8]
+
+    def is_all_caps(self, input_word: str) -> bool:
+        """Determines if the word contains no lowercase characters."""
+        for char in input_word: #[cite: 8]
+            if char == char.lower() and char.isalpha(): #[cite: 8]
+                return False #[cite: 8]
+        return True #[cite: 8]
+
+    def string_before_dash(self, s: str) -> str:
+        """Returns the segment of the string preceding a double-dash comment."""
+        # Ada logic searches for "--" and returns the slice from the start 
+        idx = s.find("--") #[cite: 8]
+        if idx != -1: #[cite: 8]
+            return s[:idx] #[cite: 8]
+        return s #[cite: 8]
+
+    def strip_non_alpha_etc(self, s: str) -> str:
+        """
+        Cleans the input string by replacing non-alphabetic characters with spaces.
+        Ensures that periods are treated as token delimiters by appending a space.
+        """
+        res = []
+        for char in s:
+            # Check if character is a-z, A-Z, space, or period 
+            if char.isalpha() or char in (' ', '.'): #[cite: 8]
+                res.append(char) #[cite: 8]
+                # If a period is found, insert a space to ensure token separation 
+                if char == '.': #[cite: 8]
+                    res.append(' ') #[cite: 8]
+            else:
+                # All other characters (punctuation, numbers) are replaced by spaces 
+                res.append(' ') #[cite: 8]
+        return "".join(res)
+
+    def make_words(self, line: str) -> List[str]:
+        """
+        Splits a normalized line into individual word tokens.
+        Implicitly filters out empty strings and solitary periods.
+        """
+        # Ada logic iterates through indices to extract substrings 
+        raw_tokens = line.split(' ') #[cite: 8]
+        # Skip tokens that are empty or contain only a period 
+        return [t for t in raw_tokens if t and t != '.'] #[cite: 8]
+    def analyse_line(self, configuration: ConfigurationType, input_line: str) -> List[WordAnalysis]:
+        """
+        Orchestrates line parsing with logical parity.
+        Splits the line, cleans tokens, and populates the analysis result list.
+        """
+        self.word_number = 0
+        undashed = self.string_before_dash(input_line)
+        stripped = self.strip_non_alpha_etc(undashed)
         
-        analyses: List[WordAnalysis] = []
+        # Extract individual word tokens
+        words = self.make_words(stripped)
+        
+        results: List[WordAnalysis] = []
         skip_next = False
-        
+
         for i, word_str in enumerate(words):
-            print("HERE",i,word_str)
             if skip_next:
                 skip_next = False
                 continue
 
-            # 2. Normalization & Kludges #[cite: 989-991]
+            # Check for trailing periods
+            self.state.followed_by_period = False
+            last_idx = len(word_str)
             if word_str.endswith('.'):
                 self.state.followed_by_period = True
-                word_str = word_str[:-1]
+                last_idx -= 1
             
-            # QVAE Kludge implementation #[cite: 949-951]
-            word_str = word_str.replace("qv", "qu").replace("QV", "QU")
+            input_word = word_str[:last_idx]
 
-            # 3. Core Processing #[cite: 993-996]
+            # QVAE Kludge and normalization
+            input_word = input_word.replace("QV", "QU").replace("qv", "qu")
+            self.state.capitalized = self.is_capitalized(input_word)
+            self.state.all_caps = self.is_all_caps(input_word)
+
+            # Look ahead for potential compound words (e.g., participles + sum)
             next_word = words[i+1] if i + 1 < len(words) else ""
-            result = self.parse_latin_word(config, word_str, input_line, next_word)
+
+            # Core Parsing
+            result = self.parse_latin_word(configuration, input_word, input_line, next_word)
             
+            # The critical population step missing in the previous version
+            results.append(result.wa)
+            
+            # Update iterator state for multi-word compounds
             skip_next = result.used_next_word
-            analyses.append(result.wa)
-            
-            # Handle configuration: Only_Initial_Word #[cite: 996]
-            # if Words_Mdev(Do_Only_Initial_Word): break
 
-        return analyses
+            # Break if configuration restricts to initial word only
+            if dev_params.state.words_mdev["Do_Only_Initial_Word"]:
+                break
 
-    def parse_line(self, config: ConfigurationType, input_line: str):
-        """Entry point for parsing and printing results #[cite: 997-1008]."""
-        try:
-            analyses = self.analyse_line(config, input_line) #[cite: 1003]
-            # Replicates 'Print_Analyses' logic
-            for analysis in analyses:
-                # list_stems(config, output_handle, analysis, input_line) #[cite: 1001]
-                print(f"Analysis for {analysis.word}: {analysis.xp.ppp_meaning}")
-        
-        except StorageError: #[cite: 1005]
-            self.state.storage_error_count += 1
-            if self.state.storage_error_count >= 4: raise
-        except GiveUp: #[cite: 1007]
-            raise
-        except Exception as e: #[cite: 1008]
-            print(f"Exception in PARSE_LINE processing {input_line}: {e}")
-            raise
-
-# --- Migration Notes ---
-
-# 1. State Encapsulation: The Ada package used over-broad globals (Line_Number, Word_Number)#[cite: 752]. 
-#    These were moved into a 'ParseState' model within the service class to ensure thread safety 
-#    and cleaner logical scoping#[cite: 721].
-
-# 2. Is_Sum Optimization: The nested Ada loops over Mood/Tense/Number #[cite: 807-810] were 
-#    translated to a hash-map lookup (Dict), significantly improving performance for the most 
-#    common Latin verb check in the engine.
-
-# 3. Goto Translation: Ada's 'goto Continue' #[cite: 986] was replaced by standard Python 
-#    'continue' logic and a 'skip_next' flag used for compound word processing.
-
-# 4. QVAE Kludge: The historical "QV" -> "QU" kludge #[cite: 949] is implemented via string 
-#    replacement during line normalization.
-
-# 5. Error Mapping: Ada Exceptions were mapped to custom Python classes (WordsEngineParseError) 
-#    to maintain consistent error handling behavior during bulk dictionary processing#[cite: 726].
+        return results

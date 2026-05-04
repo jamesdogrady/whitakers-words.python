@@ -106,6 +106,38 @@ class PronounRecordIOService:
         file.write(f"{item.number.value:>{PronounRecordIOService.NUM_WIDTH}} ")
         file.write(f"{item.gender.value:>{PronounRecordIOService.GEND_WIDTH}}")
 
+     def from_bytes(data: bytes, offset: int = 0) -> Tuple[PronounRecord, int]:
+        """
+        Deserializes binary data into a PronounRecord.
+        Assumes 1 byte integer mappings for Ada enumeration representations.
+        """
+        # Parse nested DecnRecord natively
+        declension, new_offset = DecnRecordIOService.from_bytes(data, offset)
+        
+        # Unpack 3 bytes for Case, Number, Gender
+        case_val, num_val, gend_val = struct.unpack_from('BBB', data, new_offset)
+        new_offset += struct.calcsize('BBB')
+        
+        return PronounRecord(
+            declension=declension,
+            case=CaseType(chr(case_val)),
+            number=NumberType(chr(num_val)),
+            gender=GenderType(chr(gend_val))
+        ), new_offset
+
+    @staticmethod
+    def to_bytes(item: PronounRecord) -> bytes:
+        """
+        Serializes a PronounRecord directly to binary format matching Ada structure.
+        """
+        b_decl = DecnRecordIOService.to_bytes(item.declension)
+        
+        b_enums = struct.pack('BBB', 
+                              ord(item.case.value[0]), 
+                              ord(item.number.value[0]), 
+                              ord(item.gender.value[0]))
+        
+        return b_decl + b_enums
 # --- Public API Stub (.pyi equivalent) ---
 
 """

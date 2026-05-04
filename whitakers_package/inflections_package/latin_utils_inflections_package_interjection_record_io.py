@@ -53,6 +53,21 @@ class InterjectionRecordIOService:
         # Ada: procedure Put is null; #[cite: 3007-3008]
         pass
 
+    @staticmethod
+    def to_bytes(item: InterjectionRecord) -> bytes:
+        """
+        Implements direct Ada structure output to binary.
+        As a null record, it occupies 0 bytes.
+        """
+        return b""
+
+    @staticmethod
+    def from_bytes(data: bytes) -> InterjectionRecord :
+        """
+        Implements direct Ada structure input from binary.
+        Returns a newly instantiated null record and consumes 0 bytes of the buffer.
+        """
+        return InterjectionRecord()
 # --- Public API Stub (.pyi equivalent) ---
 
 """

@@ -17,6 +17,7 @@ from ..words_engine.words_engine_list_package import ListPackageService, WordAna
 from ..words_engine.words_engine_word_package import WordPackageService
 from ..words_engine import dev_params
 from ..words_engine import word_params
+from ..words_engine import InitializationService
 
 # --- Custom Exceptions ---
 
@@ -64,10 +65,11 @@ class WordsMainService:
             # 1. Initialization Phase
             # Ada: INITIALIZE_WORD_PARAMETERS(METHOD, COMMAND_LINE);
             print("HEre in initilaize")
-            self.word_params.initialize()
+            InitializationService.initialize_engine();
+            #self.word_params.initialize()
             
             # Ada: INITIALIZE_DEVELOPER_PARAMETERS;
-            self.dev_params.initialize_developer_parameters()
+            #self.dev_params.initialize_developer_parameters()
 
             # 2. Input Processing Phase
             # Ada: PROCESS_INPUT(CONFIGURATION, COMMAND_LINE);

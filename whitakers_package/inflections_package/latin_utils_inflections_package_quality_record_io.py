@@ -55,6 +55,8 @@ class QualityRecord(BaseModel):
 
 # --- I/O Service Implementation ---
 
+NullQualityRecord = QualityRecord()
+
 class QualityRecordIOService:
     """
     Migration of the Quality_Record_IO package body.
@@ -271,3 +273,49 @@ def number_of_stems(part: PartOfSpeechType) -> int:
         PartOfSpeechType.PREP: 1, PartOfSpeechType.CONJ: 1, PartOfSpeechType.INTERJ: 1
     }
     return mapping.get(part, 0)
+staticmethod
+def to_bytes(item: QualityRecord) -> bytes:
+        """
+        Implementation of binary serialization for QualityRecord.
+        Delegates to the specific sub-record's to_bytes method based on the POFS discriminant.
+        """
+        # Serialize the discriminant (POFS) and spacer, encoding to ASCII bytes.
+        # Adjust the padding/spacer character if your binary format requires null bytes (b'\x00') instead.
+        res = f"{item.pofs.value} ".encode('ascii')
+        
+        # Dispatch to the appropriate sub-record binary serializer
+        match item.pofs:
+            case PartOfSpeechType.N: 
+                res += NounRecordIOService.to_bytes(item.noun)
+            case PartOfSpeechType.PRON: 
+                res += PronounRecordIOService.to_bytes(item.pron)
+            case PartOfSpeechType.PACK: 
+                res += PropackRecordIOService.to_bytes(item.pack)
+            case PartOfSpeechType.ADJ: 
+                res += AdjectiveRecordIOService.to_bytes(item.adj)
+            case PartOfSpeechType.NUM: 
+                res += NumeralRecordIOService.to_bytes(item.num)
+            case PartOfSpeechType.ADV: 
+                res += AdverbRecordIOService.to_bytes(item.adv)
+            case PartOfSpeechType.V: 
+                res += VerbRecordIOService.to_bytes(item.verb)
+            case PartOfSpeechType.VPAR: 
+                res += VparRecordIOService.to_bytes(item.vpar)
+            case PartOfSpeechType.SUPINE: 
+                res += SupineRecordIOService.to_bytes(item.supine)
+            case PartOfSpeechType.PREP: 
+                res += PrepositionRecordIOService.to_bytes(item.prep)
+            case PartOfSpeechType.CONJ: 
+                res += ConjunctionRecordIOService.to_bytes(item.conj)
+            case PartOfSpeechType.INTERJ: 
+                res += InterjectionRecordIOService.to_bytes(item.interj)
+            case PartOfSpeechType.TACKON: 
+                res += TackonRecordIOService.to_bytes(item.tackon)
+            case PartOfSpeechType.PREFIX: 
+                res += PrefixRecordIOService.to_bytes(item.prefix)
+            case PartOfSpeechType.SUFFIX: 
+                res += SuffixRecordIOService.to_bytes(item.suffix)
+
+        # Fill the remainder with space bytes to match the fixed Default_Width
+        # (Change b' ' to b'\x00' if your Ada binary structs are null-padded instead of space-padded)
+        return res.ljust(QualityRecordIOService.DEFAULT_WIDTH, b' ')

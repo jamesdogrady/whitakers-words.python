@@ -52,7 +52,21 @@ class ConjunctionRecordIOService:
         """
         # procedure Put is null; #[cite: 2723-2724]
         pass
+    @staticmethod
+    def to_bytes(item:ConjunctionRecord) -> bytes:
+        """
+        Serializes the null record to bytes.
+        As a null record, it consumes 0 bytes.
+        """
+        return b""
 
+    @staticmethod
+    def from_bytes(data: bytes) -> ConjunctionRecord:
+        """
+        Deserializes the record from bytes.
+        Ignores the input data as the structure is inherently empty.
+        """
+        return ConjunctionRecord();
 # --- Public API Stub (.pyi equivalent) ---
 
 """

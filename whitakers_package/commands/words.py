@@ -11,6 +11,7 @@ from ..latin_utils.latin_utils_config import ConfigurationMode, ExecutionMethod
 from .words_main import WordsMainService
 from .word_parameters import WordParametersService
 from .developer_parameters import DeveloperParametersService
+from .words_engine import InitializationService
 
 # --- Custom Exceptions ---
 
@@ -57,6 +58,8 @@ class WordsService:
         Main execution flow mapping to the Ada 'WORDS' procedure.
         Handles the logic for determining how the program was invoked.
         """
+        initer = InitializaitionService();
+        initer.initialize();
         try:
             # 1. Logic based on argument count
             # No arguments implies interactive keyboard mode.

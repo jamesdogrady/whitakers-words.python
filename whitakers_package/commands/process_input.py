@@ -11,8 +11,9 @@ from ..support_utils import  MdevType
 from ..latin_utils import StringsPackage
 from ..latin_utils.latin_utils_preface import PrefaceService
 from .banner import BannerService
-from ..words_engine  import WordsEngineParse,WordPackageService
+from ..words_engine  import WordsEngineParse
 from ..words_engine  import dev_params
+from ..words_engine import word_package
 
 # --- Custom Exceptions ---
 
@@ -46,8 +47,8 @@ class ProcessInputService:
         self.dev_params = dev_params
         self.dict_io = dict_io
         self.banner = banner
+        self.word_package_service = word_package
         self.strings = StringsPackage()
-        self.word_package_service = WordPackageService()
         
         # State mapping to Ada globals
         self.current_input: TextIO = sys.stdin
@@ -68,7 +69,7 @@ class ProcessInputService:
             # PARSE logic for direct command line #[cite: 74]
             if self.word_params.mode == ExecutionMethod.COMMAND_LINE_INPUT:
                 if self.strings.trim(command_line):
-                     self.parse_service.parse_line(configuration, command_line) #[cite: 74]
+                     self.parse_service.analyse_line(configuration, command_line) #[cite: 74]
             
             else:
                 # Standard interactive/file execution #[cite: 75]
@@ -165,7 +166,8 @@ class ProcessInputService:
                              self.dev_params.write_to_output_file(line) #[cite: 64]
 
                     self.line_number += 1 #[cite: 65]
-                    self.parse_service.parse_line(configuration, line) #[cite: 66]
+                    print("HEre before call to analyse line")
+                    self.parse_service.analyse_line(configuration, line) #[cite: 66]
 
             return True
 

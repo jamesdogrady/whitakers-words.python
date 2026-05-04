@@ -108,7 +108,33 @@ class NounRecordIOService:
         file.write(f"{item.nCase.value:>{NounRecordIOService.CASE_WIDTH}} ") #[cite: 1201]
         file.write(f"{item.number.value:>{NounRecordIOService.NUM_WIDTH}} ") #[cite: 1201]
         file.write(f"{item.gender.value:>{NounRecordIOService.GEND_WIDTH}}") #[cite: 1202]
+    @staticmethod
+    def to_bytes(item: NounRecord) -> bytes:
+        """
+        Serializes record to binary for direct ADA compatibility.
+        Format: Declension(2B) + Case(1B) + Num(1B) + Gend(1B)
+        """
+        # Assumes enums are mapped to their byte-equivalent ASCII values
+        return struct.pack(
+            "2sccc", 
+            item.declension.to_string().encode('ascii'),
+            item.nCase.value.encode('ascii'),
+            item.number.value.encode('ascii'),
+            item.gender.value.encode('ascii')
+        )
 
+    @staticmethod
+    def from_bytes(data: bytes) -> NounRecord:
+        """
+        Deserializes from binary ADA structure.
+        """
+        decl_b, case_b, num_b, gend_b = struct.unpack("2sccc", data)
+        return NounRecord(
+            declension=DecnRecordIOService.from_string(decl_b.decode('ascii')),
+            nCase=CaseType(case_b.decode('ascii')),
+            number=NumberType(num_b.decode('ascii')),
+            gender=GenderType(gend_b.decode('ascii'))
+        )
 # --- Public API Stub (.pyi equivalent) ---
 
 """

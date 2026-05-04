@@ -4,7 +4,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from ..inflections_package.latin_utils_inflections_package import  (
+from ..inflections_package import  (
     NullStemType,
     MAX_STEM_SIZE,
     DecnRecord,
@@ -121,11 +121,12 @@ class MakeDictService:
                             print(f"Line content: {line.strip()}")
 
                     # --- Special Logic for ESSE (Verb 'to be') ---
+                    print("Starting to create esse")
                     if d_k == DictionaryKind.General:
                         j += 1
                         esse_entry = self._create_esse_entry()
                         #await dict_file.write_record(esse_entry, j)
-                        dict_file.write(esse_entry)
+                        dict_file.write(DictionaryEntryIOService.put_to_string(esse_entry))
                         if stem_list:
                             self._write_to_stem_list(stem_list, esse_entry, j)
 
@@ -162,10 +163,15 @@ class MakeDictService:
         return DictionaryEntry(stems=stems, part=part, tran=tran, mean=meaning)
 
     def _create_esse_entry(self) -> DictionaryEntry:
+        tran=TranslationRecord(freq="A"),
         """Manually constructs the ESSE entry for the GENERAL dictionary."""
+        stem1,_rem = StemTypeIOService.get_from_string("s".ljust(18))
+        stem2, rem,= StemTypeIOService.get_from_string(" ".ljust(18))
+        stem3,rem  = StemTypeIOService.get_from_string("fu".ljust(18))
+        stem4,rem  = StemTypeIOService.get_from_string("fut".ljust(18))
         return DictionaryEntry(
-            stems=["s".ljust(18), " ".ljust(18), "fu".ljust(18), "fut".ljust(18)],
-            part=PartEntry(pofs="V", v=VerbEntry(con=DecnRecord(5, 1), kind="TO_BE")),
+            stems=[stem1,stem2,stem3,stem4],
+            part=PartEntry(Pofs="V", v=VerbEntry(con=DecnRecord(which=5, var=1), kind="TO_BE")),
             tran=TranslationRecord(freq="A"),
             mean="be; exist; (also used to form verb perfect passive tenses) with NOM PERF PPL"
         )

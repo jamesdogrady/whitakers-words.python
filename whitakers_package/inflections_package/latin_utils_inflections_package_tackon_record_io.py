@@ -52,7 +52,24 @@ class TackonRecordIOService:
         """
         # Ada: procedure Put is null; #[cite: 1121-1122]
         pass
+    
+    @staticmethod
+    def from_bytes(data: bytes) -> TackonRecord:
+        """
+        Deserializes a TackonRecord from an Ada binary structure dump.
+        Because Tackon_Record is completely null in this implementation, 
+        it consumes 0 bytes of meaningful payload.
+        """
+        return TackonRecord()
 
+    @staticmethod
+    def to_bytes(item: TackonRecord) -> bytes:
+        """
+        Serializes a TackonRecord into an Ada binary structure dump.
+        Because Tackon_Record is completely null in this implementation, 
+        it produces 0 bytes.
+        """
+        return b""
 # --- Public API Stub (.pyi equivalent) ---
 
 """

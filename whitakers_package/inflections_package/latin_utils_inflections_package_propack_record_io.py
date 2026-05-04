@@ -110,6 +110,41 @@ class PropackRecordIOService:
         file.write(f"{item.number.value:>{PropackRecordIOService.NUM_WIDTH}} ")
         file.write(f"{item.gender.value:>{PropackRecordIOService.GEND_WIDTH}}")
 
+
+    @staticmethod
+    def to_bytes(item: PropackRecord) -> bytes:
+        """
+        Serializes the record into an Ada-compatible binary struct representation.
+        Format uses native size unsigned chars ('B') representing enumeration positional values.
+        *Note: Depending on DecnRecord internal complexity, its byte generation should be delegated to its service.*
+        """
+        # Assuming Enums map to standard 1-byte unsigned chars (format 'B'). 
+        # Adjust format string (e.g., 'i' for 4-byte standard integers) if Ada compiled enums to a larger width.
+        decl_bytes = b'\x00\x00' # Placeholder: integrate `item.declension.to_bytes()`
+        
+        # Pack Case, Number, and Gender 
+        enum_bytes = struct.pack('3B', 
+                                 item.case.value if isinstance(item.case.value, int) else 0,
+                                 item.number.value if isinstance(item.number.value, int) else 0,
+                                 item.gender.value if isinstance(item.gender.value, int) else 0)
+        return decl_bytes + enum_bytes
+
+    @staticmethod
+    def from_bytes(data: bytes) -> PropackRecord:
+        """
+        Deserializes binary data back into the PropackRecord.
+        """
+        # Assuming 2 bytes for DecnRecord, 3 bytes for Enum payload based on to_bytes above.
+        decl_segment = data[0:2] # Placeholder: integrate `DecnRecord.from_bytes(decl_segment)`
+        
+        enum_segment = data[2:5]
+        unpacked_enums = struct.unpack('3B', enum_segment)
+        
+        return PropackRecord(
+            case=CaseType(unpacked_enums[0]),
+            number=NumberType(unpacked_enums[1]),
+            gender=GenderType(unpacked_enums[2])
+        )
 # --- Public API Stub (.pyi equivalent) ---
 
 """

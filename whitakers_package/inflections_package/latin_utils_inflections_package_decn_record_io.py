@@ -74,6 +74,21 @@ class DecnRecordIOService:
         """
         # Ada: Put(File, Item.Which, 1); Put(File, ' '); Put(File, Item.Var, 1); #[cite: 2775-2776]
         file.write(f"{item.which:1} {item.var:1}")
+    @staticmethod
+    def to_bytes(item:DecnRecord) -> bytes:
+        """
+        Serializes to binary format compatible with Ada's representation.
+        Assumes two 32-bit signed integers (8 bytes total).
+        """
+        return struct.pack('ii', item.which, item.var)
+
+    @staticmethod
+    def from_bytes(item: DecnRecord, data: bytes) -> DecnRecord:
+        """
+        Deserializes from an 8-byte Ada record buffer.
+        """
+        which_val, var_val = struct.unpack('ii', data)
+        return DecnRecord(which=which_val, var=var_val)
 
 # --- Public API Stub (.pyi equivalent) ---
 

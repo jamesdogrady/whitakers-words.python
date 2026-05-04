@@ -28,6 +28,9 @@ class PrepositionRecordIOService:
 
     # Matches Case_Type_IO.Default_Width (typically 2) used in the original system#[cite: 2608].
     CASE_WIDTH: Final[int] = 2
+   # Binary struct format: '<B' represents a single unsigned byte (little-endian).
+    # Adjust to '<i' (4 bytes) if the Ada compiler defaulted to 32-bit enums.
+    STRUCT_FORMAT: Final[str] = "<B"
 
     @staticmethod
     def get_from_string(source: str) -> Tuple[PrepositionRecord, int]:
@@ -74,7 +77,29 @@ class PrepositionRecordIOService:
         """
         # Ada: Case_Type_IO.Put (File, Item.Of_Case); #[cite: 2605]
         file.write(f"{item.of_case.value:>{PrepositionRecordIOService.CASE_WIDTH}}")
+    
+    @staticmethod
+    def to_bytes(item: PrepositionRecord) -> bytes:
+        """
+        Serializes the PrepositionRecord to a raw binary structure payload 
+        matching direct Ada memory representation.
+        """
+        return struct.pack(PrepositionRecordIOService.STRUCT_FORMAT, item.of_case.value)
 
+    @staticmethod
+    def from_bytes(data: bytes) -> Tuple[PrepositionRecord, bytes]:
+        """
+        Deserializes a PrepositionRecord from raw bytes.
+        Returns the parsed record and the remaining unparsed byte slice.
+        """
+        record_size = struct.calcsize(PrepositionRecordIOService.STRUCT_FORMAT)
+        if len(data) < record_size:
+            raise ValueError("Insufficient bytes to unpack PrepositionRecord.")
+            
+        (case_val,) = struct.unpack(PrepositionRecordIOService.STRUCT_FORMAT, data[:record_size])
+        
+        target = PrepositionRecord(of_case=CaseType(case_val))
+        return target, data[record_size:]
 # --- Public API Stub (.pyi equivalent) ---
 
 """

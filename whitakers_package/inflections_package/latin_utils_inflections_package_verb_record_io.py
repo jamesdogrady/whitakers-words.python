@@ -117,6 +117,27 @@ class VerbRecordIOService:
         file.write(f" {item.person.value:>{VerbRecordIOService.PERS_WIDTH}} ")
         file.write(f"{item.number.value:>{VerbRecordIOService.NUM_WIDTH}}")
 
+    @staticmethod
+    def to_bytes(item:VerbRecord) -> bytes:
+        """Serializes to binary format approximating Ada memory layout."""
+        # Assuming 1 byte for Person and Number enums
+        return (
+            self.con.to_bytes() + 
+            self.tense_voice_mood.to_bytes() + 
+            struct.pack(">BB", self.person.value, self.number.value)
+        )
+
+    @staticmethod
+    def from_bytes(data: bytes) -> VerbRecord:
+        """Deserializes from binary format."""
+        # This assumes fixed offsets; adjustments needed based on DecnRecord size
+        con_size = 2 # Example size
+        tvm_size = 3 # Example size
+        con = DecnRecord.from_bytes(data[:con_size])
+        tvm = TenseVoiceMoodRecord.from_bytes(data[con_size:con_size+tvm_size])
+        p, n = struct.unpack(">BB", data[con_size+tvm_size:])
+        return VerbRecord(con=con, tense_voice_mood=tvm, person=PersonType(p), number=NumberType(n))
+
 # --- Public API Stub (.pyi equivalent) ---
 
 """
