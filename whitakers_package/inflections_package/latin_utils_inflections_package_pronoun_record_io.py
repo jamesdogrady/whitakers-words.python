@@ -9,7 +9,7 @@ from .latin_utils_inflections_package import (
     GenderType
 )
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from .latin_utils_inflections_package import  get_parts_from_string, WhitEnumIOService
 
 # --- Core Data Model ---
 
@@ -53,22 +53,23 @@ class PronounRecordIOService:
         if ( len(parts) != 3 ) :
             return(VparRecord(),low)
         case_segment = parts[0][0]
-        case = CaseType((case_segment)) 
+        case = WhitEnumIOService.from_string(CaseType,case_segment) 
         
         # 3. Skip Spacer and Parse Number #[cite: 2470]
         num_segment = parts[1][0]
-        number = NumberType(num_segment) 
+        number = WhitEnumIOService.from_string(NumberType,num_segment)
         
         # 4. Skip Spacer and Parse Gender #[cite: 2471]
         gend_segment = parts[2][0]
-        gender = GenderType(gend_segment) if gend_segment else GenderType.X
+        gender = WhitEnumIOService.from_string(GenderType,gend_segment) 
 
         # Construct record. Conversion/Enum lookup assumes standard Whitaker integer codes.
         target = PronounRecord(
             # declension=DecnRecordIOService.get_from_string(decl_segment),
-            case=CaseType(case_segment) ,
-            number=NumberType(num_segment) ,
-            gender=GenderType(gend_segment) 
+            decl = con,
+            of_case=case,
+            number=number,
+            gender=gender
         )
 
         return target, parts[2][1]
@@ -81,10 +82,10 @@ class PronounRecordIOService:
         """
         # Replicates sequential field + space assignment #[cite: 2678-2684]
         parts = [
-            f"{item.declension.to_string():<{PronounRecordIOService.DECN_WIDTH}}",
-            f"{item.case.value:>{PronounRecordIOService.CASE_WIDTH}}",
-            f"{item.number.value:>{PronounRecordIOService.NUM_WIDTH}}",
-            f"{item.gender.value:>{PronounRecordIOService.GEND_WIDTH}}"
+            f"{DecnRecordIOService.put_to_string(item.declension):<{PronounRecordIOService.DECN_WIDTH}}",
+            f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}"
         ]
         
         # Assemble with single spaces #[cite: 2680, 2681, 2683]
@@ -102,42 +103,45 @@ class PronounRecordIOService:
         """
         # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... #[cite: 2668-2669]
         file.write(f"{item.declension.to_string()} ")
-        file.write(f"{item.case.value:>{PronounRecordIOService.CASE_WIDTH}} ")
-        file.write(f"{item.number.value:>{PronounRecordIOService.NUM_WIDTH}} ")
-        file.write(f"{item.gender.value:>{PronounRecordIOService.GEND_WIDTH}}")
+        file.write(f"{DecnRecordIOService.put_to_string(item.declension):<{PronounRecordIOService.DECN_WIDTH}}")
+        file.write(f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}")
+        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}")
+        file.write(    f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}")
 
-     def from_bytes(data: bytes, offset: int = 0) -> Tuple[PronounRecord, int]:
+    @staticmethod
+    def from_bytes(data: bytes) -> PronounRecord:
         """
         Deserializes binary data into a PronounRecord.
         Assumes 1 byte integer mappings for Ada enumeration representations.
         """
-        # Parse nested DecnRecord natively
-        declension, new_offset = DecnRecordIOService.from_bytes(data, offset)
+        declension = DecnRecordIOService.from_bytes(data[:8])
         
-        # Unpack 3 bytes for Case, Number, Gender
-        case_val, num_val, gend_val = struct.unpack_from('BBB', data, new_offset)
-        new_offset += struct.calcsize('BBB')
+        case_bytes = data[8:9]
+        num_bytes = data[9:10]
+        gender_bytes = data[10:11]
         
         return PronounRecord(
-            declension=declension,
-            case=CaseType(chr(case_val)),
-            number=NumberType(chr(num_val)),
-            gender=GenderType(chr(gend_val))
-        ), new_offset
+            decl=declension,
+            of_case=WhitEnumIOService.from_bytes(CaseType, case_bytes),
+            number=WhitEnumIOService.from_bytes(NumberType, num_bytes),
+            gender=WhitEnumIOService.from_bytes(GenderType, gender_bytes)
+        )
 
     @staticmethod
     def to_bytes(item: PronounRecord) -> bytes:
         """
         Serializes a PronounRecord directly to binary format matching Ada structure.
         """
-        b_decl = DecnRecordIOService.to_bytes(item.declension)
+        """
+        Serializes record to binary for direct ADA compatibility.
+        Format: Declension(2B) + Case(1B) + Num(1B) + Gend(1B)
+        """
+        decn_bytes = DecnRecordIOService.to_bytes(item.declension);
+        case_bytes = WhitEnumIOService.to_bytes(item.case)
+        num_bytes = WhitEnumIOService.to_bytes(item.number)
+        gender_bytes = WhitEnumIOService.to_bytes(item.gender)
         
-        b_enums = struct.pack('BBB', 
-                              ord(item.case.value[0]), 
-                              ord(item.number.value[0]), 
-                              ord(item.gender.value[0]))
-        
-        return b_decl + b_enums
+        return decn_bytes + case_bytes + num_bytes + gender_bytes 
 # --- Public API Stub (.pyi equivalent) ---
 
 """

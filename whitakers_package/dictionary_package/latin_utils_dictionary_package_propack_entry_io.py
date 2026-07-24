@@ -7,7 +7,7 @@ from ..inflections_package import (
     DecnRecord, DecnRecordIOService
 )
 
-from  ..inflections_package.latin_utils_inflections_package import PronounKindType,get_parts_from_string
+from  ..inflections_package.latin_utils_inflections_package import PronounKindType,get_parts_from_string,WhitEnumIOService
 # --- Core Data Model ---
 
 class PropackEntry(BaseModel):
@@ -50,12 +50,12 @@ class PropackEntryIOService:
         # 2. Skip Spacer and Parse Pronoun Kind
         # Low := Low + 1;
         # Pronoun_Kind_Type_IO.Get (Source (Low + 1 .. Source'Last), Target.Kind, Last);
-        kind_segment = parts[0][0]
+        kind = WhitEnumIOService.from_string(PronounKindType,parts[0][0])
         
         # Mapping to Enums/Models (Assuming sub-service conversion logic)
         entry = PropackEntry(
             declension=decn_record,
-            kind=PronounKindType(kind_segment)
+            kind=PronounKindType(kind)
         )
         
         # Return the record and the last index consumed.
@@ -73,7 +73,7 @@ class PropackEntryIOService:
         decl_part = f"{item.declension.to_string():<{PropackEntryIOService.DECN_WIDTH}}"
         
         # Put Pronoun_Kind_Type
-        kind_part = f"{item.kind.value:>{PropackEntryIOService.KIND_WIDTH}}"
+        kind_part = f"{WhitEnumIOService.to_string(PronounKindType,item.kind):>{PronounKindType.get-str_width()}}"
         
         result = f"{decl_part} {kind_part}"
         
@@ -89,7 +89,7 @@ class PropackEntryIOService:
         """
         # Ada: Decn_Record_IO.Put (File, Item.Decl); Put (File, ' '); Pronoun_Kind_Type_IO.Put (File, Item.Kind);
         file.write(f"{item.declension.to_string()} ")
-        file.write(f"{item.kind.value:>{PropackEntryIOService.KIND_WIDTH}}")
+        file.write(f"{WhitEnumIOService.to_string(PronounKindType,item.kind):>{PronounKindType.get-str_width()}}")
 
 # --- Public API Stub (.pyi equivalent) ---
 

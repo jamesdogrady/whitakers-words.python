@@ -256,7 +256,7 @@ if __name__ == "__main__":
     try:
         suffix="GEN"
         input_name = "DICTLINE." + suffix
-        output_name = "EDWSLIST." + suffix
+        output_name = "EWDSLIST." + suffix
         check_name = "CHECKEWD." + suffix
         service.run(Path(input_name),Path(output_name),Path(check_name))
     except MakeewdsError as e:

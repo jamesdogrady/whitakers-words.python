@@ -1,13 +1,14 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import struct
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 from .latin_utils_inflections_package import (
     AgeType,
     FrequencyType,
-    StemKeyType
-	
+    StemKeyType,
+    WhitEnumIOService
 )
 from .latin_utils_inflections_package_quality_record_io import QualityRecordIOService,QualityRecord
 
@@ -47,6 +48,7 @@ class InflectionRecordIOService:
         
         # 1. Parse Quality Record (Composite)
         qual_record, low = QualityRecordIOService.get_from_string(source)
+        print("HErE ir qual record is  ",qual_record)
         
         # 2. Skip Spacer and Parse Stem Key (Integer 1..4)
         parts = get_parts_from_string(source,1,low)
@@ -65,17 +67,18 @@ class InflectionRecordIOService:
 
         parts = get_parts_from_string(source,2,low)
         if ( len(parts) < 2 ) :
+            print("Failed to get all parts",len(parts),source[low:],parts)
             return (InflectionRecord(),0)
         
         # 4. Skip Spacer and Parse Age
         low += 1
         print("HERE",source,"Low is",low,"string is",source[low:],parts)
         age_segment = parts[0][0]
-        age = AgeType(age_segment) if age_segment else AgeType.X
+        age = WhitEnumIOService.from_string(AgeType,age_segment) 
         
         # 5. Skip Spacer and Parse Frequency
         freq_segment = parts[1][0]
-        freq = FrequencyType(freq_segment) if freq_segment else FrequencyType.X
+        freq = WhitEnumIOService.from_string(FrequencyType,freq_segment)
 
         # Construct master record #[cite: 2950]
         target = InflectionRecord(
@@ -98,8 +101,8 @@ class InflectionRecordIOService:
         qual_part = QualityRecordIOService.put_to_string(item.qual)
         key_part = f"{item.key:1}"
         ending_part = EndingRecordIOService.put_to_string(item.ending)
-        age_part = f"{item.age.value:1}"
-        freq_part = f"{item.freq.value:1}"
+        age_part = f"{WhitEnumIOService.to_string(AgeType,item.age):1}"
+        freq_part = f"{WhitEnumIOService.to_string(FrequencyType,item.freq):1}"
         
         # Assemble with single spaces
         result = f"{qual_part} {key_part} {ending_part} {age_part} {freq_part}"
@@ -118,6 +121,8 @@ class InflectionRecordIOService:
         file.write(" ")
         file.write(f"{item.key:1} ")
         EndingRecordIOService.put_to_file(file, item.ending)
+        file.write(f"{WhitEnumIOService.to_string(AgeType,item.age):1}")
+        file.write(f"{WhitEnumIOService.to_string(FrequencyType,item.freq):1}")
         file.write(f" {item.age.value:1} {item.freq.value:1}")
 
     @staticmethod
@@ -128,20 +133,18 @@ class InflectionRecordIOService:
         """
         # Delegate to sub-component serializers
         qual_bytes = QualityRecordIOService.to_bytes(item.qual)
+        key_val = struct.pack("<B", item.key)
+        print( "Encoding",item.key,key_val,len(qual_bytes))
         ending_bytes = EndingRecordIOService.to_bytes(item.ending)
+        print("HERE Ending Record has ",len(ending_bytes),"QR has ",len(qual_bytes))
         
         # Pack the primitive enum/integer types (assuming 1 byte each)
         # Format: < B B B (Key, Age, Freq)
         # Note: Padding bytes ('x') may need to be adjusted based on Ada compiler alignment
-        primitive_bytes = struct.pack(
-            "<BBB", 
-            item.key,
-            list(AgeType).index(item.age),
-            list(FrequencyType).index(item.freq)
-        )
-        
+        age_byte = WhitEnumIOService.to_bytes(item.age)
+        freq_byte = WhitEnumIOService.to_bytes(item.freq)
         # Concatenate into the final block
-        return qual_bytes + primitive_bytes[:1] + ending_bytes + primitive_bytes[1:]
+        return qual_bytes  +  key_val + ending_bytes + age_byte + freq_byte
 
     @staticmethod
     def from_bytes(raw_bytes: bytes) -> InflectionRecord:
@@ -149,29 +152,31 @@ class InflectionRecordIOService:
         Replicates Ada's Direct_IO.Read for Inflection_Record[cite: 2686].
         Unpacks the fixed-width binary sequence.
         """
-        # Note: Offset slicing depends on the specific byte-width of sub-components
-        # Assuming QualityRecord is 12 bytes and EndingRecord is 8 bytes for this layout
-        QUAL_SIZE = 12
-        ENDING_SIZE = 8
-        
+        QUAL_SIZE = 20
+        ENDING_SIZE = 14
+        print(raw_bytes[0:QUAL_SIZE])
         qual_record = QualityRecordIOService.from_bytes(raw_bytes[:QUAL_SIZE])
+        print("Got QR from IR Bytes",qual_record)
         
         # Unpack primitive 1
+        print("Decoding from ",raw_bytes[QUAL_SIZE:QUAL_SIZE + 1])
         key_val = struct.unpack_from("<B", raw_bytes, QUAL_SIZE)[0]
+        print("Got key_val  from IR Bytes",key_val)
         
         ending_offset = QUAL_SIZE + 1
         ending_record = EndingRecordIOService.from_bytes(raw_bytes[ending_offset : ending_offset + ENDING_SIZE])
         
         # Unpack primitives 2 and 3
         prim_offset = ending_offset + ENDING_SIZE
-        age_val, freq_val = struct.unpack_from("<BB", raw_bytes, prim_offset)
+        age_val = raw_bytes[prim_offset : prim_offset + 1]
+        freq_val = raw_bytes[prim_offset + 1 : prim_offset + 2]
         
         return InflectionRecord(
             qual=qual_record,
             key=key_val,
             ending=ending_record,
-            age=list(AgeType)[age_val],
-            freq=list(FrequencyType)[freq_val]
+            age=WhitEnumIOService.from_bytes(AgeType,age_val),
+            freq=WhitEnumIOService.from_bytes(FrequencyType,freq_val)
         )
 # --- Public API Stub (.pyi equivalent) ---
 

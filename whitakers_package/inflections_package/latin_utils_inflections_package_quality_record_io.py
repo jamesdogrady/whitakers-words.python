@@ -3,7 +3,7 @@ from enum import Enum, auto
 from typing import Final, List, Optional, Tuple, TextIO, Any
 from pydantic import BaseModel, Field, ConfigDict
 
-from .latin_utils_inflections_package import PartOfSpeechType, get_parts_from_string
+from .latin_utils_inflections_package import PartOfSpeechType, get_parts_from_string,WhitEnumIOService
 from .latin_utils_inflections_package_noun_record_io import NounRecord, NounRecordIOService
 from .latin_utils_inflections_package_pronoun_record_io import PronounRecord, PronounRecordIOService
 from .latin_utils_inflections_package_propack_record_io import PropackRecord, PropackRecordIOService
@@ -77,7 +77,8 @@ class QualityRecordIOService:
         parts = get_parts_from_string(source,1,0)
         if ( len(parts) != 1 ) :
             return(QualityRecord(),0)
-        pofs = PartOfSpeechType(parts[0][0]) 
+        pofs = WhitEnumIOService.from_string(PartOfSpeechType,parts[0][0]) 
+        print("POFS is",pofs,type(pofs))
         last = parts[0][1]
         
         # 2. Dispatch based on POFS [cite: 670-686]
@@ -86,53 +87,53 @@ class QualityRecordIOService:
         match pofs:
             case PartOfSpeechType.N:
                 data, last = NounRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, noun=data), last + last_idx
+                return QualityRecord(Pofs=pofs, noun=data), last + last_idx
             case PartOfSpeechType.PRON:
                 data, last = PronounRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, pron=data), last + last_idx
+                return QualityRecord(Pofs=pofs, pron=data), last + last_idx
             case PartOfSpeechType.PACK:
                 data, last = PropackRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, pack=data), last + last_idx
+                return QualityRecord(Pofs=pofs, pack=data), last + last_idx
             case PartOfSpeechType.ADJ:
                 data, last = AdjectiveRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, adj=data), last + last_idx
+                return QualityRecord(Pofs=pofs, adj=data), last + last_idx
             case PartOfSpeechType.NUM:
                 data, last = NumeralRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, num=data), last + last_idx
+                return QualityRecord(Pofs=pofs, num=data), last + last_idx
             case PartOfSpeechType.ADV:
                 data, last = AdverbRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, adv=data), last + last_idx
+                return QualityRecord(Pofs=pofs, adv=data), last + last_idx
             case PartOfSpeechType.V:
                 data, last = VerbRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, verb=data), last + last_idx
+                return QualityRecord(Pofs=pofs, verb=data), last + last_idx
             case PartOfSpeechType.VPAR:
                 data, last = VparRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, vpar=data), last + last_idx
+                return QualityRecord(Pofs=pofs, vpar=data), last + last_idx
             case PartOfSpeechType.SUPINE:
                 data, last = SupineRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, supine=data), last + last_idx
+                return QualityRecord(Pofs=pofs, supine=data), last + last_idx
             case PartOfSpeechType.PREP:
                 data, last = PrepositionRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, prep=data), last + last_idx
+                return QualityRecord(Pofs=pofs, prep=data), last + last_idx
             case PartOfSpeechType.CONJ:
                 data, last = ConjunctionRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, conj=data), last + last_idx
+                return QualityRecord(Pofs=pofs, conj=data), last + last_idx
             case PartOfSpeechType.INTERJ:
                 data, last = InterjectionRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, interj=data), last + last_idx
+                return QualityRecord(Pofs=pofs, interj=data), last + last_idx
             case PartOfSpeechType.TACKON:
                 data, last = TackonRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, tackon=data), last + last_idx
+                return QualityRecord(Pofs=pofs, tackon=data), last + last_idx
             case PartOfSpeechType.PREFIX:
                 data, last = PrefixRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, prefix=data), last + last_idx
+                return QualityRecord(Pofs=pofs, prefix=data), last + last_idx
             case PartOfSpeechType.SUFFIX:
                 data, last = SuffixRecordIOService.get_from_string(source[last:])
-                return QualityRecord(pofs=pofs, suffix=data), last + last_idx
+                return QualityRecord(Pofs=pofs, suffix=data), last + last_idx
             case PartOfSpeechType.X:
-                return QualityRecord(pofs=PartOfSpeechType.X), last + last_idx
+                return QualityRecord(Pofs=PartOfSpeechType.X), last + last_idx
             case _:
-                return QualityRecord(pofs=pofs), last + last_idx
+                return QualityRecord(Pofs=pofs), last + last_idx
 
     @staticmethod
     def get_from_file(file: TextIO) -> QualityRecord:
@@ -188,7 +189,7 @@ class QualityRecordIOService:
         Note: Fixed-width padding is handled at the end to match Ada behavior[cite: 706].
         """
         # 1. Put POFS and a spacer [cite: 688-689]
-        res = f"{item.pofs.value} "
+        res = f"{WhitEnumIOService.to_string(PartOfSpeechType,item.pofs)} "
         
         # 2. Append sub-record data [cite: 690-705]
         match item.pofs:
@@ -241,6 +242,81 @@ class QualityRecordIOService:
         # Since we don't have Col(File) natively, the logic is typically handled by 
         # the parent record padding its whole line.
 
+    @staticmethod
+    def to_bytes(item: QualityRecord) -> bytes:
+        res = WhitEnumIOService.to_bytes(item.pofs)
+        match item.pofs:
+            case PartOfSpeechType.N: res += NounRecordIOService.to_bytes(item.noun)
+            case PartOfSpeechType.PRON: res += PronounRecordIOService.to_bytes(item.pron)
+            case PartOfSpeechType.PACK: res += PropackRecordIOService.to_bytes(item.pack)
+            case PartOfSpeechType.ADJ: res += AdjectiveRecordIOService.to_bytes(item.adj)
+            case PartOfSpeechType.NUM: res += NumeralRecordIOService.to_bytes(item.num)
+            case PartOfSpeechType.ADV: res += AdverbRecordIOService.to_bytes(item.adv)
+            case PartOfSpeechType.V: res += VerbRecordIOService.to_bytes(item.verb)
+            case PartOfSpeechType.VPAR: res += VparRecordIOService.to_bytes(item.vpar)
+            case PartOfSpeechType.SUPINE: res += SupineRecordIOService.to_bytes(item.supine)
+            case PartOfSpeechType.PREP: res += PrepositionRecordIOService.to_bytes(item.prep)
+            case PartOfSpeechType.CONJ: res += ConjunctionRecordIOService.to_bytes(item.conj)
+            case PartOfSpeechType.INTERJ: res += InterjectionRecordIOService.to_bytes(item.interj)
+            case PartOfSpeechType.TACKON: res += TackonRecordIOService.to_bytes(item.tackon)
+            case PartOfSpeechType.PREFIX: res += PrefixRecordIOService.to_bytes(item.prefix)
+            case PartOfSpeechType.SUFFIX: res += SuffixRecordIOService.to_bytes(item.suffix)
+        return res.ljust(QualityRecordIOService.DEFAULT_WIDTH, b' ')
+    @staticmethod
+    def from_bytes(data: bytes) -> QualityRecord:
+        print("HErE getting POS")
+        pofs = WhitEnumIOService.from_bytes(PartOfSpeechType,data[:1])
+        print("HErE got POS",pofs,data[:1],len(data))
+        remaining_data = data[1:]
+        match pofs:
+            case PartOfSpeechType.N:
+                record_data= NounRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, noun=record_data)
+            case PartOfSpeechType.PRON:
+                record_data = PronounRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, pron=record_data)
+            case PartOfSpeechType.PACK:
+                record_data = PropackRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, pack=record_data)
+            case PartOfSpeechType.ADJ:
+                record_data = AdjectiveRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, adj=record_data)
+            case PartOfSpeechType.NUM:
+                record_data = NumeralRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, num=record_data)
+            case PartOfSpeechType.ADV:
+                record_data = AdverbRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, adv=record_data)
+            case PartOfSpeechType.V:
+                record_data = VerbRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, verb=record_data)
+            case PartOfSpeechType.VPAR:
+                record_data = VparRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, vpar=record_data)
+            case PartOfSpeechType.SUPINE:
+                record_data = SupineRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, supine=record_data)
+            case PartOfSpeechType.PREP:
+                record_data = PrepositionRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, prep=record_data)
+            case PartOfSpeechType.CONJ:
+                record_data = ConjunctionRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, conj=record_data)
+            case PartOfSpeechType.INTERJ:
+                record_data = InterjectionRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, interj=record_data)
+            case PartOfSpeechType.TACKON:
+                record_data = TackonRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, tackon=record_data)
+            case PartOfSpeechType.PREFIX:
+                record_data = PrefixRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, prefix=record_data)
+            case PartOfSpeechType.SUFFIX:
+                record_data = SuffixRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, suffix=record_data)
+            case _:
+                return QualityRecord(Pofs=pofs)
+
 # --- Public API Stub (.pyi equivalent) ---
 
 """
@@ -273,49 +349,3 @@ def number_of_stems(part: PartOfSpeechType) -> int:
         PartOfSpeechType.PREP: 1, PartOfSpeechType.CONJ: 1, PartOfSpeechType.INTERJ: 1
     }
     return mapping.get(part, 0)
-staticmethod
-def to_bytes(item: QualityRecord) -> bytes:
-        """
-        Implementation of binary serialization for QualityRecord.
-        Delegates to the specific sub-record's to_bytes method based on the POFS discriminant.
-        """
-        # Serialize the discriminant (POFS) and spacer, encoding to ASCII bytes.
-        # Adjust the padding/spacer character if your binary format requires null bytes (b'\x00') instead.
-        res = f"{item.pofs.value} ".encode('ascii')
-        
-        # Dispatch to the appropriate sub-record binary serializer
-        match item.pofs:
-            case PartOfSpeechType.N: 
-                res += NounRecordIOService.to_bytes(item.noun)
-            case PartOfSpeechType.PRON: 
-                res += PronounRecordIOService.to_bytes(item.pron)
-            case PartOfSpeechType.PACK: 
-                res += PropackRecordIOService.to_bytes(item.pack)
-            case PartOfSpeechType.ADJ: 
-                res += AdjectiveRecordIOService.to_bytes(item.adj)
-            case PartOfSpeechType.NUM: 
-                res += NumeralRecordIOService.to_bytes(item.num)
-            case PartOfSpeechType.ADV: 
-                res += AdverbRecordIOService.to_bytes(item.adv)
-            case PartOfSpeechType.V: 
-                res += VerbRecordIOService.to_bytes(item.verb)
-            case PartOfSpeechType.VPAR: 
-                res += VparRecordIOService.to_bytes(item.vpar)
-            case PartOfSpeechType.SUPINE: 
-                res += SupineRecordIOService.to_bytes(item.supine)
-            case PartOfSpeechType.PREP: 
-                res += PrepositionRecordIOService.to_bytes(item.prep)
-            case PartOfSpeechType.CONJ: 
-                res += ConjunctionRecordIOService.to_bytes(item.conj)
-            case PartOfSpeechType.INTERJ: 
-                res += InterjectionRecordIOService.to_bytes(item.interj)
-            case PartOfSpeechType.TACKON: 
-                res += TackonRecordIOService.to_bytes(item.tackon)
-            case PartOfSpeechType.PREFIX: 
-                res += PrefixRecordIOService.to_bytes(item.prefix)
-            case PartOfSpeechType.SUFFIX: 
-                res += SuffixRecordIOService.to_bytes(item.suffix)
-
-        # Fill the remainder with space bytes to match the fixed Default_Width
-        # (Change b' ' to b'\x00' if your Ada binary structs are null-padded instead of space-padded)
-        return res.ljust(QualityRecordIOService.DEFAULT_WIDTH, b' ')

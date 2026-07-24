@@ -11,11 +11,10 @@ if TYPE_CHECKING:
 
 from ..inflections_package import PartOfSpeechType, FrequencyType
 from ..latin_utils import StringsPackage
-from ..words_engine import dev_params
 from .words_engine_english_support_package import EWORD_SIZE, EwdsRecord, NULL_EWDS_RECORD
-from ..dictionary_package import  DictionaryEntryIOService,DictionaryKind
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io  import  DictionaryEntryIOService,DictionaryKind
 from ..support_utils import dictionary_form
-from .words_context import word_params
+from .words_context import word_params,dev_params
 
 # --- Exceptions ---
 

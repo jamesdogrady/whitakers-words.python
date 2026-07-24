@@ -28,7 +28,7 @@ class DictionaryEntry(BaseModel):
     stems: List[StemType] = Field(default_factory=lambda: [NullStemType] * 4) #[cite: 2243]
     part: PartEntry = Field(default_factory=lambda: PartEntry(Pofs=PartOfSpeechType.X)) #[cite: 2244]
     tran: TranslationRecord = Field(default_factory=TranslationRecord) #[cite: 2244]
-    mean: MeaningType = NullMeaningType #[cite: 2245]
+    mean: MeaningType = Field(default=NullMeaningType) #[cite: 2245]
 
 class ParseRecord(BaseModel):
     """Tracking structure used during Latin:w parsing #[cite: 2254-2256]."""

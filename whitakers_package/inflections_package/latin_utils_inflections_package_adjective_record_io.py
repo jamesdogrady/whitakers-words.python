@@ -1,17 +1,19 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import struct
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 from .latin_utils_inflections_package import (
     CaseType,
     NumberType,
     GenderType,
-    ComparisonType
+    ComparisonType,
+    WhitEnumIOService
 )
 
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from .latin_utils_inflections_package import  get_parts_from_string
 # --- Core Data Model ---
 
 class AdjectiveRecord(BaseModel):
@@ -81,10 +83,10 @@ class AdjectiveRecordIOService:
         # Construct record (Assuming sub-service integer-to-enum conversion)
         target = AdjectiveRecord(
             declension=decn_rec,
-            case=CaseType(int(case_segment)) if case_segment.isdigit() else CaseType.X,
-            number=NumberType(int(num_segment)) if num_segment.isdigit() else NumberType.X,
-            gender=GenderType(gend_segment) if gend_segment else GenderType.X,
-            comparison=ComparisonType(int(comp_segment)) if comp_segment.isdigit() else ComparisonType.X
+            of_case=WhitEnumIOService.from_string(CaseType,case_segment),
+            number=WhitEnumIOService.from_string(NumberType,num_segment),
+            gender=WhitEnumIOService.from_string(GenderType,gend_segment),
+            comparison=WhitEnumIOService.from_string(ComparisonType,comp_segment)
         )
 
         return target, parts[3][1]
@@ -97,11 +99,11 @@ class AdjectiveRecordIOService:
         """
         # Replicates sequential field + space assignment #[cite: 2628-2635]
         parts = [
-            f"{item.declension.to_string():<{AdjectiveRecordIOService.DECN_WIDTH}}", ##[cite: 2629]
-            f"{item.case.value:>{AdjectiveRecordIOService.CASE_WIDTH}}", ##[cite: 2630]
-            f"{item.number.value:>{AdjectiveRecordIOService.NUM_WIDTH}}", #cite: 2632]
-            f"{item.gender.value:>{AdjectiveRecordIOService.GEND_WIDTH}}", ##[cite: 2634]
-            f"{item.comparison.value:>{AdjectiveRecordIOService.COMP_WIDTH}}" ##[cite: 2636]
+            f"{DecnRecordIOService.put_to_string(item.declension):<{AdjectiveRecordIOService.DECN_WIDTH}}", ##[cite: 2629]
+            f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}", ##[cite: 2630]
+            f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}", #cite: 2632]
+            f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}", ##[cite: 2634]
+            f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>{ComparisonType.get_str_width()}}" ##[cite: 2636]
         ]
         
         # Assemble with single spaces
@@ -118,11 +120,12 @@ class AdjectiveRecordIOService:
         Writes formatted adjective metadata directly to a file stream #[cite: 2616-2618].
         """
         # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... #[cite: 2616-2618]
+        file.write(f"{DecnRecordIOService.put_to_string(item.declension):<{AdjectiveRecordIOService.DECN_WIDTH}}") ##[cite: 2629]
         file.write(f"{item.declension.to_string()} ") ##[cite: 2616-2617]
-        file.write(f"{item.case.value:>{AdjectiveRecordIOService.CASE_WIDTH}} ") ##[cite: 2617]
-        file.write(f"{item.number.value:>{AdjectiveRecordIOService.NUM_WIDTH}} ") ##[cite: 2617]
-        file.write(f"{item.gender.value:>{AdjectiveRecordIOService.GEND_WIDTH}} ") ##[cite: 2618]
-        file.write(f"{item.comparison.value:>{AdjectiveRecordIOService.COMP_WIDTH}}") ##[cite: 2618]
+        file.write(f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}") ##[cite: 2617]
+        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}") ##[cite: 2617]
+        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}")
+        file.write(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>{ComparisonType.get_str_width()}}") ##[cite: 2618]
     
     @staticmethod
     def to_bytes(item: AdjectiveRecord) -> bytes:
@@ -130,15 +133,13 @@ class AdjectiveRecordIOService:
         Serializes the AdjectiveRecord into a raw byte structure for Ada memory parity.
         """
         # Serialize DecnRecord separately then pack enumeration indices 
-        decn_bytes = item.declension.to_bytes()
-        enum_bytes = struct.pack(
-            AdjectiveRecordIOService.BIN_FORMAT,
-            item.case.value if isinstance(item.case.value, int) else 0,
-            item.number.value if isinstance(item.number.value, int) else 0,
-            ord(item.gender.value) if isinstance(item.gender.value, str) else 0,
-            item.comparison.value if isinstance(item.comparison.value, int) else 0
-        )
-        return decn_bytes + enum_bytes
+        decn_bytes =DecnRecordIOService.to_bytes( item.declension)
+        case_bytes = WhitEnumIOService.to_bytes(item.case)
+        num_bytes = WhitEnumIOService.to_bytes(item.number)
+        gender_bytes = WhitEnumIOService.to_bytes(item.gender)
+        comp_bytes = WhitEnumIOService.to_bytes(item.comparison)
+        
+        return decn_bytes + case_bytes + num_bytes + gender_bytes + comp_bytes
 
     @staticmethod
     def from_bytes(data: bytes) -> AdjectiveRecord:
@@ -146,19 +147,21 @@ class AdjectiveRecordIOService:
         Deserializes raw bytes directly into an AdjectiveRecord.
         Requires DecnRecord.from_bytes() exact length for slicing.
         """
-        # Assume DecnRecord parses its own bytes and returns bytes consumed or has fixed length.
-        # Let's assume DECN_BYTES_LEN is defined in DecnRecordIOService
-        DECN_LEN = getattr(DecnRecordIOService, "BYTE_SIZE", 2)
+        DECN_LEN = 8
         
-        decn_rec = DecnRecord.from_bytes(data[:DECN_LEN])
-        enum_data = struct.unpack(AdjectiveRecordIOService.BIN_FORMAT, data[DECN_LEN:DECN_LEN + struct.calcsize(AdjectiveRecordIOService.BIN_FORMAT)])
+        decn_rec = DecnRecordIOService.from_bytes(data[:DECN_LEN])
+        
+        case_bytes = data[DECN_LEN : DECN_LEN+1]
+        num_bytes = data[DECN_LEN+1 : DECN_LEN+2]
+        gender_bytes = data[DECN_LEN+2 : DECN_LEN+3]
+        comp_bytes = data[DECN_LEN+3 : DECN_LEN+4]
         
         return AdjectiveRecord(
             declension=decn_rec,
-            case=CaseType(enum_data[0]),
-            number=NumberType(enum_data[1]),
-            gender=GenderType(chr(enum_data[2])) if enum_data[2] != 0 else GenderType.X,
-            comparison=ComparisonType(enum_data[3])
+            of_case=WhitEnumIOService.from_bytes(CaseType, case_bytes),
+            number=WhitEnumIOService.from_bytes(NumberType, num_bytes),
+            gender=WhitEnumIOService.from_bytes(GenderType, gender_bytes),
+            comparison=WhitEnumIOService.from_bytes(ComparisonType, comp_bytes)
         )
 
 # --- Public API Stub (.pyi equivalent) ---

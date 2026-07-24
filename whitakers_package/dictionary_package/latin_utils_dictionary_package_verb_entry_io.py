@@ -7,7 +7,7 @@ from ..inflections_package import (
     DecnRecord, DecnRecordIOService
 )
 
-from  ..inflections_package.latin_utils_inflections_package import VerbKindType,get_parts_from_string
+from  ..inflections_package.latin_utils_inflections_package import VerbKindType,get_parts_from_string,WhitEnumIOService
 
 # --- Core Data Model ---
 
@@ -54,7 +54,7 @@ class VerbEntryIOService:
         # Mapping to Enums/Models (Simulation of sub-service calls) #[cite: 853-854]
         entry = VerbEntry(
             con=decn_record,
-            kind=VerbKindType(kind_segment) 
+            kind=WhitEnumIOService.from_string(VerbKindType,kind_segment) 
         )
         
         # Last index returned based on the end of the Kind field#[cite: 854].
@@ -72,7 +72,7 @@ class VerbEntryIOService:
         con_part = f"{item.con.to_string():<{VerbEntryIOService.DECN_WIDTH}}" #[cite: 857]
         
         # Put Verb_Kind_Type #[cite: 858-859]
-        kind_part = f"{item.kind.value:>{VerbEntryIOService.KIND_WIDTH}}" #[cite: 859]
+        kind_part = f"{WhitEnumIOService.to_string(VerbKindType,item.kind):>{VerbKindType.get_str_width()}}" #[cite: 859]
         
         result = f"{con_part} {kind_part}" #[cite: 857-859]
         
@@ -88,7 +88,7 @@ class VerbEntryIOService:
         """
         # Ada: Decn_Record_IO.Put (File, Item.Con); Put (File, ' '); Verb_Kind_Type_IO.Put (File, Item.Kind); #[cite: 850-851]
         file.write(f"{item.con.to_string()} ") #[cite: 851]
-        file.write(f"{item.kind.value:>{VerbEntryIOService.KIND_WIDTH}}") #[cite: 851]
+        file.write( f"{WhitEnumIOService.to_string(VerbKindType,item.kind):>{VerbKindType.get_str_width()}}") #[cite: 859]
 
 # --- Public API Stub (.pyi equivalent) ---
 

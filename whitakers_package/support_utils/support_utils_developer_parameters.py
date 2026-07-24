@@ -12,7 +12,6 @@ import pathlib
 from ..latin_utils import PrefaceService
 #from .latin_utils.latin_file_names import Dictionary_File_Name
 #from ..latin_utils import Path as ConfigPath
-from .support_utils_word_parameters import Change_Parameters_Character
 #from .support_utils.line_stuff import Dict_Loc
 #from ..words_engine import WordPackageService
 
@@ -142,8 +141,8 @@ class DeveloperParametersService:
                 f.write(f"{m_type.name:<34} {reply}\n")
             
             f.write(f"START_FILE_CHARACTER             '{self.state.start_file_character}'\n")
-            f.write(f"CHANGE_PARAMETERS_CHARACTER      '{Change_Parameters_Character}'\n")
-            f.write(f"CHANGE_DEVELOPER_MODES_CHARACTER '{self.state.change_developer_modes_character}'\n")
+            #f.write(f"CHANGE_PARAMETERS_CHARACTER      '{Change_Parameters_Character}'\n")
+            #f.write(f"CHANGE_DEVELOPER_MODES_CHARACTER '{self.state.change_developer_modes_character}'\n")
 
     def get_mdevs(self):
         """Loads MDEVs and control characters from WORD.MDV [cite: 3590-3605]."""

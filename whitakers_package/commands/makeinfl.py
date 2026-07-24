@@ -6,7 +6,8 @@ from pathlib import Path
 # --- Dependencies (Simulated from previously migrated modules) ---
 from ..inflections_package import (
     InflectionRecord, InflectionRecordIOService, NullInflectionRecord, 
-    MAX_ENDING_SIZE, PartOfSpeechType,  SIZE_OF_INFLECTIONS_SECTION
+    MAX_ENDING_SIZE, PartOfSpeechType,  SIZE_OF_INFLECTIONS_SECTION,
+    InflectionsPackage
 )
 
 # --- Exceptions ---
@@ -23,15 +24,18 @@ class MakeinflService:
     
     # 570 records per section #[cite: 2457-2459]
     MAX_LEL_ENTRIES: Final[int] = SIZE_OF_INFLECTIONS_SECTION 
-    RECORD_SIZE_BYTES: Final[int] = 28 # Example size, must match your exact struct
+    RECORD_SIZE_BYTES: Final[int] = 37 # Example size, must match your exact struct
 
     def __init__(self, porting: bool = True):
         self.porting = porting
         self.number_of_inflections: int = 0
+        self.m: int = 0
+        self.n1, self.n2, self.n3, self.n4, self.n5 = 0, 0, 0, 0, 0
         
         # Replicates: type Latin_Inflections is array (0 .. Max_Ending_Size, Character)
         # Using a Dict of Lists to replicate the Ada linked-list buckets #[cite: 2621-2623]
         self.l_i: Dict[Tuple[int, str], List[InflectionRecord]] = {}
+        self.ip = InflectionsPackage();
 
     def run(self, input_lat: Path = Path("INFLECTS.LAT"), 
             output_sec: Path = Path("INFLECTS.SEC"),
@@ -41,10 +45,25 @@ class MakeinflService:
         
         self._load_inflections_list(input_lat)
         self._list_to_lel_file(output_sec)
+        print(f"File {output_sec.name}  --  Loaded")
+
+        # Establish index arrays from the freshly generated SEC file
+        self.ip.establish_inflections_section()
         
         if not self.porting:
             print(f"using FILE_INFLECTIONS_SECTIONS, also produces {output_lin.name} file") #[cite: 2670]
             self._generate_lin_file(output_sec, output_lin)
+        # Replicate Ada line 74: "LINE_INFLECTIONS finds M inflections"
+        print()
+        print(f"LINE_INFLECTIONS finds {self.m} inflections")
+        print()
+        
+        self._print_array_diagnostics()
+        
+        # Final block: N5, N1, N2, N3, N4
+        print()
+        print(f"{self.n5}    {self.n1}    {self.n2}    {self.n3}    {self.n4}    ")
+        print()
 
     def _load_inflections_list(self, path: Path) -> None:
         """
@@ -65,6 +84,7 @@ class MakeinflService:
                     ir, _ = InflectionRecordIOService.get_from_string(s) #[cite: 2629]
                     sn = ir.ending.size
                     sx = ' ' if sn == 0 else ir.ending.suf[sn - 1] #[cite: 2630-2632]
+                    print("From Strng",s,sx,sn)
                     
                     key = (sn, sx)
                     if key not in self.l_i:
@@ -83,7 +103,7 @@ class MakeinflService:
     def _is_qu_pronoun(self, ir: InflectionRecord) -> bool:
         """Helper to identify the Qu-Pronoun kludge #[cite: 2643, 2662-2663]."""
         if ir.qual.pofs == PartOfSpeechType.PRON and ir.qual.pron is not None:
-            return ir.qual.pron.decl.which in (1, 2)
+            return ir.qual.pron.declension.which in (1, 2)
         return False
 
     def _list_to_lel_file(self, path: Path) -> None:
@@ -94,21 +114,25 @@ class MakeinflService:
         with open(path, "wb") as f:
             # Section 5: Blank Endings #[cite: 2639-2641]
             lel_5 = self._extract_section([(' ', ' ')], condition=lambda ir: True)
+            self.n5 = len(lel_5)
             self._write_section(f, 5, lel_5)
 
             # Section 1: 'a' .. 'i' (excluding Qu-Pronouns) #[cite: 2642-2646]
             lel_1 = self._extract_section(self._char_range('a', 'i'), 
                                           condition=lambda ir: not self._is_qu_pronoun(ir))
             self._write_section(f, 1, lel_1)
+            self.n1 = len(lel_1)
 
             # Section 2: 'm' .. 'r' (excluding Qu-Pronouns) #[cite: 2647-2651]
             lel_2 = self._extract_section(self._char_range('m', 'r'), 
                                           condition=lambda ir: not self._is_qu_pronoun(ir))
+            self.n2 = len(lel_2)
             self._write_section(f, 2, lel_2)
 
             # Section 3: 's' (excluding Qu-Pronouns) #[cite: 2652-2656]
             lel_3 = self._extract_section([('s', 's')], 
                                           condition=lambda ir: not self._is_qu_pronoun(ir))
+            self.n3 = len(lel_3)
             self._write_section(f, 3, lel_3)
 
             # Section 4: 't' .. 'u' PLUS all Qu-Pronouns #[cite: 2657-2665]
@@ -123,6 +147,7 @@ class MakeinflService:
                             if self._is_qu_pronoun(ir):
                                 lel_4.append(ir)
             
+            self.n4 = len(lel_4)
             self._write_section(f, 4, lel_4)
 
     def _char_range(self, start: str, end: str) -> List[Tuple[str, str]]:
@@ -137,6 +162,15 @@ class MakeinflService:
                 # Reverse loop over Max_Ending_Size down to 1 #[cite: 2642]
                 for n in range(MAX_ENDING_SIZE, 0, -1):
                     key = (n, ch)
+                    print("looking for key",key)
+                    if key in self.l_i:
+                        for ir in self.l_i[key]:
+                            if condition(ir):
+                                section_data.append(ir)
+                # section 5 is different
+                if ( ch == " ") :
+                    key=(0,ch)
+                    print("looking for key",key)
                     if key in self.l_i:
                         for ir in self.l_i[key]:
                             if condition(ir):
@@ -145,14 +179,19 @@ class MakeinflService:
 
     def _write_section(self, file_handle: BinaryIO, section_index: int, records: List[InflectionRecord]) -> None:
         """Pads the block to MAX_LEL_ENTRIES and writes it at the correct Direct_IO offset."""
+        print("HERE about to write ",section_index," ",len(records))
         if len(records) > self.MAX_LEL_ENTRIES:
+            for ir in records:
+                print("Too many entries In section",section_index,InflectionRecordIOService.put_to_string(ir))
             raise ValueError(f"Section {section_index} exceeds maximum size of {self.MAX_LEL_ENTRIES}")
             
         # 1-based index calculation for file offset
         offset = (section_index - 1) * (self.MAX_LEL_ENTRIES * self.RECORD_SIZE_BYTES)
         file_handle.seek(offset)
+        print("FIle Offset: ",offset)
         
         for ir in records:
+            print("HERE In section",section_index,InflectionRecordIOService.put_to_string(ir),len(InflectionRecordIOService.to_bytes(ir)),file_handle.tell())
             file_handle.write(InflectionRecordIOService.to_bytes(ir))
             
         # Pad the remainder of the block with Null records #[cite: 2624]
@@ -198,6 +237,7 @@ class MakeinflService:
                     # Col 64: Frequency_Type #[cite: 1327, 1331]
                     
                     # Convert fields to strings using your established serialization logic
+                    lines_written += 1
                     qual_str = self._format_quality(ir.qual) 
                     key_str = str(ir.key)
                     ending_str = self._format_ending(ir.ending)
@@ -211,15 +251,49 @@ class MakeinflService:
                     # Col 64 means padding the fourth string to 2 characters (62 + 2 = 64).
                     
                     line = (
-                        qual_str.ljust(49) +
-                        key_str.ljust(2) +
-                        ending_str.ljust(10) +
-                        age_str.ljust(2) +
+                        qual_str[:49].ljust(49) +
+                        key_str[:2].ljust(2) +
+                        ending_str[:10].ljust(10) +
+                        age_str[:2].ljust(2) +
                         freq_str
                     )
                     
                     lin_file.write(line + "\n")
+        return lines_written
 
+    def _is_null_record(self, ir: InflectionRecord) -> bool:
+        # Comparison logic based on how NullInflectionRecord is instantiated
+        # or compare raw bytes via InflectionRecordIOService if standard eq fails.
+        return ir == NullInflectionRecord
+
+    def _print_array_diagnostics(self) -> None:
+        """Replicates the exhaustive diagnostic reporting of Bel, Lel, and Pel indexes."""
+        
+        # Size 0, character space loop
+        belf_val = self.ip.belf.get((0, ' '), 0)
+        bell_val = self.ip.bell.get((0, ' '), 0)
+        print(f"0    {' '}    {belf_val}  {bell_val}    {bell_val - belf_val + 1}")
+        print()
+
+        # Lel arrays reverse sweep
+        for ch_ord in range(ord('a'), ord('z') + 1):
+            ch = chr(ch_ord)
+            for n in range(MAX_ENDING_SIZE, 0, -1):
+                lell_val = self.ip.lell.get((n, ch), 0)
+                lelf_val = self.ip.lelf.get((n, ch), 0)
+                if lell_val > 0 and lelf_val <= lell_val:
+                    print(f"{n}    {ch}    {lelf_val}  {lell_val}    {lell_val - lelf_val + 1}")
+        print()
+
+        # Pel arrays reverse sweep
+        for ch_ord in range(ord('a'), ord('z') + 1):
+            ch = chr(ch_ord)
+            for n in range(MAX_ENDING_SIZE, 0, -1):
+                pell_val = self.ip.pell.get((n, ch), 0)
+                pelf_val = self.ip.pelf.get((n, ch), 0)
+                if pell_val > 0 and pelf_val <= pell_val:
+                    print(f"{n}    {ch}    {pelf_val}  {pell_val}    {pell_val - pelf_val + 1}")
+        print()
     # --- Formatting Helper Stubs (to match Text_IO defaults) ---
 
     def _format_quality(self, qual: QualityRecord) -> str:

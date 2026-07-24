@@ -12,11 +12,12 @@ from .latin_utils_inflections_package import (
     GenderType, 
     MeaningType,
     NullMeaningType,
+    WhitEnumIOService,
+    get_parts_from_string
 )
 from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVoiceMoodRecord
 from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVoiceMoodRecordIOService
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
 
 # --- Core Data Models ---
 
@@ -62,15 +63,15 @@ class VparRecordIOService:
         if ( len(parts) != 3 ) :
             return(VparRecord(),low)
         case_segment = parts[0][0]
-        case = CaseType((case_segment)) 
+        case = WhitEnumIOService.from_string(CaseType,(case_segment)) 
         
         # 3. Skip Spacer and Parse Number #[cite: 2470]
         num_segment = parts[1][0]
-        number = NumberType(num_segment) 
+        number = WhitEnumIOService.from_string(NumberType,num_segment) 
         
         # 4. Skip Spacer and Parse Gender #[cite: 2471]
         gend_segment = parts[2][0]
-        gender = GenderType(gend_segment) if gend_segment else GenderType.X
+        gender = WhitEnumIOService.from_string(GenderType,gend_segment);
         
         # 5. Skip Spacer and Parse Tense/Voice/Mood composite record #[cite: 2472]
         low=parts[2][1]
@@ -95,9 +96,9 @@ class VparRecordIOService:
         # Replicates sequential field + space assignment #[cite: 2475-2482]
         parts = [
             f"{item.con.to_string():<{VparRecordIOService.DECN_WIDTH}}",
-            f"{item.case.value:>{VparRecordIOService.CASE_WIDTH}}",
-            f"{item.number.value:>{VparRecordIOService.NUM_WIDTH}}",
-            f"{item.gender.value:>{VparRecordIOService.GEND_WIDTH}}",
+            f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}",
             TenseVoiceMoodRecordIOService.put_to_string(item.tense_voice_mood, buffer_length=8)
         ]
         
@@ -121,46 +122,46 @@ class VparRecordIOService:
         TenseVoiceMoodRecordIOService.put_to_file(file, item.tense_voice_mood)
 
     @staticmethod
-    def to_bytes(item:VparRecord) -> bytes:
+    def to_bytes(item: VparRecord) -> bytes:
         """
         Packs the VparRecord into a strict binary format compatible with Ada records.
         Assuming Enums are represented as 1-byte chars and nested records have to_bytes().
         """
         return b"".join([
-            item.con.to_bytes(),
-            item.case.value.encode('ascii').ljust(1, b' '),
-            item.number.value.encode('ascii').ljust(1, b' '),
-            item.gender.value.encode('ascii').ljust(1, b' '),
-            item.tense_voice_mood.to_bytes()
+            DecnRecordIOService.to_bytes(item.con),
+            WhitEnumIOService.to_bytes(item.case),
+            WhitEnumIOService.to_bytes(item.number),
+            WhitEnumIOService.to_bytes(item.gender),
+            TenseVoiceMoodRecordIOService.to_bytes(item.tense_voice_mood)
         ])
 
     @staticmethod
-    def from_bytes( data: bytes) -> 'VparRecord':
+    def from_bytes(data: bytes) -> VparRecord:
         """
         Unpacks a VparRecord from Ada-compatible binary data.
-        Requires nested records to implement `from_bytes` and return the consumed length.
         """
         offset = 0
         
-        con, consumed = DecnRecord.from_bytes(data[offset:])
-        offset += consumed
+        con = DecnRecordIOService.from_bytes(data[offset : offset+8])
+        offset += 8
         
-        case_val = data[offset:offset+1].decode('ascii').strip() or 'X'
+        case_val = WhitEnumIOService.from_bytes(CaseType, data[offset : offset+1])
         offset += 1
         
-        num_val = data[offset:offset+1].decode('ascii').strip() or 'X'
+        num_val = WhitEnumIOService.from_bytes(NumberType, data[offset : offset+1])
         offset += 1
         
-        gend_val = data[offset:offset+1].decode('ascii').strip() or 'X'
+        gend_val = WhitEnumIOService.from_bytes(GenderType, data[offset : offset+1])
         offset += 1
         
-        tvm, consumed = TenseVoiceMoodRecord.from_bytes(data[offset:])
+        print("HERE VPAR frombytes",len(data),offset)
+        tvm = TenseVoiceMoodRecordIOService.from_bytes(data[offset : offset+3])
         
         return VparRecord(
             con=con,
-            case=CaseType(case_val),
-            number=NumberType(num_val),
-            gender=GenderType(gend_val),
+            case=case_val,
+            number=num_val,
+            gender=gend_val,
             tense_voice_mood=tvm
         )
 

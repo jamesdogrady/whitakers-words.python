@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 from typing import Final, List, Optional, TextIO
 from pydantic import BaseModel, Field, ConfigDict # --- Dependencies (Imported from previously migrated modules) --- from ..support_utils import   ExecutionMethod
+import traceback
 from ..latin_utils.latin_utils_config import ConfigurationType
 from ..dictionary_package import DictionaryKind
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import  DictionaryEntryIOService
@@ -77,7 +78,7 @@ class ProcessInputService:
                 '''
                     
                     self.dev_params.start_file_character,
-                    self.word_params.change_parameters_character,
+                    self.word_params.change_parameter_character,
                     self.word_params.help_character
                 )
                 '''
@@ -104,6 +105,7 @@ class ProcessInputService:
         except GiveUpError:
             self.preface.put_line("Giving up!") #[cite: 86]
         except Exception as e:
+            traceback.print_exc()
             self.preface.put_line(f"Unexpected exception raised in PARSE: {e}") #[cite: 87]
 
     def _get_input_line(self, configuration: ConfigurationType) -> bool:
@@ -142,7 +144,7 @@ class ProcessInputService:
                         self._open_input_file(filename) #[cite: 58-59]
 
                 # Interactive Parameter Change (#) #[cite: 59]
-                elif (first_char == self.dev_params.state.change_parameters_character and 
+                elif (first_char == self.word_params.change_parameter_character and 
                       self.is_standard_input and not self.dev_params.suppress_preface):
                      self.word_params.change_parameters() #[cite: 59]
 
@@ -161,7 +163,7 @@ class ProcessInputService:
                         self.preface.new_line()
                         self.preface.put_line(line) #[cite: 63]
                     
-                    if self.word_params.words_mode.get_flag(ModeKind.HAVE_OUTPUT_FILE):
+                    if self.word_params.words_mode.flags[ModeKind.HAVE_OUTPUT_FILE]:
                         if not self.dev_params.suppress_preface:
                              self.dev_params.write_to_output_file(line) #[cite: 64]
 

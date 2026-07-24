@@ -8,11 +8,10 @@ if TYPE_CHECKING:
     from .latin_utils_inflections_package_decn_record_io import  DecnRecord
 
 from .latin_utils_inflections_package_decn_record_io import  DecnRecordIOService,DecnRecord
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from .latin_utils_inflections_package import  get_parts_from_string, WhitEnumIOService
 
 from .latin_utils_inflections_package import (
      CaseType,NumberType,GenderType,
-    NumberTypeIOService, GenderTypeIOService
 )
 
 # --- Exceptions ---
@@ -42,9 +41,9 @@ class SupineRecordIOService:
 
     # Width constants based on sub-component requirements
     DECN_WIDTH: Final[int] = DecnRecordIOService.DEFAULT_WIDTH
-    CASE_WIDTH: Final[int] = CaseTypeIOService.DEFAULT_WIDTH
-    NUM_WIDTH: Final[int] = NumberTypeIOService.DEFAULT_WIDTH
-    GEND_WIDTH: Final[int] = GenderTypeIOService.DEFAULT_WIDTH
+    CASE_WIDTH: Final[int] = CaseType.get_str_width()
+    NUM_WIDTH: Final[int] = NumberType.get_str_width()
+    GEND_WIDTH: Final[int] = GenderType.get_str_width()
     
     # Total width includes spacers [cite: 5390-5392]
     DEFAULT_WIDTH: Final[int] = DECN_WIDTH + CASE_WIDTH + NUM_WIDTH + GEND_WIDTH + 3
@@ -65,11 +64,11 @@ class SupineRecordIOService:
             if ( len(parts) != 3 ) :
                 return(SupineRecord(),next_posj)
             
-            of_case = CaseType(parts[0][0])
+            of_case = WhitEnumIOService.from_string(CaseType,parts[0][0])
             
-            number = NumberType(parts[1][0])
+            number = WhitEnumIOService.from_string(NumberType,parts[1][0])
             
-            gender =  GenderType(parts[2][0])
+            gender =  WhitEnumIOService.from_string(GenderType,parts[2][0])
             
             return SupineRecord(
                 con=con,
@@ -90,9 +89,9 @@ class SupineRecordIOService:
         # Logic: Concatenate components with single space separators [cite: 5391]
         parts = [
             DecnRecordIOService.put_to_string(item.con),
-            CaseTypeIOService.put_to_string(item.of_case),
-            NumberTypeIOService.put_to_string(item.number),
-            GenderTypeIOService.put_to_string(item.gender)
+            WhitEnumIOService.to_string(CaseType,item.of_case),
+            WhitEnumIOService.to_string(NumberType,item.number),
+            WhitEnumIOService.to_string(GenderType,item.gender)
         ]
         return " ".join(parts)
 
@@ -118,22 +117,21 @@ class SupineRecordIOService:
         """
         current_idx = 0
         
-        con, consumed = DecnRecordIOService.from_bytes(data[current_idx:])
-        current_idx += consumed
-        case_val= data[offset:offset+1].decode('ascii').strip() or 'X'
-        of_case=CaseType(case_val);
-
+        con = DecnRecordIOService.from_bytes(data[current_idx : current_idx+8])
+        current_idx += 8
+        
+        case_val = WhitEnumIOService.from_bytes(CaseType, data[current_idx : current_idx+1])
         current_idx += 1
         
-        number, consumed = NumberTypeIOService.from_bytes(data[current_idx:])
-        current_idx += consumed
+        number = WhitEnumIOService.from_bytes(NumberType, data[current_idx : current_idx+1])
+        current_idx += 1
         
-        gender, consumed = GenderTypeIOService.from_bytes(data[current_idx:])
-        current_idx += consumed
+        gender = WhitEnumIOService.from_bytes(GenderType, data[current_idx : current_idx+1])
+        current_idx += 1
         
         return SupineRecord(
             con=con,
-            of_case=of_case,
+            of_case=case_val,
             number=number,
             gender=gender
         )
@@ -145,9 +143,9 @@ class SupineRecordIOService:
         """
         buffer = bytearray()
         buffer.extend(DecnRecordIOService.to_bytes(item.con))
-        buffer.extend(CaseTypeIOService.to_bytes(item.of_case))
-        buffer.extend(NumberTypeIOService.to_bytes(item.number))
-        buffer.extend(GenderTypeIOService.to_bytes(item.gender))
+        buffer.extend(WhitEnumIOService.to_bytes(item.of_case))
+        buffer.extend(WhitEnumIOService.to_bytes(item.number))
+        buffer.extend(WhitEnumIOService.to_bytes(item.gender))
         return bytes(buffer)
 # --- Public API Stub (.pyi equivalent) ---
 

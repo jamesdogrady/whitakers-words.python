@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from ..inflections_package import (
     DecnRecord,DecnRecordIOService
 )
-from  ..inflections_package.latin_utils_inflections_package import PronounKindType,get_parts_from_string
+from  ..inflections_package.latin_utils_inflections_package import PronounKindType,get_parts_from_string,WhitEnumIOService
 
 # --- Core Data Model ---
 
@@ -50,7 +50,7 @@ class PronounEntryIOService:
         parts = get_parts_from_string(source,1,last);
         if  len(parts) == 0  :
             return PronounEntry(),0
-        pronoun_kind   = PronounKindType(parts[0][0]);
+        pronoun_kind   = WhitEnumIOService.from_string(PronounKindType,parts[0][0]);
         # Mapping to Enums/Models (Simulation of sub-service calls)
         entry = PronounEntry( declension=decl_record,kind=pronoun_kind)
         print(type(entry))
@@ -85,7 +85,7 @@ class PronounEntryIOService:
         """
         # Ada: Decn_Record_IO.Put (File, Item.Decl); Put (File, ' '); Pronoun_Kind_Type_IO.Put (File, Item.Kind);
         file.write(f"{item.declension.to_string()} ")
-        file.write(f"{item.kind.value:>{PronounEntryIOService.KIND_WIDTH}}")
+        file.write(f"{WhitEnumIOService.to_string(PronounKindType,item.kind):>{PronounKindType.get_str_width()}}")
 
 # --- Public API Stub (.pyi equivalent) ---
 

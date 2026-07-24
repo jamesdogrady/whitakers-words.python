@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
 
-from  ..inflections_package.latin_utils_inflections_package import CaseType
+from  ..inflections_package.latin_utils_inflections_package import CaseType,WhitEnumIOService
 
 # --- Core Data Model ---
 
@@ -48,7 +48,7 @@ class PrepositionEntryIOService:
         #case_val = int(parts[0]) if parts[0].isdigit() else 0
         case_val = parts[0]
         
-        entry = PrepositionEntry(obj=CaseType(case_val))
+        entry = PrepositionEntry(obj=WhitEnumIOService.from_string(CaseType,case_val))
         
         # Calculate the 'Last' index reached in the source string
         last_pos = source.find(parts[0]) + len(parts[0])
@@ -62,7 +62,7 @@ class PrepositionEntryIOService:
         """
         # Formats the Case enum value right-justified within its field width.
         # High := Low + Case_Type_IO.Default_Width;
-        case_part = f"{item.obj.value:>{PrepositionEntryIOService.CASE_FIELD_WIDTH}}"
+        case_part = f"{WhitEnumIOService.to_string(CaseType,item.obj):>{CaseType.get_str_width()}}"
         
         # Fill remainder of string with spaces
         # Target (High + 1 .. Target'Last) := (others => ' ');
@@ -75,7 +75,7 @@ class PrepositionEntryIOService:
         Writes formatted preposition metadata to a file stream.
         """
         # Ada: Case_Type_IO.Put (File, Item.Obj);
-        file.write(f"{item.obj.value:>{PrepositionEntryIOService.CASE_FIELD_WIDTH}}")
+        file.write(f"{WhitEnumIOService.to_string(CaseType,item.obj):>{CaseType.get_str_width()}}")
 
 # --- Public API Stub (.pyi equivalent) ---
 

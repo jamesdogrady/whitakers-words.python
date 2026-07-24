@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from ..inflections_package import DecnRecord,DecnRecordIOService
 
 from ..inflections_package.latin_utils_inflections_package import NumeralSortType,get_parts_from_string
+from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
 # --- Core Data Model ---
 
 class NumeralEntry(BaseModel):
@@ -60,6 +61,7 @@ class NumeralEntryIOService:
         # Construct record (actual conversion logic delegated to specific type services in full system)
         entry = NumeralEntry(
             declension=decn_record,
+            sort = WhitEnumIOService.from_string(NumeralSortType,sort_str),
             value=int(value_str)
         )
         
@@ -76,7 +78,7 @@ class NumeralEntryIOService:
         
         # Assuming .to_string() methods provide fixed-width representations
         decl_part = f"{item.declension.to_string():<2}"
-        sort_part = f"{item.sort.value:>1}"
+        sort_part = f"{WhitEnumIOService.to_string(NumeralSortType,item.sort):>1}"
         # Numeric value is right-justified to Num_Out_Size #[cite: 3362-3363].
         value_part = f"{item.value:>{NumeralEntryIOService.NUM_OUT_SIZE}}"
         
@@ -93,7 +95,7 @@ class NumeralEntryIOService:
         """
         # Ada: Put(File, Item.Decl); Put(File, ' '); Put(File, Item.Sort); ... #[cite: 3350]
         file.write(f"{item.declension.to_string()} ")
-        file.write(f"{item.sort.value} ")
+        file.write( f"{WhitEnumIOService.to_string(NumeralSortType,item.sort):>1}")
         # Writing integer with specific width#[cite: 3350].
         file.write(f"{item.value:>{NumeralEntryIOService.NUM_OUT_SIZE}}")
 

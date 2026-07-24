@@ -1,10 +1,10 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import io
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
-from .latin_utils_inflections_package import ComparisonType
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from .latin_utils_inflections_package import ComparisonType, get_parts_from_string, WhitEnumIOService
 
 # --- Core Data Model ---
 
@@ -43,9 +43,9 @@ class AdverbRecordIOService:
         # Extract the numeric comparison value (e.g., 1 for Positive, 2 for Comparative)
         parts = segment.split()
         #comp_val = int(parts[0]) if parts[0].isdigit() else 0
-        comp_val = parts[0]
+        comp_val = WhitEnumIOService.from_string(ComparisonType,parts[0])
         
-        target = AdverbRecord(comparison=ComparisonType(comp_val)) #[cite: 2678]
+        target = AdverbRecord(comparison=comp_val) #[cite: 2678]
         
         # Returns the record and the last character position processed #[cite: 2679]
         last_pos = source.find(parts[0]) + len(parts[0])
@@ -59,7 +59,7 @@ class AdverbRecordIOService:
         """
         # Formats the Comparison enum value within its defined field width #[cite: 2680]
         # High := Target'First - 1 + Comparison_Type_IO.Default_Width;
-        comp_part = f"{item.comparison.value:>{AdverbRecordIOService.COMP_WIDTH}}" #[cite: 2680]
+        comp_part = f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>{ComparisonType.get_str_width()}}" #[cite: 2680]
         
         # Fill remainder of string with spaces #[cite: 2681]
         # Target (High + 1 .. Target'Last) := (others => ' ');
@@ -74,6 +74,20 @@ class AdverbRecordIOService:
         """
         # Ada: Comparison_Type_IO.Put (File, Item.Comparison); #[cite: 2676]
         file.write(f"{item.comparison.value:>{AdverbRecordIOService.COMP_WIDTH}}") #[cite: 2676]
+
+    # --- Binary I/O (Required for Direct ADA Struct Interfacing) ---
+    @staticmethod
+    def to_bytes(item: AdverbRecord) -> bytes:
+        """Serializes the record into fixed-width binary ADA structures."""
+        return WhitEnumIOService.to_bytes(item.comparison)
+
+    @staticmethod
+    def from_bytes(data: bytes) -> AdverbRecord:
+        """Deserializes the record from fixed-width binary ADA structures."""
+        return AdverbRecord(
+            comparison=WhitEnumIOService.from_bytes(ComparisonType,data[0:1])
+        )
+
 
 # --- Public API Stub (.pyi equivalent) ---
 

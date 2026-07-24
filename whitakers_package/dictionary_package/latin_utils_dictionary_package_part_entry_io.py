@@ -15,7 +15,7 @@ from .latin_utils_dictionary_package_interjection_entry_io import InterjectionEn
 from .latin_utils_dictionary_package_pronoun_entry_io import PronounEntry, PronounEntryIOService
 from .latin_utils_dictionary_package_propack_entry_io import PropackEntry,PropackEntryIOService 
 
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string, WhitEnumIOService
 # --- Core Data Model ---
 
 class PartEntry(BaseModel):
@@ -65,7 +65,7 @@ class PartEntryIOService:
         if ( len(parts) != 2 ) :
             return (PartEntry(),0);
         pofs_str =parts[0][0]
-        pofs = PartOfSpeechType(pofs_str) if pofs_str else PartOfSpeechType.X
+        pofs = WhitEnumIOService.from_string(PartOfSpeechType,pofs_str);
         # parts[1] is the first entry in the varient string which starts at 
         # parts[1][1] - len (parts[1][0])
 

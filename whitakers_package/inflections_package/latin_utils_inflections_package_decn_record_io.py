@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 from  ..inflections_package.latin_utils_inflections_package import get_parts_from_string
+import struct
 
 # --- Core Data Model ---
 
@@ -83,7 +84,7 @@ class DecnRecordIOService:
         return struct.pack('ii', item.which, item.var)
 
     @staticmethod
-    def from_bytes(item: DecnRecord, data: bytes) -> DecnRecord:
+    def from_bytes(data: bytes) -> DecnRecord:
         """
         Deserializes from an 8-byte Ada record buffer.
         """

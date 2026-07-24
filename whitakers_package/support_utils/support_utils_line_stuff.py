@@ -16,17 +16,19 @@ from ..dictionary_package import (
         KindEntry
 )
 
-from .support_utils_char_utils import  StringsPackage,PrefixEntry
+from .support_utils_char_utils import  StringsPackage
 
 from  .support_utils_addons_package import (
-    TackonEntry,  PrefixEntry, 
-    SuffixEntry,  FixType, NullFixType
+      FixType, NullFixType
 )
 from .support_utils_char_utils import CharUtils
 from ..latin_utils import PrefaceService as Preface
 
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry
 from ..dictionary_package.latin_utils_dictionary_package_translation_record_io import TranslationRecord
+from .support_utils_addons_package_prefix_entry_io import PrefixEntry
+from .support_utils_addons_package_suffix_entry_io import SuffixEntry
+from .support_utils_addons_package_tackon_entry_io import TackonEntry
 
 # --- Core Data Models ---
 
@@ -117,7 +119,7 @@ class LineStuffService:
             return
 
         entry_count = 0
-        Preface.put("Dictionary loading")
+        preface.put_line("Dictionary loading")
 
         with open(path, "r") as f:
             while True:
@@ -160,7 +162,7 @@ class LineStuffService:
                 entry_count += 1
 
         Preface.set_col(33)
-        Preface.put(f"--  {entry_count:6} entries")
+        Preface.put_line(f"--  {entry_count:6} entries")
         Preface.set_col(55)
         Preface.put_line("--  Loaded correctly")
 
@@ -175,7 +177,7 @@ class LineStuffService:
             return
 
         entry_count = 0
-        Preface.put("UNIQUES file loading")
+        Preface.put_line("UNIQUES file loading")
 
         with open(path, "r") as f:
             while True:
@@ -199,7 +201,7 @@ class LineStuffService:
                 entry_count += 1
 
         Preface.set_col(33)
-        Preface.put(f"--  {entry_count:6} entries")
+        Preface.put_line(f"--  {entry_count:6} entries")
         Preface.set_col(55)
         Preface.put_line("--  Loaded correctly")
 

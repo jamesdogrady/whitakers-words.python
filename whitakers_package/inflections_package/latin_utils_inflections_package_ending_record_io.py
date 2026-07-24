@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
+import struct
 from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
 
 
@@ -121,6 +122,7 @@ class EndingRecordIOService:
         
         try:
             size, suf_bytes = struct.unpack(BINARY_STRUCT_FORMAT, data)
+            print("HERE Size is ",size)
             return EndingRecord(
                 size=size,
                 suf=suf_bytes.decode('ascii').ljust(MAX_ENDING_SIZE)

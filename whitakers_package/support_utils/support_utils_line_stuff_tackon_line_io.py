@@ -9,7 +9,7 @@ from ..inflections_package import (
     MAX_STEM_SIZE, 
     MAX_MEANING_SIZE
 )
-from .support_utils_addons_package_target_entry_io import  TackonEntry
+from .support_utils_addons_package_tackon_entry_io import  TackonEntry
 
 
 # --- Core Data Model ---

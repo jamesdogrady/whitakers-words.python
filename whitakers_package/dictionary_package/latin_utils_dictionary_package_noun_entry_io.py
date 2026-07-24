@@ -7,7 +7,7 @@ from ..inflections_package import (
     DecnRecord, 
     DecnRecordIOService, 
 )
-from ..inflections_package.latin_utils_inflections_package import  GenderType,NounKindType,NounKindTypeIOService,GenderTypeIOService,get_parts_from_string
+from ..inflections_package.latin_utils_inflections_package import  GenderType,NounKindType,NounKindTypeIOService,get_parts_from_string,WhitEnumIOService
 
 # --- Core Data Model ---
 
@@ -53,8 +53,8 @@ class NounEntryIOService:
         if ( len(parts) != 2 ) :
             return (NounEntry(),0);
 
-        (gender_type,last)  = GenderTypeIOService.get(parts[0][0]);
-        (noun_kind,last)  = NounKindTypeIOService.get(parts[1][0])
+        gender_type  = WhitEnumIOService.from_string(GenderType,parts[0][0]);
+        noun_kind   = WhitEnumIOService.from_string(NounKindType,parts[1][0])
         entry = NounEntry( declension=decl_record,gender=gender_type,kind=noun_kind);
         
         # The 'Last' index is determined by the final field read#[cite: 3284].
@@ -70,8 +70,8 @@ class NounEntryIOService:
         # Each field uses its Default_Width for alignment#[cite: 3286].
         parts = [
             f"{item.declension.to_string():<{NounEntryIOService.FIELD_WIDTH}}", #[cite: 3287]
-            f"{item.gender.value:>{NounEntryIOService.FIELD_WIDTH}}", #[cite: 3289]
-            f"{item.kind.value:>{NounEntryIOService.FIELD_WIDTH}}" #[cite: 3291]
+            f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}", #[cite: 3289]
+            f"{WhitEnumIOService.to_string(NounKindType,item.kind):>{NounKindType.get_str_width()}}" #[cite: 3291]
         ]
         
         # The final segment is padded with spaces.
@@ -85,8 +85,8 @@ class NounEntryIOService:
         """
         # Ada: Put (File, Item.Decl); Put (File, ' '); Put (File, Item.Gender); ... #[cite: 3278]
         file.write(f"{item.declension.to_string()} ")
-        file.write(f"{item.gender.value} ")
-        file.write(f"{item.kind.value}")
+        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}") #[cite: 3289]
+        file.write(f"{WhitEnumIOService.to_string(NounKindType,item.kind):>{NounKindType.get_str_width()}}" )#[cite: 3291]
 
 # --- Public API Stub (.pyi equivalent) ---
 

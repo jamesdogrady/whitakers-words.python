@@ -1,8 +1,9 @@
 from __future__ import annotations
-from enum import Enum
+from enum import Enum,IntEnum
 from typing import Annotated, Final, List, Optional, TypeAlias
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
+import struct
 
 
 
@@ -24,196 +25,221 @@ EndingSizeType: TypeAlias = Annotated[int, Field(ge=0, le=MAX_ENDING_SIZE)] ##[c
 
 # --- Enumerations ---
 
-class PartOfSpeechType(str, Enum):
+class PartOfSpeechType(IntEnum) :
     """Mapped from Part_Of_Speech_Type ##[cite: 4207, 4412, 4689]"""
-    X = "X"
-    N = "N"
-    PRON = "PRON"
-    PACK = "PACK"
-    ADJ = "ADJ"
-    NUM = "NUM"
-    ADV = "ADV"
-    V = "V"
-    VPAR = "VPAR"
-    SUPINE = "SUPINE"
-    PREP = "PREP"
-    CONJ = "CONJ"
-    INTERJ = "INTERJ"
-    TACKON = "TACKON"
-    PREFIX = "PREFIX"
-    SUFFIX = "SUFFIX"
+    X =  0# "X"
+    N =  1 #"N"
+    PRON =  2 #"PRON"
+    PACK = 3 #"PACK"
+    ADJ = 4 #"ADJ"
+    NUM = 5 #"NUM"
+    ADV = 6 #"ADV"
+    V =  7 #"V"
+    VPAR =  8 #"VPAR"
+    SUPINE = 9 #"SUPINE"
+    PREP = 10 #"PREP"
+    CONJ = 11 #"CONJ"
+    INTERJ = 12 #"INTERJ"
+    TACKON = 13 #"TACKON"
+    PREFIX = 14 #"PREFIX"
+    SUFFIX = 15 #"SUFFIX"
+    @staticmethod
+    def cvt_string_to_enum(s : string) -> string:
+        return s
+    @staticmethod
+    def cvt_enum_to_string(s : string) -> string:
+        return s
 
-class GenderType(str, Enum):
+    @staticmethod
+    def get_str_width() -> int:
+        return 7;
+
+
+# whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
+
+class GenderType(IntEnum):
     """Mapped from Gender_Type ##[cite: 4216, 4421, 4702]"""
-    X = "X"
-    M = "M"
-    F = "F"
-    N = "N"
-    C = "C"
+    X = 0
+    M = 1
+    F = 2
+    N = 3
+    C = 4
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s;
+    @staticmethod
+    def get_str_width() -> int:
+        return 1;
 
-class GenderTypeIOService:
-    """
-    Expert migration of Gender_Type_IO (Ada.Text_IO.Enumeration_IO instantiation).
-    Handles fixed-width string serialization for the GenderType enum.
-    """
-
-    # Whitaker's engine typically uses a single character for gender in data files
-    DEFAULT_WIDTH: Final[int] = 1
-
-    @classmethod
-    def get(cls, source: str) -> Tuple[GenderType, int]:
-        """
-        Implementation of Gender_Type_IO.Get.
-        Parses the gender character from a fixed-width string.
-        """
-        
-        # Logic: Extract the character at the start and skip the fixed width
-        raw_char = source[:cls.DEFAULT_WIDTH].strip().upper()
-        
-        try:
-            # Replicates Enum mapping; defaults to 'X' (Unknown) if not found
-            # behavior parity with engine initialization
-            return GenderType(raw_char or "X"), cls.DEFAULT_WIDTH
-        except ValueError:
-            return GenderType.X, cls.DEFAULT_WIDTH
-
-    @classmethod
-    def put_to_string(cls, item: GenderType) -> str:
-        """
-        Implementation of Gender_Type_IO.Put.
-        Formats the gender into a fixed-width string (usually 1 character).
-        """
-        # Replicates: Gender_Type_IO.Put (Target, Item.Gender)
-        # Simply returns the string value of the enum member
-        return f"{item.value:>{cls.DEFAULT_WIDTH}}"
-
-class CaseType(str, Enum):
+class CaseType(IntEnum):
     """Mapped from Case_Type ##[cite: 4217, 4422, 4703]"""
-    X = "X"
-    Nom = "NOM"
-    Voc = "VOC"
-    Gen = "GEN"
-    Loc = "LOC"
-    Dat = "DAT"
-    Abl = "ABL"
-    Acc = "ACC"
+    X = 0
+    Nom = 1
+    Voc = 2
+    Gen = 3
+    Loc = 4
+    Dat = 5
+    Abl = 6
+    Acc = 7
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s.title()
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s.upper()
 
-class CaseTypeIOService:
-    """
-    Expert migration of Case_Type_IO (Ada.Text_IO.Enumeration_IO instantiation).
-    Handles fixed-width string serialization for the GenderType enum.
-    """
+    @staticmethod
+    def get_str_width() -> int:
+        return 3;
 
-    # Whitaker's engine uses a 3 characters for case in data files
-    DEFAULT_WIDTH: Final[int] = 3
 
-    @classmethod
-    def get(cls, source: str) -> Tuple[CaseType, int]:
+# whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
+class WhitEnumIOService :
+    @staticmethod
+    def to_bytes(enum_member):
+        """Packs any IntEnum member into a single byte."""
+        print(type(enum_member))
+        return struct.pack('B', int(enum_member))
+
+    @staticmethod
+    def from_bytes(enum_class, data : bytes ):
         """
-        Implementation of Case_Type_IO.Get.
-        Parses the gender character from a fixed-width string.
+        Takes an Enum Class (e.g., CaseType) and binary data, 
+        returning an instance of that Enum.
         """
-        from .inflections_package import CaseType
-        
-        # Logic: Extract the character at the start and skip the fixed width
-        raw_char = source[:cls.DEFAULT_WIDTH].strip().upper()
-        
-        try:
-            # Replicates Enum mapping; defaults to 'X' (Unknown) if not found
-            # behavior parity with engine initialization
-            return CaseType(raw_char or "X"), cls.DEFAULT_WIDTH
-        except ValueError:
-            return CaseType.X, cls.DEFAULT_WIDTH
+        print("WHITE ENUM from_bytes",len(data))
+        integer_value = struct.unpack('B', data)[0]
+        return enum_class(integer_value)
 
-    @classmethod
-    def put_to_string(cls, item: CaseType) -> str:
-        """
-        Implementation of Gender_Type_IO.Put.
-        Formats the gender into a fixed-width string (usually 1 character).
-        """
-        return f"{item.value:>{cls.DEFAULT_WIDTH}}"
+    @staticmethod
+    def from_string(enum_class, string_value):
+        """Maps "NOM" -> CaseType.Nom"""
+        # Assumes your Enum names are 'Nom' and your string is 'NOM'
+        return enum_class[enum_class.cvt_string_to_enum(string_value)]
 
-class NumberType(str, Enum):
+    @staticmethod
+    def to_string(enum_class,enum_member):
+        print("HERE", enum_member.name)
+        """Maps CaseType.Nom -> "NOM" """
+        return enum_class.cvt_enum_to_string(enum_member.name)
+
+class NumberType(IntEnum):
     """Mapped from Number_Type ##[cite: 4218, 4423, 4704]"""
-    X = "X"
-    S = "S"
-    P = "P"
+    X = 0
+    S = 1
+    P = 2
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s
 
-class NumberTypeIOService:
-    """
-    Expert migration of Number_Type_IO (Ada.Text_IO.Enumeration_IO instantiation).
-    Handles fixed-width string serialization for the GenderType enum.
-    """
-
-    # Whitaker's engine typically uses a single character for number in data files
-    DEFAULT_WIDTH: Final[int] = 1
-
-    @classmethod
-    def get(cls, source: str) -> Tuple[NumberType, int]:
-        """
-        Implementation of Number_Type_IO.Get.
-        Parses the gender character from a fixed-width string.
-        """
-        from .inflections_package import NumberType
-        
-        # Logic: Extract the character at the start and skip the fixed width
-        raw_char = source[:cls.DEFAULT_WIDTH].strip().upper()
-        
-        try:
-            # Replicates Enum mapping; defaults to 'X' (Unknown) if not found
-            # behavior parity with engine initialization
-            return NumberType(raw_char or "X"), cls.DEFAULT_WIDTH
-        except ValueError:
-            return NumberType.X, cls.DEFAULT_WIDTH
-
-    @classmethod
-    def put_to_string(cls, item: CaseType) -> str:
-        """
-        Implementation of Gender_Type_IO.Put.
-        Formats the gender into a fixed-width string (usually 1 character).
-        """
-        return f"{item.value:>{cls.DEFAULT_WIDTH}}"
+    @staticmethod
+    def get_str_width() -> int:
+        return 1;
 
 
-class ComparisonType(str, Enum):
+class ComparisonType(IntEnum):
     #"""Mapped from Comparison_Type ##[cite: 4220, 4425, 4706]"""
-    X = "X"
-    Pos = "POS" # POSTIVE
-    Comp = "COMP" #Comparitive
-    Super = "SUPER" # SUPERLATIVE
+    X = 0
+    Pos = 1 # "POS" # POSTIVE
+    Comp = 2 # "COMP" #Comparitive
+    Super = 3# "SUPER" # SUPERLATIVE
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s.title()
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s.upper()
 
-class NumeralSortType(str, Enum):
+    @staticmethod
+    def get_str_width() -> int:
+        return 5;
+
+
+# whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
+
+class NumeralSortType(IntEnum):
     """Mapped from Numeral_Sort_Type ##[cite: 4223, 4428, 4709]"""
-    X = "X"
-    Card = "CARD"
-    Ord = "ORD"
-    Dist = "DIST"
-    Adverb = "ADVERB"
+    X = 0    #    "X"
+    Card =1  #   "CARD"
+    Ord = 2     #"ORD"
+    Dist = 3    #"DIST"
+    Adverb = 4  # "ADVERB"
+    def get_str_width() -> int :
+        return 6;
+    def cvt_enum_to_string(s : str) -> str:
+        return s.upper()
+    def cvt_string_to_enum(s : str) -> str:
+        return s.title()
 
-class TenseType(str, Enum):
+class TenseType(IntEnum):
     """Mapped from Tense_Type ##[cite: 4224, 4429, 4711]"""
-    X = "X"
-    Pres = "PRES"
-    Impf = "IMPF"
-    Fut = "FUT"
-    Perf = "PERF"
-    Plup = "PLUP"
-    Futp = "FUTP"
+    X = 0 #"X"
+    Pres =  1#  "PRES"
+    Impf = 2 #"IMPF"
+    Fut =  3 #"FUT"
+    Perf = 4 #"PERF"
+    Plup = 5 #"PLUP"
+    Futp = 6 #"FUTP"
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s.title()
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s.upper()
 
-class VoiceType(str, Enum):
+    @staticmethod
+    def get_str_width() -> int:
+        return 4;
+
+
+
+
+
+class VoiceType(IntEnum):
     """Mapped from Voice_Type ##[cite: 4225, 4430, 4712]"""
-    X = "X"
-    Active = "ACTIVE"
-    Passive = "PASSIVE"
+    X =  0 #"X"
+    Active  = 1 # = "ACTIVE"
+    Passive = 2 #"PASSIVE"
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s.title()
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s.upper()
 
-class MoodType(str, Enum):
+    @staticmethod
+    def get_str_width() -> int:
+        return 7;
+
+
+
+class MoodType(IntEnum):
     """Mapped from Mood_Type ##[cite: 4226, 4431, 4713]"""
-    X = "X"
-    Ind = "IND"
-    Sub = "SUB"
-    Imp = "IMP"
-    Inf = "INF"
-    Ppl = "PPL"
+    X =  0 #"X"
+    Ind = 1 #"IND"
+    Sub = 2 #"SUB"
+    Imp = 3 #"IMP"
+    Inf = 4 #"INF"
+    Ppl = 5 #"PPL"
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s.title()
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s.upper()
+
+    @staticmethod
+    def get_str_width() -> int:
+        return 3;
+
+
+# whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
 
 class NounKindType(str, Enum):
     """Mapped from Noun_Kind_Type """
@@ -259,72 +285,128 @@ class NounKindTypeIOService:
         # Simply returns the string value of the enum member
         return f"{item.value:>{cls.DEFAULT_WIDTH}}"
 
-class PronounKindType(str, Enum):
+class PronounKindType(IntEnum):
     """Mapped from Noun_Kind_Type """
-    X = "X"  # unknown
-    Pers = "PERS"  # personal
-    Rel  = "REL" # Relative
-    Reflex  = "REFLEX" # Reflexive
-    Demons  = "DEMONS" # Demonstrative
-    Interr  = "INTERR" # Interrogative
-    Adject = "ADJECT" # Adjectival
-    Indef = "INDEF" # Adjectival
+    X = 0 #"X"  # unknown
+    Pers = 1 # "PERS"  # personal
+    Rel  = 2 #"REL" # Relative
+    Reflex  = 3 #"REFLEX" # Reflexive
+    Demons  = 4 #"DEMONS" # Demonstrative
+    Interr  = 5 #"INTERR" # Interrogative
+    Adject = 6 #"ADJECT" # Adjectival
+    Indef = 7 #"INDEF" # Adjectival
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s.title()
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s.upper()
 
-class AgeType(str, Enum):
+    @staticmethod
+    def get_str_width() -> int:
+        return 6;
+
+
+# whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
+
+class AgeType(IntEnum) :
     """Mapped from Age_Type ##[cite: 4359, 4564, 4880]"""
-    X = "X"
-    A = "A"
-    B = "B"
-    C = "C"
-    D = "D"
-    E = "E"
-    F = "F"
-    G = "G"
-    H = "H"
+    X = 0 
+    A = 1
+    B = 2
+    C = 3
+    D = 4
+    E = 5
+    F = 6
+    G = 7
+    H = 8
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s
 
-class FrequencyType(str, Enum):
+    @staticmethod
+    def get_str_width() -> int:
+        return 1;
+
+
+# whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
+
+class FrequencyType(IntEnum) :
     """Mapped from Frequency_Type ##[cite: 4360, 4565, 4883]"""
-    X = "X"
-    A = "A"
-    B = "B"
-    C = "C"
-    D = "D"
-    E = "E"
-    F = "F"
-    I = "I"
-    M = "M"
-    N = "N"
+    X = 0
+    A = 1
+    B = 2
+    C = 3
+    D = 4
+    E = 5
+    F = 6
+    I = 7
+    M = 8
+    N = 9
     @property
     def pos(self) -> int:
-        return list(self.__class__).index(self)
+        return int(self);
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s
 
-class VerbKindType (str, Enum):
+    @staticmethod
+    def get_str_width() -> int:
+        return 1;
+
+
+# whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
+
+class VerbKindType (IntEnum) :
     """ Manuall mapped from Verb_Kind_Type """
-    X  = "X"        #  all, none, or unknown
-    To_Be = "TO_BE" #only the verb TO BE (esse)
-    To_Being =  "TO_BEING"   #compounds of the verb to be (esse)
-    Gen= "GEN"       #  verb taking the GENitive
-    Dat= "DAT"       #  verb taking the DATive
-    Abl = "ABL"       #  verb taking the ABLative
-    Trans = "TRANS"     #  TRANSitive verb
-    Intrans = "INTRANS"  #  INTRANSitive verb
-    Impers = "IMPERS"    #  IMPERSonal verb (implied subject 'it', 'they', 'God')
+    X  = 0# "X"        #  all, none, or unknown
+    To_Be = 1# "TO_BE" #only the verb TO BE (esse)
+    To_Being = 2 # "TO_BEING"   #compounds of the verb to be (esse)
+    Gen=  3 #"GEN"       #  verb taking the GENitive
+    Dat= 4 #"DAT"       #  verb taking the DATive
+    Abl = 5 #"ABL"       #  verb taking the ABLative
+    Trans = 6 #"TRANS"     #  TRANSitive verb
+    Intrans = 7 #"INTRANS"  #  INTRANSitive verb
+    Impers = 8 #"IMPERS"    #  IMPERSonal verb (implied subject 'it', 'they', 'God')
     #  agent implied in action, subject in predicate
-    Dep =  "DEP"     #  DEPonent verb
+    Dep =  9 #"DEP"     #  DEPonent verb
     #  only passive form but with active meaning
-    Semidep = "SEMIDEP"  #  SEMIDEPonent verb (forms perfect as deponent)
+    Semidep = 10 #"SEMIDEP"  #  SEMIDEPonent verb (forms perfect as deponent)
     #  (perfect passive has active force)
-    Perfdef  =  "PERFDEF" #  PERFect DEFinite verb
+    Perfdef  =  11 #"PERFDEF" #  PERFect DEFinite verb
     #  having only perfect stem, but with present force
+    @staticmethod
+    def cvt_string_to_enum(s : str) -> str:
+        return s.title()
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s.upper()
+
+    @staticmethod
+    def get_str_width() -> int:
+        return 8;
+
+
+# whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
 
 type MeaningType = str
+MeaningType: TypeAlias = str
 NullMeaningType = " "
 type StemType = str
 type FixType = string
+StemType: TypeAlias = str
+FixType: TypeAlias = str
 NullStemType = " "
 NullFixType = " "
 # restricted to range 0 to 1000 in ada
 type NumeralValueType = int
+NumeralValueType: TypeAlias = int
 
 
 # --- Main Inflection Record ---
@@ -356,6 +438,7 @@ class InflectionsPackage:
 
     def __init__(self):
         # Global state migrated to instance attributes to prevent cross-contamination
+        from ..dictionary_package  import NullInflectionRecord
         self.number_of_inflections: int = 0
         
         # 1-based arrays migrated to pre-allocated lists (index 0 is ignored/None)
@@ -372,6 +455,7 @@ class InflectionsPackage:
         
         self.pelf: Dict[Tuple[int, str], int] = {}
         self.pell: Dict[Tuple[int, str], int] = {}
+        self.NullInflectionRecord = NullInflectionRecord
 
     def establish_inflections_section(self) -> None:
         """
@@ -427,10 +511,13 @@ class InflectionsPackage:
             while True:
                 # Loop Exit Conditions [cite: 2483-2485]
                 current_record = target_array[i]
+                print("RED BSECTION",p,i,target_array[i])
                 if p in (Paradigm.P1, Paradigm.P2, Paradigm.P3, Paradigm.P5):
                     if self._is_null_record(current_record):
                         break
                 elif p == Paradigm.P4:
+                    if self._is_null_record(current_record):
+                        break
                     if current_record.qual.pofs == "PRON" and \
                        current_record.qual.pron.decl.which in (1, 2):
                         break
@@ -492,6 +579,7 @@ class InflectionsPackage:
         """
         self.number_of_inflections = 0
         file_path = Path(PACKAGE_DICTIONARY_PATH + "/" + "INFLECTS.SEC")
+        print("HERE File PATH",file_path)
 
         with open(file_path, "rb") as inflections_file:
             # Load Blank Inflections (Section 5)
@@ -504,12 +592,14 @@ class InflectionsPackage:
             while not self._is_null_record(self.bel[i]):
                 self.bell[(0, ' ')] = i
                 i += 1
+                print("HERE ",i)
 
             # Read paradigms 1 through 5 to build index maps
             for k in Paradigm:
                 self._read_inflections(inflections_file, k)
 
     def _read_binary_section(self, file_handle: BinaryIO, section_number: int, target_array: List[Optional[Any]]) -> None:
+        from .latin_utils_inflections_package_inflection_record_io import InflectionRecordIOService
         """
         Implementation of Lel_Section_Io.Read.
         Maps Ada Direct_IO 1-based indexing to fixed-width binary file offsets.
@@ -520,7 +610,7 @@ class InflectionsPackage:
         # The exact byte size of a single Inflection_Record depends on your specific 32-bit Ada compilation.
         # It typically contains Quality (discriminant + variants), Key, Ending size, Ending string, Age, and Freq.
         # NOTE: You must adjust this constant to match your binary INFLECTS.SEC layout.
-        RECORD_SIZE_BYTES = 28  
+        RECORD_SIZE_BYTES = 37
         
         # Calculate the size of a full Ada Direct_IO block
         BLOCK_SIZE_BYTES = RECORDS_PER_SECTION * RECORD_SIZE_BYTES
@@ -528,12 +618,14 @@ class InflectionsPackage:
         # Ada Direct_IO index is 1-based.
         offset = (section_number - 1) * BLOCK_SIZE_BYTES
         file_handle.seek(offset)
+        print("Reading records from",offset,len(target_array))
         
         # Determine how many records to actually retain in memory.
         # If target is `self.lel`, it is 570. If target is `self.bel`, it is 80.
         records_to_read = len(target_array) - 1
         
         for i in range(1, records_to_read + 1):
+            print("HERE:   reading binary section","OFF",file_handle.tell(),records_to_read)
             raw_bytes = file_handle.read(RECORD_SIZE_BYTES)
             
             # Stop parsing if we hit EOF or a truncated read
@@ -542,7 +634,9 @@ class InflectionsPackage:
                 continue
                 
             # Deserialize the bytes into an InflectionRecord
-            record = self._unpack_inflection_record(raw_bytes)
+            record = InflectionRecordIOService.from_bytes(raw_bytes);
+            print("HERE: got infl record   ",record)
+            #record = self._unpack_inflection_record(raw_bytes)
             
             # In Ada, arrays are zeroed/padded. If we hit a "Null Record", 
             # we preserve the Python None representation.
@@ -550,6 +644,7 @@ class InflectionsPackage:
                 target_array[i] = None
             else:
                 target_array[i] = record
+                print("HERE: got infl record   ",target_array[i],i,len(target_array))
 
     def _unpack_inflection_record(self, raw_bytes: bytes) -> Any:
         """
@@ -569,7 +664,9 @@ class InflectionsPackage:
         STRUCT_FORMAT = "<12sBB7sBB4x" 
         
         try:
-            unpacked = struct.unpack(STRUCT_FORMAT, raw_bytes)
+            print("HERE:  trying to some unpacking done",len(raw_bytes))
+            print(f"The extra byte is: {raw_bytes[27:]}")
+            unpacked = struct.unpack(STRUCT_FORMAT, raw_bytes[0:27])
             
             qual_bytes = unpacked[0]
             stem_key = unpacked[1]
@@ -598,7 +695,8 @@ class InflectionsPackage:
         """
         if record is None:
             return True
-        # Add property checks once your InflectionRecord model is mapped
+        if record == self.NullInflectionRecord :
+            return True
         return False
 
 # --- Migration Notes ---
@@ -610,7 +708,7 @@ class InflectionsPackage:
 # 5. Type Safety: Strict type hints were used throughout to ensure compatibility with mypy and modern IDE static analysis#[cite: 4190, 4925].
 
 # utility function to simulate ADA IO
-def get_parts_from_string(input: string,max_parts:int,start:int) -> list :
+def get_parts_from_string(input: str,max_parts:int,start:int) -> list :
         parts = []
         found_parts=0;
         part_start_idx=-1;
@@ -626,5 +724,8 @@ def get_parts_from_string(input: string,max_parts:int,start:int) -> list :
             else:
                 if part_start_idx == -1 :
                     part_start_idx = i
+        # end of string
+        if ( part_start_idx != -1 ): 
+            parts.append((our_string[part_start_idx:],len(input)))
         return(parts);
 

@@ -1,9 +1,9 @@
 from __future__ import annotations
-from typing import Final, TextIO
+from typing import Final, TextIO, Tuple, List
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from ..inflections_package.latin_utils_inflections_package import  ComparisonType, VariantType
+from ..inflections_package.latin_utils_inflections_package import  ComparisonType, VariantType, WhitEnumIOService
 from ..inflections_package.latin_utils_inflections_package_decn_record_io import DecnRecord,DecnRecordIOService
 
 # --- Logic Implementation ---
@@ -56,8 +56,8 @@ class AdjectiveEntryIOService:
         
         myentry = AdjectiveEntry(
             declension=declension,
-            variant=VariantType(int(int(parts[1]))),
-            comparison=ComparisonType((parts[2]))
+            variant=VariantType(int(parts[1])),
+            comparison=WhitEnumIOService.from_string(ComparisonType,parts[2])
         )
         return (myentry,i);
 
@@ -68,16 +68,16 @@ class AdjectiveEntryIOService:
         Writes the adjective properties as formatted integers to the output stream.
         """
         # Ada Integer_IO.Put adds padding based on default field width
-        # Using a width of 2 to maintain visual alignment with the legacy dictionary format
+        # Using a width of 2 to maintain visual alignment wih the legacy dictionary format
         output.write(f"{item.declension.value:>2}")
         output.write(f"{item.variant.value:>2}")
-        output.write(f"{item.comparison.value:>2}")
+        output.write(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>2}")
 
-    def put_to_string(item:AdjectiveEntry) -> str :
+    def put_to_string(item:Adjectiventry) -> str :
         buffer: List[str] = []
         buffer.append("{item.declension.value:>2}")
         buffer.append(f"{item.variant:>2}")
-        buffer.append(f"{item.comparison.value:>2}")
+        buffer.append(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>2}")
         return "".join(buffer);
 
 
@@ -97,4 +97,8 @@ class AdjectiveEntryIOService:
     def get(input_str: str) -> AdjectiveEntry: ...
     @staticmethod
     def put(output: TextIO, item: AdjectiveEntry) -> None: ...
-"""
+    @staticmethod
+    def get(input_str: str) -> AdjectiveEntry: ...
+    @staticmethod
+    def put(output: TextIO, item: AdjectiveEntry) -> None: ...
+    """

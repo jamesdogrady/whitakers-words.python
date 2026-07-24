@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import struct
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 #from .latin_utils_inflections_package import (
@@ -18,7 +19,7 @@ from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVo
 from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVoiceMoodRecordIOService
 from .latin_utils_inflections_package import PersonType
 
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string,WhitEnumIOService
 # --- Core Data Model ---
 
 class VerbRecord(BaseModel):
@@ -74,7 +75,7 @@ class VerbRecordIOService:
         # 4. Skip Spacer and Parse Number #[cite: 1187-1188]
         num_segment = parts[1][0]
         print("HERE Created Verb Record, num",num_segment)
-        number = NumberType(num_segment)
+        number = WhitEnumIOService.from_string(NumberType,num_segment)
 
         target = VerbRecord(
             con=con,
@@ -94,8 +95,8 @@ class VerbRecordIOService:
         # Replicates sequential field + space assignment #[cite: 1191-1197]
         con_part = DecnRecordIOService.put_to_string(item.con, length=3)
         tvm_part = TenseVoiceMoodRecordIOService.put_to_string(item.tense_voice_mood, buffer_length=5)
-        pers_part = f"{item.person.value:>{VerbRecordIOService.PERS_WIDTH}}"
-        num_part = f"{item.number.value:>{VerbRecordIOService.NUM_WIDTH}}"
+        pers_part = f"{item.person:>{VerbRecordIOService.PERS_WIDTH}}"
+        num_part = f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}"
         
         # Assemble with single spaces
         result = f"{con_part} {tvm_part} {pers_part} {num_part}"
@@ -114,29 +115,40 @@ class VerbRecordIOService:
         DecnRecordIOService.put_to_file(file, item.con)
         file.write(" ")
         TenseVoiceMoodRecordIOService.put_to_file(file, item.tense_voice_mood)
-        file.write(f" {item.person.value:>{VerbRecordIOService.PERS_WIDTH}} ")
+        file.write(f" {item.person:>{VerbRecordIOService.PERS_WIDTH}} ")
+        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}")
         file.write(f"{item.number.value:>{VerbRecordIOService.NUM_WIDTH}}")
 
     @staticmethod
-    def to_bytes(item:VerbRecord) -> bytes:
+    def to_bytes(item: VerbRecord) -> bytes:
         """Serializes to binary format approximating Ada memory layout."""
-        # Assuming 1 byte for Person and Number enums
         return (
-            self.con.to_bytes() + 
-            self.tense_voice_mood.to_bytes() + 
-            struct.pack(">BB", self.person.value, self.number.value)
+            DecnRecordIOService.to_bytes(item.con) + 
+            TenseVoiceMoodRecordIOService.to_bytes(item.tense_voice_mood) + 
+            struct.pack("B", item.person) + 
+            WhitEnumIOService.to_bytes(item.number)
         )
 
     @staticmethod
     def from_bytes(data: bytes) -> VerbRecord:
         """Deserializes from binary format."""
-        # This assumes fixed offsets; adjustments needed based on DecnRecord size
-        con_size = 2 # Example size
-        tvm_size = 3 # Example size
-        con = DecnRecord.from_bytes(data[:con_size])
-        tvm = TenseVoiceMoodRecord.from_bytes(data[con_size:con_size+tvm_size])
-        p, n = struct.unpack(">BB", data[con_size+tvm_size:])
-        return VerbRecord(con=con, tense_voice_mood=tvm, person=PersonType(p), number=NumberType(n))
+        con_size = 8
+        tvm_size = 3
+        con = DecnRecordIOService.from_bytes(data[:con_size])
+        tvm = TenseVoiceMoodRecordIOService.from_bytes(data[con_size:con_size+tvm_size])
+        
+        offset = con_size + tvm_size
+        p_bytes = data[offset : offset+1]
+        n_bytes = data[offset+1 : offset+2]
+        
+        p = struct.unpack("B", p_bytes)[0]
+        
+        return VerbRecord(
+            con=con, 
+            tense_voice_mood=tvm, 
+            person=PersonType(p), 
+            number=WhitEnumIOService.from_bytes(NumberType, n_bytes)
+        )
 
 # --- Public API Stub (.pyi equivalent) ---
 

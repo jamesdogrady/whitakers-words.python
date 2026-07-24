@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field, ConfigDict
 from .latin_utils_inflections_package import (
     CaseType, 
     NumberType, 
-    GenderType
+    GenderType,
+    WhitEnumIOService
 )
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord
 
@@ -68,9 +69,9 @@ class PropackRecordIOService:
         # Construct record. Conversion/Enum lookup assumes standard Whitaker integer codes.
         target = PropackRecord(
             # declension=DecnRecordIOService.get_from_string(decl_segment),
-            case=CaseType(int(case_segment)) if case_segment.isdigit() else CaseType.X,
-            number=NumberType(int(num_segment)) if num_segment.isdigit() else NumberType.X,
-            gender=GenderType(gend_segment) if gend_segment else GenderType.X
+            case=WhitEnumIOService.from_string(CaseType,case_segment),
+            number=WhitEnumIOService.from_string(NumberType,num_segment),
+            gender=WhitEnumIOService.from_string(GenderType,gend_segment)
         )
 
         # Return the record and the 'Last' position consumed#[cite: 2752].
@@ -86,9 +87,9 @@ class PropackRecordIOService:
         # Uses explicit spacers (' ') between each field#[cite: 2756, 2757, 2759].
         parts = [
             f"{item.declension.to_string():<{PropackRecordIOService.DECN_WIDTH}}",
-            f"{item.case.value:>{PropackRecordIOService.CASE_WIDTH}}",
-            f"{item.number.value:>{PropackRecordIOService.NUM_WIDTH}}",
-            f"{item.gender.value:>{PropackRecordIOService.GEND_WIDTH}}"
+            f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}"
         ]
         
         # Assemble with single spaces as spacers
@@ -106,9 +107,9 @@ class PropackRecordIOService:
         """
         # Ada logic: Put(File, Item.Decl); Put(File, ' '); Put(File, Item.Of_Case); ... #[cite: 2745, 2746]
         file.write(f"{item.declension.to_string()} ")
-        file.write(f"{item.case.value:>{PropackRecordIOService.CASE_WIDTH}} ")
-        file.write(f"{item.number.value:>{PropackRecordIOService.NUM_WIDTH}} ")
-        file.write(f"{item.gender.value:>{PropackRecordIOService.GEND_WIDTH}}")
+        file.write(    f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}")
+        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}")
+        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}")
 
 
     @staticmethod
@@ -118,32 +119,27 @@ class PropackRecordIOService:
         Format uses native size unsigned chars ('B') representing enumeration positional values.
         *Note: Depending on DecnRecord internal complexity, its byte generation should be delegated to its service.*
         """
-        # Assuming Enums map to standard 1-byte unsigned chars (format 'B'). 
-        # Adjust format string (e.g., 'i' for 4-byte standard integers) if Ada compiled enums to a larger width.
-        decl_bytes = b'\x00\x00' # Placeholder: integrate `item.declension.to_bytes()`
+        decn_bytes = item.declension.to_bytes()
+        case_bytes = WhitEnumIOService.to_bytes(item.case)
+        num_bytes = WhitEnumIOService.to_bytes(item.number)
+        gender_bytes = WhitEnumIOService.to_bytes(item.gender)
         
-        # Pack Case, Number, and Gender 
-        enum_bytes = struct.pack('3B', 
-                                 item.case.value if isinstance(item.case.value, int) else 0,
-                                 item.number.value if isinstance(item.number.value, int) else 0,
-                                 item.gender.value if isinstance(item.gender.value, int) else 0)
-        return decl_bytes + enum_bytes
+        return decn_bytes + case_bytes + num_bytes + gender_bytes 
 
     @staticmethod
     def from_bytes(data: bytes) -> PropackRecord:
         """
         Deserializes binary data back into the PropackRecord.
         """
-        # Assuming 2 bytes for DecnRecord, 3 bytes for Enum payload based on to_bytes above.
-        decl_segment = data[0:2] # Placeholder: integrate `DecnRecord.from_bytes(decl_segment)`
-        
-        enum_segment = data[2:5]
-        unpacked_enums = struct.unpack('3B', enum_segment)
-        
+        decl_b = data[:8]
+        case_b = data[8:9]
+        num_b = data[9:10]
+        gend_b = data[10:11]
         return PropackRecord(
-            case=CaseType(unpacked_enums[0]),
-            number=NumberType(unpacked_enums[1]),
-            gender=GenderType(unpacked_enums[2])
+            declension=DecnRecordIOService.from_bytes(decl_b),
+            case=WhitEnumIOService.from_bytes(CaseType, case_b),
+            number=WhitEnumIOService.from_bytes(NumberType, num_b),
+            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)
         )
 # --- Public API Stub (.pyi equivalent) ---
 

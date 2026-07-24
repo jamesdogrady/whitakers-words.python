@@ -1,10 +1,10 @@
 from __future__ import annotations
-from typing import TextIO
+from typing import TextIO, Tuple, List
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
 
-from ..inflections_package.latin_utils_inflections_package import  ComparisonType
+from ..inflections_package.latin_utils_inflections_package import  ComparisonType, WhitEnumIOService
 
 # --- Core Logic Implementation ---
 
@@ -51,7 +51,7 @@ class AdverbEntryIOService:
         try:
             # Map the integer value to the ComparisonType enum
             print("ADV ",parts[0],i);
-            return (AdverbEntry(comparison=ComparisonType(parts[0])),i)
+            return (AdverbEntry(comparison=WhitEnumIOService.from_string(ComparisonType,parts[0])),i)
         except (ValueError, IndexError):
             return (AdverbEntry(),0)
 
@@ -63,11 +63,11 @@ class AdverbEntryIOService:
         """
         # Ada Integer_IO.Put utilizes default field widths for alignment
         # A width of 2 is used here to maintain visual parity with the legacy DICTLINE format.
-        output.write(f"{item.comparison.value:>2}")
+        output.write(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>2}")
 
     def put_to_string(item:AdverbEntry) -> str :
         buffer: List[str] = []
-        buffer.append(f"{item.comparison.value:>2}")
+        buffer.append(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>2}")
         return "".join(buffer);
 
 # --- Public API Stub (.pyi equivalent) ---

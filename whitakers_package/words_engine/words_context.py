@@ -17,8 +17,8 @@ USER_DICTIONARY_PATH=data_dir
 # dictionary files are in the package.
 
 # Accessing the base dictionary file within the package
-dict_path = str(resources.files("whitakers_package.words_engine").joinpath("data"))
+dict_path = str(resources.files("whitakers_package").joinpath("data"))
 PACKAGE_DICTIONARY_PATH = dict_path
 dev_params = DeveloperParametersService();
 word_params = WordParametersService();
-word_package = WordPackageService()
+word_package = WordPackageService(PACKAGE_DICTIONARY_PATH,USER_DICTIONARY_PATH)

@@ -68,8 +68,8 @@ class TricksService:
         Implementation of procedure Try_Tricks.
         Applies orthographic variations (e.g., 'ae' <-> 'e') to find dictionary matches.
         """
-        if not word_params.words_mode.get_flag("Do_Tricks") or not w:
-            return pa_last
+        #if not word_params.words_mode.get_flag("Do_Tricks") or not w:
+        #    return pa_last
 
         pa_save = pa_last
         first_char = w[0].lower()
@@ -119,8 +119,8 @@ class TricksService:
         Implementation of procedure Try_Slury.
         Handles prefixes that slur into the stem (e.g., 'ad-q' -> 'acq').
         """
-        if not word_params.words_mode.get_flag("Do_Slury") or not w:
-            return pa_last
+        #if not word_params.words_mode.get_flag("Do_Slury") or not w:
+        #    return pa_last
 
         pa_save = pa_last
         first_char = w[0].lower()

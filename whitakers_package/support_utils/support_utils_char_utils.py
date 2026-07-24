@@ -45,6 +45,11 @@ class StringsPackage:
     """Expert migration of Latin_Utils.Strings_Package #[cite: 3013-3021, 3027-3043]."""
 
     @staticmethod
+    def trim(source: str) -> str:
+        """Replicates Ada's Trim function."""
+        return source.strip()
+
+    @staticmethod
     def head(source: str, count: int) -> str:
         """Truncates or pads a string to exactly 'count' length#[cite: 3018, 3032]."""
         return source[:count].ljust(count)
@@ -72,107 +77,6 @@ class StringsPackage:
             return result, len(result)
             
         return "", 0
-
-# --- Addons Data Models ---
-
-class TargetEntry(BaseModel):
-    """Expert migration of variant Target_Entry record #[cite: 3222-3230, 3292-3300]."""
-    model_config = ConfigDict(frozen=True)
-    pofs: PartOfSpeechType = PartOfSpeechType.X
-    # Placeholder for specific POS sub-records (NounEntry, VerbEntry, etc.)
-    data: Optional[Any] = None 
-
-class PrefixEntry(BaseModel):
-    """Transformation record for prefixes #[cite: 3241-3242, 3311-3312]."""
-    model_config = ConfigDict(frozen=True)
-    root: PartOfSpeechType = PartOfSpeechType.X
-    target: PartOfSpeechType = PartOfSpeechType.X
-
-class SuffixEntry(BaseModel):
-    """Transformation record for suffixes #[cite: 3248-3250, 3318-3320]."""
-    model_config = ConfigDict(frozen=True)
-    root: PartOfSpeechType = PartOfSpeechType.X
-    root_key: StemKeyType = 0
-    target: TargetEntry = Field(default_factory=lambda: TargetEntry())
-    target_key: StemKeyType = 0
-
-class TackonItem(BaseModel):
-    """Runtime item for enclitic processing #[cite: 3256-3257, 3326-3327]."""
-    pofs: PartOfSpeechType = PartOfSpeechType.TACKON
-    tack: StemType = " " * MAX_STEM_SIZE
-    entr: TargetEntry = Field(default_factory=lambda: TargetEntry())
-    mnpc: int = 0
-
-class PrefixItem(BaseModel):
-    """Runtime item for prefix processing #[cite: 3258-3260, 3328-3330]."""
-    pofs: PartOfSpeechType = PartOfSpeechType.PREFIX
-    fix: StemType = " " * MAX_STEM_SIZE
-    connect: str = " "
-    entr: PrefixEntry = Field(default_factory=PrefixEntry)
-    mnpc: int = 0
-
-class SuffixItem(BaseModel):
-    """Runtime item for suffix processing #[cite: 3261-3263, 3331-3333]."""
-    pofs: PartOfSpeechType = PartOfSpeechType.SUFFIX
-    fix: StemType = " " * MAX_STEM_SIZE
-    connect: str = " "
-    entr: SuffixEntry = Field(default_factory=SuffixEntry)
-    mnpc: int = 0
-
-# --- Core Addons Logic ---
-
-class AddonsPackage:
-    """Expert migration of Support_Utils.Addons_Package #[cite: 3352-3446]."""
-
-    def __init__(self):
-        self.tackons: List[TackonItem] = []
-        self.packons: List[TackonItem] = []
-        self.prefixes: List[PrefixItem] = []
-        self.suffixes: List[SuffixItem] = []
-
-    @staticmethod
-    def equ(s, t) -> bool:
-        """Logical equality where 'u' and 'v' are interchangeable ."""
-        if len(s) != len(t): return False
-        for c1, c2 in zip(s.lower(), t.lower()):
-            if c2 in ('u', 'v'):
-                if c1 not in ('u', 'v'): return False
-            elif c1 != c2:
-                return False
-        return True
-
-    @staticmethod
-    def extract_fix(source: str) -> Tuple[StemType, str]:
-        """Separates the prefix/suffix from its connect character #[cite: 3361-3367]."""
-        st = source.strip()
-        if not st: return " " * MAX_STEM_SIZE, " "
-        parts = st.split(None, 1)
-        fix = StringsPackage.head(parts[0], MAX_STEM_SIZE)
-        connect = " "
-        if len(parts) > 1:
-            remainder = parts[1].lstrip()
-            if remainder: connect = remainder[0]
-        return fix, connect
-
-    def subtract_prefix(self, word: str, item: PrefixItem) -> StemType:
-        """Removes prefix if word matches and connection is valid #[cite: 3423-3428]."""
-        wd = word.strip()
-        fx = item.fix.strip()
-        z = len(fx)
-        if len(wd) > z and self.equ(wd[:z], fx): #[cite: 3425]
-            if item.connect == ' ' or (len(wd) > z and wd[z] == item.connect):
-                return StringsPackage.head(wd[z:], MAX_STEM_SIZE) #[cite: 3426]
-        return StringsPackage.head(wd, MAX_STEM_SIZE)
-
-    def subtract_suffix(self, word: str, item: SuffixItem) -> StemType:
-        """Removes suffix if word matches and connection is valid #[cite: 3428-3436]."""
-        wd = word.strip()
-        fx = item.fix.strip()
-        z = len(fx)
-        if len(wd) > z and self.equ(wd[-z:], fx): #[cite: 3432]
-            if item.connect == ' ' or (len(wd) > z and wd[-(z+1)] == item.connect):
-                return StringsPackage.head(wd[:-z], MAX_STEM_SIZE) #[cite: 3434]
-        return StringsPackage.head(wd, MAX_STEM_SIZE)
 
 # --- Public API Stub ---
 

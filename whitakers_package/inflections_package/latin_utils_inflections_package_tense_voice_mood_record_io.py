@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import struct
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 from .latin_utils_inflections_package import (
@@ -8,7 +9,7 @@ from .latin_utils_inflections_package import (
     VoiceType,
     MoodType
 )
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string,WhitEnumIOService
 
 # --- Core Data Model ---
 
@@ -52,17 +53,17 @@ class TenseVoiceMoodRecordIOService:
         print("HERE TENSE",parts)
         # Low := Low + 1;)
         tense_segment = parts[0][0]
-        tense = TenseType(tense_segment) if tense_segment else TenseType.X
+        tense = WhitEnumIOService.from_string(TenseType,tense_segment)
         
         # 2. Skip Spacer and Parse Voice #[cite: 1150-1151]
         # Low := Low + 1;
         voice_segment = parts[1][0]
-        voice = VoiceType(voice_segment) if voice_segment else VoiceType.X
+        voice = WhitEnumIOService.from_string(VoiceType,voice_segment)
         
         # 3. Skip Spacer and Parse Mood #[cite: 1151-1152]
         # Low := Low + 1;
         mood_segment = parts[2][0]
-        mood = MoodType(mood_segment) if mood_segment else MoodType.X
+        mood = WhitEnumIOService.from_string(MoodType,mood_segment)
 
         target = TenseVoiceMoodRecord(tense=tense, voice=voice, mood=mood)
         
@@ -77,9 +78,9 @@ class TenseVoiceMoodRecordIOService:
         Serializes verbal metadata into a fixed-width segment with space delimiters #[cite: 1153-1160].
         """
         # Replicates sequential field + space assignment #[cite: 1155-1158]
-        tense_part = f"{item.tense.value:>{TenseVoiceMoodRecordIOService.TENSE_WIDTH}}"
-        voice_part = f"{item.voice.value:>{TenseVoiceMoodRecordIOService.VOICE_WIDTH}}"
-        mood_part = f"{item.mood.value:>{TenseVoiceMoodRecordIOService.MOOD_WIDTH}}"
+        tense_part = f"{WhitEnumIOService.to_string(TenseType,item.tense):>{TenseVoiceMoodRecordIOService.TENSE_WIDTH}}"
+        voice_part = f"{WhitEnumIOService.to_string(VoiceType,item.voice):>{TenseVoiceMoodRecordIOService.VOICE_WIDTH}}"
+        mood_part = f"{WhitEnumIOService.to_string(MoodType,item.mood):>{TenseVoiceMoodRecordIOService.MOOD_WIDTH}}"
         
         # Assemble with single spaces #[cite: 1156, 1158]
         result = f"{tense_part} {voice_part} {mood_part}"
@@ -95,9 +96,27 @@ class TenseVoiceMoodRecordIOService:
         Writes formatted verbal metadata directly to a file stream #[cite: 1145-1146].
         """
         # Ada: Tense_Type_IO.Put(File, Item.Tense); Put(File, ' '); Voice_Type_IO.Put(File, Item.Voice); ... #[cite: 1145-1146]
-        file.write(f"{item.tense.value:>{TenseVoiceMoodRecordIOService.TENSE_WIDTH}} ")
-        file.write(f"{item.voice.value:>{TenseVoiceMoodRecordIOService.VOICE_WIDTH}} ")
-        file.write(f"{item.mood.value:>{TenseVoiceMoodRecordIOService.MOOD_WIDTH}}")
+        file.write(f"{WhitEnumIOService.to_string(TenseType,item.tense):>{TenseVoiceMoodRecordIOService.TENSE_WIDTH}}")
+        file.write(f"{WhitEnumIOService.to_string(VoiceType,item.voice):>{TenseVoiceMoodRecordIOService.VOICE_WIDTH}}")
+        file.write(f"{WhitEnumIOService.to_string(MoodType,item.mood):>{TenseVoiceMoodRecordIOService.MOOD_WIDTH}}")
+
+    @staticmethod
+    def to_bytes(item: TenseVoiceMoodRecord) -> bytes:
+        from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
+        return (
+            WhitEnumIOService.to_bytes(item.tense) +
+            WhitEnumIOService.to_bytes(item.voice) +
+            WhitEnumIOService.to_bytes(item.mood)
+        )
+
+    @staticmethod
+    def from_bytes(data: bytes) -> TenseVoiceMoodRecord:
+        from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
+        return TenseVoiceMoodRecord(
+            tense=WhitEnumIOService.from_bytes(TenseType, data[0:1]),
+            voice=WhitEnumIOService.from_bytes(VoiceType, data[1:2]),
+            mood=WhitEnumIOService.from_bytes(MoodType, data[2:3])
+        )
 
 # --- Public API Stub (.pyi equivalent) ---
 

@@ -8,7 +8,7 @@ from ..inflections_package import (
     PartOfSpeechType, 
     FrequencyType, 
 )
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string, WhitEnumIOService
 
 # --- Core Constants and Subtypes ---
 
@@ -95,12 +95,13 @@ class EnglishSupportService:
             return(EwdsRecord(),low)
         # 4. Part of Speech (Enum Width)
         pofs_segment = parts[0][0]
-        pofs = PartOfSpeechType(pofs_segment) if pofs_segment else PartOfSpeechType.X
+        print("ESS:  getting from string",source,parts)
+        pofs = WhitEnumIOService.from_string(PartOfSpeechType,pofs_segment)
         low = parts[0][1]
         
         # 5. Frequency (Enum Width)
         freq_segment = parts[1][0]
-        freq = FrequencyType(freq_segment) if freq_segment else FrequencyType.X
+        freq = WhitEnumIOService.from_string(FrequencyType,freq_segment)
         
         # 6. Numeric metadata fields (using NWIDTH=5) #[cite: 5552]
         semi = parts[2][0]
@@ -125,8 +126,8 @@ class EnglishSupportService:
             item.w.ljust(EWORD_SIZE),
             item.aux.ljust(AUX_WORD_SIZE),
             f"{item.n:>{LINE_NUMBER_WIDTH}}",
-            f"{item.pofs.value:<3}",
-            f"{item.freq.value:<3}",
+            f"{WhitEnumIOService.to_string(PartOfSpeechType,item.pofs):<{PartOfSpeechType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(FrequencyType,item.freq):<{FrequencyType.get_str_width()}}",
             f"{item.semi:>{NWIDTH}}",
             f"{item.kind:>{NWIDTH}}",
             f"{item.rank:>{NWIDTH}}"

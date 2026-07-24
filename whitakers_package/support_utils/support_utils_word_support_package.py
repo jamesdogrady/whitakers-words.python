@@ -31,6 +31,59 @@ class DictionaryStem(BaseModel):
     key: StemKeyType = 0
     mnpc: int = 0  # Replaces Dict_IO.Count
 
+class DictionaryStemIOService() :
+    _DICT_STEM_FORMAT: Final[str] = _DICT_STEM_FORMAT
+    _DICT_STEM_SIZE: Final[int] = _DICT_STEM_SIZE
+
+    def to_str(item:DictionaryStem) -> str:
+        stem_str = StemTypeIOService.put_to_string(item.stem)
+        part_str = PartEntryIOService.put_to_string(item.part)
+        key_str = str(item.key)
+        mmpc_str = str(item.mnpc)
+        return stem_str + " " + part_str + " " + key_str + " " + mmpc_str
+
+    def from_str(source : str) -> DictionaryStem :
+        parts = get_parts_from_str(source,,4,0)
+        if ( len(parts) != 4 ) :
+            return DictionaryStemm()
+        stem = StemTypeIOService.get_from_string(parts[0])
+        part = PartEntryIOService.get_from_string(parts[1])
+        key = int(parts[2])
+        mnpc = int(parts[3])
+        return DictionaryStem(stem=stem,part=part,key=key,mnpc=mnpc)
+
+
+    # Add binary serialization methods
+
+    def to_bytes(item: DictionaryStem   ) -> bytes:
+        """Serializes the DictionaryStem instance to a binary byte string."""
+        # Ada fixed strings are typically padded with spaces or nulls.
+        # Use latin-1 for encoding, common for older systems.
+        stem_bytes  = StemTypeIOService.to_bytes(item.stem);
+        part_bytes =  PartEntryIOService.to_bytes(item.part)
+        val_bytes = struct.pack('ib', item.key, item.mmpc)
+
+        return stem_bytes + part_bytes+ val_bytes
+
+    @classmethod
+    def from_bytes(cls, data: bytes) -> DictionaryStem:
+        """Deserializes a binary byte string into a DictionaryStem instance."""
+        if len(data) != cls._DICT_STEM_SIZE:
+            raise ValueError(f"Expected {cls._DICT_STEM_SIZE} bytes for DictionaryStem, got {len(data)}")
+
+        stem_bytes, part_val, key_val, mnpc_val = struct.unpack(cls._DICT_STEM_FORMAT, data)
+
+        # Decode stem, stripping common padding characters (nulls, spaces)
+        stem = stem_bytes.decode('latin-1').strip('\x00 ').strip()
+
+        # Convert integer values back to their respective Enum types
+        part_enum = PartOfSpeechType(part_val)
+        key_enum = StemKeyType(key_val)
+
+        return cls(stem=stem, part=part_enum, key=key_enum, mnpc=mnpc_val)
+
+
+
 class DictionaryFileKind(IntEnum):
     """
     Subtype of Dictionary_Kind representing the search tiers.

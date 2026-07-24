@@ -163,7 +163,7 @@ class MakeDictService:
         return DictionaryEntry(stems=stems, part=part, tran=tran, mean=meaning)
 
     def _create_esse_entry(self) -> DictionaryEntry:
-        tran=TranslationRecord(freq="A"),
+        tran=TranslationRecord(freq=FrequencyType.A),
         """Manually constructs the ESSE entry for the GENERAL dictionary."""
         stem1,_rem = StemTypeIOService.get_from_string("s".ljust(18))
         stem2, rem,= StemTypeIOService.get_from_string(" ".ljust(18))
@@ -171,8 +171,8 @@ class MakeDictService:
         stem4,rem  = StemTypeIOService.get_from_string("fut".ljust(18))
         return DictionaryEntry(
             stems=[stem1,stem2,stem3,stem4],
-            part=PartEntry(Pofs="V", v=VerbEntry(con=DecnRecord(which=5, var=1), kind="TO_BE")),
-            tran=TranslationRecord(freq="A"),
+            part=PartEntry(Pofs=PartOfSpeecType.V, v=VerbEntry(con=DecnRecord(which=5, var=1), kind="TO_BE")),
+            tran=TranslationRecord(freq=FrequencyType.A),
             mean="be; exist; (also used to form verb perfect passive tenses) with NOM PERF PPL"
         )
 

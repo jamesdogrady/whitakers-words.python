@@ -16,25 +16,6 @@ from ..inflections_package import QualityRecordIOService
 
 # --- Addons Data Models ---
 
-class PrefixEntry(BaseModel):
-    """Mapped from Prefix_Entry record."""
-    model_config = ConfigDict(frozen=True)
-    root: StemType = Field(default=NullStemType)
-    target: StemType = Field(default=NullStemType)
-
-class SuffixEntry(BaseModel):
-    """Mapped from Suffix_Entry record."""
-    model_config = ConfigDict(frozen=True)
-    root: StemType = Field(default=NullStemType)
-    root_key: StemKeyType = 0
-    target: StemType = Field(default=NullStemType)
-    target_key: StemKeyType = 0
-
-class TackonEntry(BaseModel):
-    """Mapped from Tackon_Entry record."""
-    model_config = ConfigDict(frozen=True)
-    base: StemType = Field(default=NullStemType)
-
 class TargetEntry(BaseModel):
     """
     Expert migration of the variant Target_Entry record.
@@ -53,6 +34,7 @@ class TargetEntry(BaseModel):
     v: Optional[Any] = None
 
 # --- Addons I/O Services ---
+# this is a phantom class
 
 class AddonsIOService:
     """

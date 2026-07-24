@@ -35,11 +35,12 @@ class ConjunctionRecordIOService:
         return ConjunctionRecord(), 0
 
     @staticmethod
-    def put_to_string(length: int = 20) -> str:
+    def put_to_string(item: ConjunctionRecord ) -> str:
         """
         Implementation of procedure Put (Target : out String; Item : in Conjunction_Record).
         Returns a space-filled string to maintain column alignment in report files.
         """
+        length = 20;
         # Target := (others => ' '); 
         # Standard record width for these inflection blocks is typically 20 characters.
         return " " * length

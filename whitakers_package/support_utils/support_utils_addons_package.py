@@ -15,7 +15,8 @@ from ..dictionary_package import (
         PropackEntry,
         NumeralEntry, AdverbEntry, VerbEntry
 )
-from .support_utils_addons_package_target_entry_io import StringsPackage
+from .support_utils_addons_package_target_entry_io import StringsPackage,TargetEntry
+from .support_utils_addons_package_prefix_entry_io import PrefixEntry
 
 # --- Type Aliases and Subtypes ---
 
@@ -30,33 +31,10 @@ TargetPofsType: TypeAlias = Annotated[
 
 # --- Core Addons Data Models ---
 
-class TargetEntry(BaseModel):
-    """
-    Expert migration of variant record Target_Entry.
-    Represents POS-specific metadata for addon transformations .
-    """
-    model_config = ConfigDict(frozen=True)
-    pofs: TargetPofsType = PartOfSpeechType.X
-    
-    # Optional variant fields ##[cite: 3178-3185, 3248-3255]
-    n: Optional[NounEntry] = None
-    pron: Optional[PronounEntry] = None
-    pack: Optional[PropackEntry] = None
-    adj: Optional[AdjectiveEntry] = None
-    num: Optional[NumeralEntry] = None
-    adv: Optional[AdverbEntry] = None
-    v: Optional[VerbEntry] = None
-
 class TackonEntry(BaseModel):
     """Entry containing a base target entry for enclitics##[cite: 3191, 3261]."""
     model_config = ConfigDict(frozen=True)
     base: TargetEntry = Field(default_factory=lambda: TargetEntry())
-
-class PrefixEntry(BaseModel):
-    """Entry defining root and target POS for prefixes ##[cite: 3197-3198, 3267-3268]."""
-    model_config = ConfigDict(frozen=True)
-    root: PartOfSpeechType = PartOfSpeechType.X
-    target: PartOfSpeechType = PartOfSpeechType.X
 
 class SuffixEntry(BaseModel):
     """Entry defining transformations for suffixes ##[cite: 3204-3206, 3274-3276]."""
@@ -198,7 +176,7 @@ class AddonsPackage:
         combined = StringsPackage.trim(stem) + item.fix
         return StringsPackage.head(combined, MAX_STEM_SIZE)
 
-def load_addons(self, file_path: Path) -> None:
+    def load_addons(self, file_path: Path) -> None:
         """
         Expert migration of Load_Addons procedure .
         Reads the ADDONS file and populates the Prefix, Suffix, Tackon, and Packon arrays.
@@ -337,7 +315,7 @@ def load_addons(self, file_path: Path) -> None:
         print(f"ADDONS loading: {self.num_tackons}+{self.num_packons} TACKONS "
               f"{self.num_tickons}+{self.num_prefixes} PREFIXES "
               f"{self.num_suffixes} SUFFIXES") #[cite: 594-595]
-def _parse_prefix_entry(self, line_iter: Iterator[str]) -> PrefixEntry:
+    def _parse_prefix_entry(self, line_iter: Iterator[str]) -> PrefixEntry:
         """
         Parses the Prefix entry line.
         Ada width: Part_Of_Speech_Type + 1 + Part_Of_Speech_Type
@@ -354,7 +332,7 @@ def _parse_prefix_entry(self, line_iter: Iterator[str]) -> PrefixEntry:
         
         return PrefixEntry(root=root_pofs, target=target_pofs)
 
-def _parse_tackon_entry(self, line_iter: Iterator[str]) -> TackonEntry:
+    def _parse_tackon_entry(self, line_iter: Iterator[str]) -> TackonEntry:
         """
         Parses the Tackon entry line.
         Ada width: Target_Entry_Io.Default_Width
@@ -367,7 +345,7 @@ def _parse_tackon_entry(self, line_iter: Iterator[str]) -> TackonEntry:
         target_entry = self._parse_target_entry_from_tokens(tokens)
         return TackonEntry(base=target_entry)
 
-def _parse_suffix_entry(self, line_iter: Iterator[str]) -> SuffixEntry:
+    def _parse_suffix_entry(self, line_iter: Iterator[str]) -> SuffixEntry:
         """
         Parses the Suffix entry line.
         Ada width: POS + Key + Target_Entry + Key
@@ -396,7 +374,7 @@ def _parse_suffix_entry(self, line_iter: Iterator[str]) -> SuffixEntry:
             target_key=target_key
         )
 
-def _parse_target_entry_from_tokens(self, tokens: List[str]) -> TargetEntry:
+    def _parse_target_entry_from_tokens(self, tokens: List[str]) -> TargetEntry:
         """
         Helper method to deserialize the TargetEntry variant record.
         Consumes the remaining tokens based on the Part of Speech.

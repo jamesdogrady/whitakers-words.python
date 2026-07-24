@@ -48,6 +48,7 @@ class MakeEFileService:
                 
                 # Main iteration loop #[cite: 47]
                 async for new_ewds in ewds_list.stream_records():
+                    print("Here:",new_ewds)
                     # Initial record handling
                     if ewds is None:
                         ewds = new_ewds

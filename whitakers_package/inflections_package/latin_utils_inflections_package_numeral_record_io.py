@@ -7,11 +7,12 @@ from .latin_utils_inflections_package import (
     CaseType,
     NumberType,
     GenderType,
-    NumeralSortType
+    NumeralSortType,
+    WhitEnumIOService
 )
 
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from .latin_utils_inflections_package import  get_parts_from_string
 # --- Core Data Model ---
 
 class NumeralRecord(BaseModel):
@@ -68,10 +69,11 @@ class NumeralRecordIOService:
         # Construct record. Conversion/Enum lookup assumes standard integer codes.
         target = NumeralRecord(
             # declension=DeclensionRecordIOService.get_from_string(decl_segment),
-            case=CaseType(case_segment),
-            number=NumberType(num_segment),
-            gender=GenderType(gend_segment),
-            sort=NumeralSortType(sort_segment) 
+            decl=con,
+            of_case=WhitEnumIOService.from_string(CaseType,case_segment),
+            number=WhitEnumIOService.from_string(NumberType,num_segment),
+            gender=WhitEnumIOService.from_string(GenderType,gend_segment),
+            sort=WhitEnumIOService.from_string(NumeralSortType,sort_segment) 
         )
 
         return target, parts[3][1]
@@ -84,11 +86,11 @@ class NumeralRecordIOService:
         """
         # Replicates sequential field + space assignment #[cite: 2512-2520]
         parts = [
-            f"{item.declension.to_string():<{NumeralRecordIOService.DECN_WIDTH}}",
-            f"{item.case.value:>{NumeralRecordIOService.CASE_WIDTH}}",
-            f"{item.number.value:>{NumeralRecordIOService.NUM_WIDTH}}",
-            f"{item.gender.value:>{NumeralRecordIOService.GEND_WIDTH}}",
-            f"{item.sort.value:>{NumeralRecordIOService.SORT_WIDTH}}"
+            f"{DecnRecordIOService.put_to_string(item.declension):<{NumeralRecordIOService.DECN_WIDTH}}",
+            f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}",
+            f"{WhitEnumIOService.to_string(NumeralSortType,item.sort):>{NumeralSortType.get_str_width()}}"
         ]
         
         # Assemble with single spaces #[cite: 2514, 2515, 2517, 2519]
@@ -105,12 +107,41 @@ class NumeralRecordIOService:
         Writes formatted numeral metadata directly to a file stream #[cite: 2500-2502].
         """
         # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... #[cite: 2500-2501]
-        file.write(f"{item.declension.to_string()} ")
-        file.write(f"{item.case.value:>{NumeralRecordIOService.CASE_WIDTH}} ")
-        file.write(f"{item.number.value:>{NumeralRecordIOService.NUM_WIDTH}} ")
-        file.write(f"{item.gender.value:>{NumeralRecordIOService.GEND_WIDTH}} ")
-        file.write(f"{item.sort.value:>{NumeralRecordIOService.SORT_WIDTH}}")
+        file.write(f"{DecnRecordIOService.put_to_string(item.declension):<{NumeralRecordIOService.DECN_WIDTH}}")
+        file.write(f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}")
+        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}")
+        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}")
+        file.write(f"{WhitEnumIOService.to_string(NumeralSortType,item.sort):>{NumeralSortType.get_str_width()}}")
 
+    @staticmethod
+    def to_bytes(item: NumeralRecord) -> bytes:
+        """
+        Serializes record to binary for direct ADA compatibility.
+        Format: Declension(2B) + Case(1B) + Num(1B) + Gend(1B)
+        """
+        # Assumes enums are mapped to their byte-equivalent ASCII values
+        decn_bytes = DecnRecordIOService.to_bytes(item.declension)
+        case_bytes = WhitEnumIOService.to_bytes(item.case)
+        num_bytes = WhitEnumIOService.to_bytes(item.number)
+        gender_bytes = WhitEnumIOService.to_bytes(item.gender)
+        return decn_bytes + case_bytes + num_bytes + gender_bytes 
+
+    @staticmethod
+    def from_bytes(data: bytes) -> NumeralRecord:
+        """
+        Deserializes from binary ADA structure.
+        """
+        decl_b = data[:8]
+        case_b = data[8:9]
+        num_b = data[9:10]
+        gend_b = data[10:11]
+        return NumeralRecord(
+            decl =DecnRecordIOService.from_bytes(decl_b),
+            of_case=WhitEnumIOService.from_bytes(CaseType, case_b),
+            number=WhitEnumIOService.from_bytes(NumberType, num_b),
+            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)
+        )
+# --- Public API Stub (.pyi equivalent) ---
 # --- Public API Stub (.pyi equivalent) ---
 
 """

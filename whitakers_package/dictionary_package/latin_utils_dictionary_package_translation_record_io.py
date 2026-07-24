@@ -3,7 +3,7 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from  ..inflections_package.latin_utils_inflections_package import AgeType,FrequencyType,get_parts_from_string
+from  ..inflections_package.latin_utils_inflections_package import AgeType,FrequencyType,get_parts_from_string,WhitEnumIOService
 
 from .latin_utils_dictionary_package import (
     AreaType,
@@ -63,10 +63,10 @@ class TranslationRecordIOService:
         src_str = parts[4][0]
 
         target = TranslationRecord(
-            age=AgeType(age_str) if age_str else AgeType.X,
+            age=WhitEnumIOService.from_string(AgeType,age_str),
             area=AreaType(area_str) if area_str else AreaType.X,
             geo=GeoType(geo_str) if geo_str else GeoType.X,
-            freq=FrequencyType(freq_str) if freq_str else FrequencyType.X,
+            freq=WhitEnumIOService.from_string(FrequencyType,freq_str),
             source=SourceType(src_str) if src_str else SourceType.X
         )
 
@@ -80,10 +80,10 @@ class TranslationRecordIOService:
         """
         # Replicates the sequential field + spacer logic
         parts = [
-            f"{item.age.value:1}",
+            f"{WhitEnumIOService.to_string(AgeType,item.age):1}",
             f"{item.area.value:1}",
             f"{item.geo.value:1}",
-            f"{item.freq.value:1}",
+            f"{WhitEnumIOService.to_string(FrequencyType, item.freq):1}",
             f"{item.source.value:1}"
         ]
         
@@ -100,10 +100,11 @@ class TranslationRecordIOService:
         Writes formatted translation metadata directly to a file stream.
         """
         # Ada: Age_Type_IO.Put(File, Item.Age); Put(File, ' '); Area_Type_IO.Put(File, Item.Area); ...
-        file.write(f"{item.age.value} ")
+        file.write(f"{WhitEnumIOService.to_string(AgeType,item.age):1}")
         file.write(f"{item.area.value} ")
         file.write(f"{item.geo.value} ")
         file.write(f"{item.freq.value} ")
+        file.write(f"{WhitEnumIOService.to_string(FrequencyType, item.freq):1}")
         file.write(f"{item.source.value}")
 
 # --- Public API Stub (.pyi equivalent) ---

@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import struct
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from .latin_utils_inflections_package import (
@@ -10,7 +11,7 @@ from .latin_utils_inflections_package import (
 )
 
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+from .latin_utils_inflections_package import  get_parts_from_string, WhitEnumIOService
 
 # --- Core Data Model ---
 
@@ -68,11 +69,12 @@ class NounRecordIOService:
 
         # Construct record (Assuming sub-service conversion logic)
         target = NounRecord(
-            declension = declension,
-            nCase=CaseType(case_segment),
-            number=NumberType(num_segment), 
-            gender=GenderType(gend_segment) 
+            decl = declension,
+            of_case =WhitEnumIOService.from_string(CaseType,case_segment),
+            number=WhitEnumIOService.from_string(NumberType,num_segment), 
+            gender=WhitEnumIOService.from_string(GenderType,gend_segment) 
         )
+        print("HERE ",target)
 
         return target, parts[2][1]#[cite: 1208]
 
@@ -84,10 +86,10 @@ class NounRecordIOService:
         """
         # Replicates sequential field + space assignment #[cite: 1210-1216]
         parts = [
-            f"{item.declension.to_string():<{NounRecordIOService.DECN_WIDTH}}", #[cite: 1211]
-            f"{item.nCase.value:>{NounRecordIOService.CASE_WIDTH}}", #[cite: 1212]
-            f"{item.number.value:>{NounRecordIOService.NUM_WIDTH}}", #[cite: 1214]
-            f"{item.gender.value:>{NounRecordIOService.GEND_WIDTH}}" #[cite: 1216]
+            f"{DecnRecordIOService.put_to_string(item.declension):<{NounRecordIOService.DECN_WIDTH}}", #[cite: 1211]
+            f"{WhitEnumIOService.to_string(CaseType,item.nCase):>{CaseType.get_str_width()}}", #[cite: 1212]
+            f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}", #[cite: 1214]
+            f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}" #[cite: 1216]
         ]
         
         # Assemble with single spaces #[cite: 1212, 1213, 1215]
@@ -104,10 +106,10 @@ class NounRecordIOService:
         Writes formatted noun metadata directly to a file stream #[cite: 1200-1202].
         """
         # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... #[cite: 1200-1201]
-        file.write(f"{item.declension.to_string()} ") #[cite: 1200-1201]
-        file.write(f"{item.nCase.value:>{NounRecordIOService.CASE_WIDTH}} ") #[cite: 1201]
-        file.write(f"{item.number.value:>{NounRecordIOService.NUM_WIDTH}} ") #[cite: 1201]
-        file.write(f"{item.gender.value:>{NounRecordIOService.GEND_WIDTH}}") #[cite: 1202]
+        file.write(f"{DecnRecordIOService.put_to_string(item.declension):<{NounRecordIOService.DECN_WIDTH}}") #[cite: 1211]
+        file.write(f"{WhitEnumIOService.to_string(CaseType,item.nCase):>{CaseType.get_str_width()}}") #[cite: 1201]
+        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}") #[cite: 1201]
+        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender.value):>{GenderType.get_str_width()}}") #[cite: 1202]
     @staticmethod
     def to_bytes(item: NounRecord) -> bytes:
         """
@@ -115,25 +117,26 @@ class NounRecordIOService:
         Format: Declension(2B) + Case(1B) + Num(1B) + Gend(1B)
         """
         # Assumes enums are mapped to their byte-equivalent ASCII values
-        return struct.pack(
-            "2sccc", 
-            item.declension.to_string().encode('ascii'),
-            item.nCase.value.encode('ascii'),
-            item.number.value.encode('ascii'),
-            item.gender.value.encode('ascii')
-        )
+        decn_bytes = DecnRecordIOService.to_bytes(item.declension)
+        case_bytes = WhitEnumIOService.to_bytes(item.nCase)
+        num_bytes = WhitEnumIOService.to_bytes(item.number)
+        gender_bytes = WhitEnumIOService.to_bytes(item.gender)
+        return decn_bytes + case_bytes + num_bytes + gender_bytes 
 
     @staticmethod
     def from_bytes(data: bytes) -> NounRecord:
         """
         Deserializes from binary ADA structure.
         """
-        decl_b, case_b, num_b, gend_b = struct.unpack("2sccc", data)
+        decl_b = data[:8]
+        case_b = data[8:9]
+        num_b = data[9:10]
+        gend_b = data[10:11]
         return NounRecord(
-            declension=DecnRecordIOService.from_string(decl_b.decode('ascii')),
-            nCase=CaseType(case_b.decode('ascii')),
-            number=NumberType(num_b.decode('ascii')),
-            gender=GenderType(gend_b.decode('ascii'))
+            decl =DecnRecordIOService.from_bytes(decl_b),
+            of_case=WhitEnumIOService.from_bytes(CaseType, case_b),
+            number=WhitEnumIOService.from_bytes(NumberType, num_b),
+            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)
         )
 # --- Public API Stub (.pyi equivalent) ---
 
