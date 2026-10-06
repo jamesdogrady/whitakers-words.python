@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 import struct
+import logging
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 #from .latin_utils_inflections_package import (
@@ -20,6 +21,7 @@ from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVo
 from .latin_utils_inflections_package import PersonType
 
 from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string,WhitEnumIOService
+logger = logging.getLogger(__name__)
 # --- Core Data Model ---
 
 class VerbRecord(BaseModel):
@@ -62,19 +64,19 @@ class VerbRecordIOService:
         
         # 2. Skip Spacer and Parse Tense/Voice/Mood composite record #[cite: 1185-1186]
         tvm, last_tvm_pos = TenseVoiceMoodRecordIOService.get_from_string(source[low:])
-        print("HErE Verb Record",last_tvm_pos,low)
+        logger.debug4("HErE Verb Record",last_tvm_pos,low)
         low += last_tvm_pos
         
         parts = get_parts_from_string(source,2,low)
         if ( len(parts) != 2 ) :
             return(VerbRecord(),low)
         person_segment = parts[0][0]
-        print("HERE Created Verb Record Person" ,person_segment,parts)
+        logger.debug4("HERE Created Verb Record Person" ,person_segment,parts)
         person = PersonType(person_segment) 
         
         # 4. Skip Spacer and Parse Number #[cite: 1187-1188]
         num_segment = parts[1][0]
-        print("HERE Created Verb Record, num",num_segment)
+        logger.debug4("HERE Created Verb Record, num",num_segment)
         number = WhitEnumIOService.from_string(NumberType,num_segment)
 
         target = VerbRecord(
@@ -130,11 +132,11 @@ class VerbRecordIOService:
         )
 
     @staticmethod
-    def from_bytes(data: bytes) -> VerbRecord:
+    def from_bytes(data: bytes) -> Tuple[VerbRecord,int]:
         """Deserializes from binary format."""
         con_size = 8
         tvm_size = 3
-        con = DecnRecordIOService.from_bytes(data[:con_size])
+        con, _ = DecnRecordIOService.from_bytes(data[:con_size])
         tvm = TenseVoiceMoodRecordIOService.from_bytes(data[con_size:con_size+tvm_size])
         
         offset = con_size + tvm_size
@@ -147,8 +149,8 @@ class VerbRecordIOService:
             con=con, 
             tense_voice_mood=tvm, 
             person=PersonType(p), 
-            number=WhitEnumIOService.from_bytes(NumberType, n_bytes)
-        )
+            number=WhitEnumIOService.from_bytes(NumberType, n_bytes)[0]
+        ),offset+2
 
 # --- Public API Stub (.pyi equivalent) ---
 

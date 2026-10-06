@@ -110,23 +110,22 @@ class SupineRecordIOService:
         file.write(cls.put_to_string(item))
     
     @staticmethod
-    def from_bytes(data: bytes) -> SupineRecord :
+    def from_bytes(data: bytes) -> Tuple[SupineRecord,int] :
         """
         Deserializes a SupineRecord directly from binary data to support Ada 
         Unchecked_Conversion or Stream_IO binary representations.
         """
         current_idx = 0
         
-        con = DecnRecordIOService.from_bytes(data[current_idx : current_idx+8])
-        current_idx += 8
+        con,current_idx  = DecnRecordIOService.from_bytes(data[current_idx : current_idx+8])
         
-        case_val = WhitEnumIOService.from_bytes(CaseType, data[current_idx : current_idx+1])
+        case_val,_ = WhitEnumIOService.from_bytes(CaseType, data[current_idx : current_idx+1])
         current_idx += 1
         
-        number = WhitEnumIOService.from_bytes(NumberType, data[current_idx : current_idx+1])
+        number,_ = WhitEnumIOService.from_bytes(NumberType, data[current_idx : current_idx+1])
         current_idx += 1
         
-        gender = WhitEnumIOService.from_bytes(GenderType, data[current_idx : current_idx+1])
+        gender,_ = WhitEnumIOService.from_bytes(GenderType, data[current_idx : current_idx+1])
         current_idx += 1
         
         return SupineRecord(
@@ -134,7 +133,7 @@ class SupineRecordIOService:
             of_case=case_val,
             number=number,
             gender=gender
-        )
+        ),current_idx
 
     @staticmethod
     def to_bytes(item: SupineRecord) -> bytes:

@@ -35,12 +35,13 @@ class SuffixRecordIOService:
         return SuffixRecord(), 0
 
     @staticmethod
-    def put_to_string(length: int = 20) -> str:
+    def put_to_string(item: SuffixRecord) -> str:
         """
         Implementation of procedure Put (Target : out String; Item : in Suffix_Record).
         Returns a space-filled string to maintain column alignment#[cite: 3143].
         """
         # Ada: Target := (others => ' '); #[cite: 3143]
+        length = 20
         return " " * length
 
     @staticmethod
@@ -60,9 +61,9 @@ class SuffixRecordIOService:
         return b""
 
     @staticmethod
-    def from_bytes( data: bytes) -> SuffixRecord:
+    def from_bytes( data: bytes) -> Tuple[SuffixRecord, int]:
         """
         Deserializes the record from binary.
         Expects 0 bytes for a null record representation.
         """
-        return SuffixRecord();
+        return (SuffixRecord(),0)

@@ -2,9 +2,12 @@ from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 import io
+import logging
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 from .latin_utils_inflections_package import ComparisonType, get_parts_from_string, WhitEnumIOService
+
+logger = logging.getLogger(__name__)
 
 # --- Core Data Model ---
 
@@ -44,6 +47,7 @@ class AdverbRecordIOService:
         parts = segment.split()
         #comp_val = int(parts[0]) if parts[0].isdigit() else 0
         comp_val = WhitEnumIOService.from_string(ComparisonType,parts[0])
+        logger.debug4("AdverbRecordIOService.get_from_string",comp_val,parts[0])
         
         target = AdverbRecord(comparison=comp_val) #[cite: 2678]
         
@@ -82,11 +86,11 @@ class AdverbRecordIOService:
         return WhitEnumIOService.to_bytes(item.comparison)
 
     @staticmethod
-    def from_bytes(data: bytes) -> AdverbRecord:
+    def from_bytes(data: bytes) -> Tuple[AdverbRecord,int]:
         """Deserializes the record from fixed-width binary ADA structures."""
         return AdverbRecord(
-            comparison=WhitEnumIOService.from_bytes(ComparisonType,data[0:1])
-        )
+            comparison=WhitEnumIOService.from_bytes(ComparisonType,data)[0]
+            ),1
 
 
 # --- Public API Stub (.pyi equivalent) ---

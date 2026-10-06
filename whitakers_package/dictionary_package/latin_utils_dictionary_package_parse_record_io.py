@@ -1,12 +1,13 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
-from .latin_utils_dictionary_package import  ParseRecord
-from .latin_utils_dictionary_package import  DictionaryKind
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from  ..inflections_package.latin_utils_inflections_package  import MAX_STEM_SIZE,InflectionRecord
-
+from ..inflections_package import MAX_STEM_SIZE,InflectionRecord,StemTypeIOService
+from ..support_utils import DictionaryStemIOService
+from ..inflections_package import InflectionRecordIOService
+from .latin_utils_dictionary_package_dictionary_entry_io import  ParseRecord
+from .latin_utils_dictionary_package_dictionary_entry_io import  DictionaryKind
 #from .dictionary_package import (
 #    MAX_STEM_SIZE, 
 #    MNPC_TYPE,
@@ -67,15 +68,16 @@ class ParseRecordIOService:
         # Formats the record into substrings based on Max_Stem_Size and field widths.
         
         # Put Stem
-        stem_part = f"{item.stem:<{MAX_STEM_SIZE}}"
+        stem_part = StemTypeIOService.put_to_string(item.stem)
         
         # Put Inflection Record (delegated to IR_IO)
         # ir_part = InflectionRecordIOService.put_to_string(item.ir)
-        ir_part = " " * 10 # Placeholder for IR width
+        ir_part = InflectionRecordIOService.put_to_string(item.ir)
         
         # Put Dictionary Kind
         # dk_part = DictionaryKindIOService.put_to_string(item.d_k)
-        dk_part = " " * 2 # Placeholder for DK width
+        #dk_part = " " * 2 # Placeholder for DK width
+        dk_part = str(item.d_k)
         
         # Put MNPC
         mnpc_part = f"{item.mnpc:>{ParseRecordIOService.MNPC_IO_DEFAULT_WIDTH}}"

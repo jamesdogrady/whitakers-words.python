@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import logging
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from ..inflections_package import (
@@ -9,6 +10,7 @@ from ..inflections_package import (
 
 from  ..inflections_package.latin_utils_inflections_package import VerbKindType,get_parts_from_string,WhitEnumIOService
 
+logger = logging.getLogger(__name__)
 # --- Core Data Model ---
 
 class VerbEntry(BaseModel):
@@ -78,6 +80,7 @@ class VerbEntryIOService:
         
         # Fill remainder of string with spaces 
         # Target (High + 1 .. Target'Last) := (others => ' ');
+        logger.debug4("Kind part is",kind_part,result)
         return result.ljust(12) 
 
     @staticmethod
@@ -89,6 +92,36 @@ class VerbEntryIOService:
         # Ada: Decn_Record_IO.Put (File, Item.Con); Put (File, ' '); Verb_Kind_Type_IO.Put (File, Item.Kind); #[cite: 850-851]
         file.write(f"{item.con.to_string()} ") #[cite: 851]
         file.write( f"{WhitEnumIOService.to_string(VerbKindType,item.kind):>{VerbKindType.get_str_width()}}") #[cite: 859]
+    @staticmethod
+    def to_bytes(item: VerbEntry) -> bytes:
+        """
+        Serializes VerbEntry into binary structure for direct Ada binary file parity.
+        """
+        con_bytes = DecnRecordIOService.to_bytes(item.con)
+        
+        # Format string, encode to ASCII, and pad to required byte width
+        kind_str = WhitEnumIOService.to_string(VerbKindType, item.kind)
+        kind_bytes = kind_str.rjust(VerbKindType.get_str_width()).encode('ascii')
+        
+        # Join with spacer byte
+        return con_bytes + b' ' + kind_bytes
+
+    @staticmethod
+    def from_bytes(data: bytes) -> Tuple[VerbEntry, int]:
+        """
+        Deserializes VerbEntry from binary structure for direct Ada binary file parity.
+        """
+        con, low = DecnRecordIOService.from_bytes(data)
+        
+        # Manual byte cursor increment to skip the spacer byte
+        low += 1 
+        
+        # Extract based on column alignments and decode
+        width = VerbKindType.get_str_width()
+        kind_bytes = data[low:low + width]
+        kind = WhitEnumIOService.from_string(VerbKindType, kind_bytes.decode('ascii').strip())
+        
+        return VerbEntry(con=con, kind=kind), low + width
 
 # --- Public API Stub (.pyi equivalent) ---
 

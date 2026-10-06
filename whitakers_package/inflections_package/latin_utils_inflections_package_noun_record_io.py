@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 import struct
+import logging
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from .latin_utils_inflections_package import (
@@ -13,6 +14,7 @@ from .latin_utils_inflections_package import (
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
 from .latin_utils_inflections_package import  get_parts_from_string, WhitEnumIOService
 
+logger = logging.getLogger(__name__)
 # --- Core Data Model ---
 
 class NounRecord(BaseModel):
@@ -54,14 +56,14 @@ class NounRecordIOService:
         if ( len(parts) != 3 ) :
             return (NounRecord(),0);
 
-        print("HErE ",parts)
+        logger.debug4("HErE ",parts)
         # Low := Low + 1; #[cite: 1205]
         case_segment = parts[0][0]
         
         # 3. Skip Spacer and Parse Number
         # Low := Low + 1; #[cite: 1206]
         num_segment = parts[1][0]
-        print("HERE Noun Entry",num_segment,case_segment,parts[2][1])
+        logger.debug4("HERE Noun Entry",num_segment,case_segment,parts[2][1])
         
         # 4. Skip Spacer and Parse Gender
         # Low := Low + 1; #[cite: 1207]
@@ -74,7 +76,7 @@ class NounRecordIOService:
             number=WhitEnumIOService.from_string(NumberType,num_segment), 
             gender=WhitEnumIOService.from_string(GenderType,gend_segment) 
         )
-        print("HERE ",target)
+        logger.debug4("HERE ",target)
 
         return target, parts[2][1]#[cite: 1208]
 
@@ -124,7 +126,7 @@ class NounRecordIOService:
         return decn_bytes + case_bytes + num_bytes + gender_bytes 
 
     @staticmethod
-    def from_bytes(data: bytes) -> NounRecord:
+    def from_bytes(data: bytes) -> Tuple[NounRecord,int]:
         """
         Deserializes from binary ADA structure.
         """
@@ -133,11 +135,11 @@ class NounRecordIOService:
         num_b = data[9:10]
         gend_b = data[10:11]
         return NounRecord(
-            decl =DecnRecordIOService.from_bytes(decl_b),
-            of_case=WhitEnumIOService.from_bytes(CaseType, case_b),
-            number=WhitEnumIOService.from_bytes(NumberType, num_b),
-            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)
-        )
+            decl =DecnRecordIOService.from_bytes(decl_b)[0],
+            of_case=WhitEnumIOService.from_bytes(CaseType, case_b)[0],
+            number=WhitEnumIOService.from_bytes(NumberType, num_b)[0],
+            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)[0]
+        ),11
 # --- Public API Stub (.pyi equivalent) ---
 
 """

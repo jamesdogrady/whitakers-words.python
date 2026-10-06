@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import logging
+logger = logging.getLogger(__name__)
 
 # --- Dependencies (Imported from previously migrated inflections module) ---
 from .latin_utils_inflections_package import (
@@ -37,7 +39,7 @@ class NumeralRecordIOService:
     """
 
     # Field widths matching legacy IO packages to ensure bit-parity with INFLECT.LAT
-    DECN_WIDTH: Final[int] = 2
+    DECN_WIDTH: Final[int] = 3
     CASE_WIDTH: Final[int] = 2
     NUM_WIDTH: Final[int] = 2
     GEND_WIDTH: Final[int] = 2
@@ -124,10 +126,11 @@ class NumeralRecordIOService:
         case_bytes = WhitEnumIOService.to_bytes(item.case)
         num_bytes = WhitEnumIOService.to_bytes(item.number)
         gender_bytes = WhitEnumIOService.to_bytes(item.gender)
-        return decn_bytes + case_bytes + num_bytes + gender_bytes 
+        sort_bytes = WhitEnumIOService.to_bytes(item.sort)
+        return decn_bytes + case_bytes + num_bytes + gender_bytes  + sort_bytes
 
     @staticmethod
-    def from_bytes(data: bytes) -> NumeralRecord:
+    def from_bytes(data: bytes) -> Tuple[NumeralRecord, int]:
         """
         Deserializes from binary ADA structure.
         """
@@ -135,12 +138,15 @@ class NumeralRecordIOService:
         case_b = data[8:9]
         num_b = data[9:10]
         gend_b = data[10:11]
-        return NumeralRecord(
-            decl =DecnRecordIOService.from_bytes(decl_b),
-            of_case=WhitEnumIOService.from_bytes(CaseType, case_b),
-            number=WhitEnumIOService.from_bytes(NumberType, num_b),
-            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)
-        )
+        sort_b = data[11:12]
+        logger.debug3("NumeralrecordIOservice %s",sort_b.hex())
+        return (NumeralRecord(
+            decl =DecnRecordIOService.from_bytes(decl_b)[0],
+            of_case=WhitEnumIOService.from_bytes(CaseType, case_b)[0],
+            number=WhitEnumIOService.from_bytes(NumberType, num_b)[0],
+            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)[0],
+            sort=WhitEnumIOService.from_bytes(NumeralSortType,sort_b)[0]
+        ), 12)
 # --- Public API Stub (.pyi equivalent) ---
 # --- Public API Stub (.pyi equivalent) ---
 

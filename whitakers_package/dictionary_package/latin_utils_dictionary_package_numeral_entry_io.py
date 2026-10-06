@@ -1,5 +1,6 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple
+import struct
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
@@ -33,6 +34,7 @@ class NumeralEntryIOService:
     
     # Standard width for single-character spacers/delimiters
     SPACER_WIDTH: Final[int] = 1
+    DEFAULT_WIDTH: Final[int]  = 12
 
     @staticmethod
     def get_from_string(source: str) -> Tuple[NumeralEntry, int]:
@@ -99,6 +101,31 @@ class NumeralEntryIOService:
         # Writing integer with specific width#[cite: 3350].
         file.write(f"{item.value:>{NumeralEntryIOService.NUM_OUT_SIZE}}")
 
+    
+    @staticmethod
+    def from_bytes(data: bytes, offset: int = 0) -> Tuple[NumeralEntry, int]:
+        """
+        Deserializes a NumeralEntry from binary structure layout mapping Ada records.
+        """
+        decn_record, offset = DecnRecordIOService.from_bytes(data, offset)
+        sort, offset1 = WhitEnumIOService.from_bytes(NumeralSortType, data, offset)
+        
+        # Assuming Ada Integer maps to a standard 4-byte signed integer
+        value = struct.unpack_from('<i', data, offset+offset1 )[0]
+        offset += offset1 + struct.calcsize('<i')
+        
+        return NumeralEntry(declension=decn_record, sort=sort, value=value), offset
+
+    @staticmethod
+    def to_bytes(item: NumeralEntry) -> bytes:
+        """
+        Serializes a NumeralEntry to binary structure format equivalent to memory layout.
+        """
+        buffer = bytearray()
+        buffer.extend(DecnRecordIOService.to_bytes(item.declension))
+        buffer.extend(WhitEnumIOService.to_bytes(item.sort))
+        buffer.extend(struct.pack('<i', item.value))
+        return bytes(buffer)
 # --- Public API Stub (.pyi equivalent) ---
 
 """

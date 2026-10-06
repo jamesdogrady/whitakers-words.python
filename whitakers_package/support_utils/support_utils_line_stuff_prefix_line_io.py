@@ -9,8 +9,8 @@ from ..inflections_package import (
     MAX_STEM_SIZE, 
     MAX_MEANING_SIZE
 )
-from  .support_utils_addons_package_prefix_entry_io import PrefixEntry
-from  .support_utils_addons_package_prefix_entry_io import PrefixEntryIOService
+from  .support_utils_addons_package import PrefixEntry
+from  .support_utils_addons_package import PrefixEntryIOService
 
 # --- Core Data Model ---
 

@@ -8,6 +8,11 @@ from ..inflections_package import  (
     NullStemType,
     MAX_STEM_SIZE,
     DecnRecord,
+    PartOfSpeechType,
+    ComparisonType,
+    FrequencyType,
+    NumeralSortType,
+    VerbKindType,
     MAX_MEANING_SIZE
 )
 from ..dictionary_package import (
@@ -21,22 +26,21 @@ from ..latin_utils import StringsPackage
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry,DictionaryEntryIOService
 from ..dictionary_package.latin_utils_dictionary_package_translation_record_io import TranslationRecord,TranslationRecordIOService
 from ..inflections_package.latin_utils_inflections_package_stem_type_io import StemTypeIOService
+from ..dictionary_package.latin_utils_dictionary_package_part_entry_io import PartEntry,PartEntryIOService
 
 # --- Constants & Offsets ---
-# Precise character offsets derived from the Ada fixed-width parsing logic
 START_STEM_1: Final[int] = 0
 START_STEM_2: Final[int] = START_STEM_1 + MAX_STEM_SIZE + 1
 START_STEM_3: Final[int] = START_STEM_2 + MAX_STEM_SIZE + 1
 START_STEM_4: Final[int] = START_STEM_3 + MAX_STEM_SIZE + 1
 START_PART: Final[int] = START_STEM_4 + MAX_STEM_SIZE + 1
 
-# --- Custom Exceptions ---
+# Define ZZZ_Stem to match Ada filtering logic
+ZZZ_STEM: Final[str] = "zzz".ljust(MAX_STEM_SIZE)
 
 class MakeDictError(Exception):
     """Base exception for MAKEDICT processing errors."""
     pass
-
-# --- Migration Service ---
 
 class MakeDictService:
     """
@@ -45,44 +49,33 @@ class MakeDictService:
     """
 
     def __init__(self, porting: bool = True):
-        # Maps to the PORTING boolean constant in the Ada body
         self.porting: bool = porting 
-        #self.fn_manager = LatinFileNameManager()
-        self.dict_file=None
+        self.dict_file = None
         self.strings_service = StringsPackage()
         self.line_service = LineStuffService()
 
     def run(self) -> None:
-        """
-        Main execution logic for the MAKEDICT procedure.
-        Handles interactive selection, file management, and record processing.
-        """
-        #
         print("Takes a DICTLINE.D_K and produces a STEMLIST.D_K and DICTFILE.D_K")
         print("This version inserts ESSE when D_K = GEN")
         
-        # Interactive selection mapping to the Choice variable logic
+        # Simulating Latin_Utils.General.Load_Dictionary
         choice = input("What dictionary to list, GENERAL or SPECIAL (Reply G or S) => ").strip().upper()
         suffix = ""
         if choice.startswith('G'):
             d_k = DictionaryKind.General
-            suffix="GEN"
+            suffix = "GEN"
         elif choice.startswith('S'):
             d_k = DictionaryKind.Special
-            suffix="SPECIAL"
+            suffix = "SPECIAL"
         else:
             print("No such dictionary")
             return
 
-        # System-dependent file naming
-        #input_name = self.fn_manager.add_file_name_extension("DICTLINE", d_k.name)
-        #dict_file_name = self.fn_manager.add_file_name_extension("DICTFILE", d_k.name)
-        #stem_list_name = self.fn_manager.add_file_name_extension("STEMLIST", d_k.name)
         input_name = "DICTLINE." + suffix
         dict_file_name = "DICTFILE." + suffix
         stem_list_name = "STEMLIST." + suffix
 
-        j: int = 0  # Record counter (DICT_IO.COUNT)
+        j: int = 0 
 
         try:
             if not Path(input_name).exists():
@@ -90,16 +83,12 @@ class MakeDictService:
                 return
 
             with open(input_name, "r", encoding="utf-8") as input_file:
-                # Open binary DICTFILE for direct record writing
-                #async with self.dict_io.open_for_write(dict_file_name) as dict_file:
-                with open(dict_file_name,"w") as dict_file:
+                with open(dict_file_name, "wb") as dict_file:
                     
                     stem_list: Optional[TextIO] = None
                     if not self.porting:
-                        # Only open STEMLIST if porting is False
                         stem_list = open(stem_list_name, "w", encoding="utf-8")
 
-                    # --- Main Record Processing Loop ---
                     for line in input_file:
                         if not self.strings_service.trim(line):
                             continue
@@ -108,10 +97,7 @@ class MakeDictService:
                         try:
                             entry = self._parse_line(line)
                             
-                            # Ada: DICT_IO.WRITE(DICT_FILE(D_K), DE, J);
-                            #await dict_file.write(entry, j)
-                            print("Got Entry:",entry);
-                            dict_file.write(DictionaryEntryIOService.put_to_string(entry)+ "\n")
+                            dict_file.write(DictionaryEntryIOService.to_bytes(entry))
 
                             if stem_list:
                                 self._write_to_stem_list(stem_list, entry, j)
@@ -120,15 +106,21 @@ class MakeDictService:
                             print(f"Exception at record {j}: {e}")
                             print(f"Line content: {line.strip()}")
 
-                    # --- Special Logic for ESSE (Verb 'to be') ---
-                    print("Starting to create esse")
                     if d_k == DictionaryKind.General:
                         j += 1
                         esse_entry = self._create_esse_entry()
-                        #await dict_file.write_record(esse_entry, j)
-                        dict_file.write(DictionaryEntryIOService.put_to_string(esse_entry))
-                        if stem_list:
-                            self._write_to_stem_list(stem_list, esse_entry, j)
+                        dict_file.write(DictionaryEntryIOService.to_bytes(esse_entry))
+                        if stem_list and not self.porting:
+                            # Load ESSE into stemlist explicitly as per Ada source
+                            part_str = PartEntryIOService.put_to_string(esse_entry.part)
+                            for i in range(1, 5):
+                                self._write_stem_line(
+                                    stem_list, 
+                                    StemTypeIOService.put_to_string(esse_entry.stems[i-1]), 
+                                    part_str, 
+                                    i, 
+                                    j
+                                )
 
                     if stem_list:
                         stem_list.close()
@@ -139,57 +131,106 @@ class MakeDictService:
             raise MakeDictError(f"MAKEDICT failed: {e}")
 
     def _parse_line(self, line: str) -> DictionaryEntry:
-        """
-        Parses a fixed-width DICTLINE into a DictionaryEntry.
-        Uses the exact offsets defined by the Ada START_STEM constants.
-        """
-        # Slicing logic to capture stems and parts
-        stem1,last = StemTypeIOService.get_from_string(line[START_STEM_1 : START_STEM_1 + MAX_STEM_SIZE])
-        stem2,last= StemTypeIOService.get_from_string(line[START_STEM_2 : START_STEM_2 + MAX_STEM_SIZE])
-        stem3,last =  StemTypeIOService.get_from_string(line[START_STEM_3 : START_STEM_3 + MAX_STEM_SIZE])
-        stem4,last =     StemTypeIOService.get_from_string(line[START_STEM_4 : START_STEM_4 + MAX_STEM_SIZE])
-        stems = [ stem1,stem2,stem3,stem4 ]
-        print("HERE",line)
+        """Parses a fixed-width DICTLINE into a DictionaryEntry."""
+        stem1, _ = StemTypeIOService.get_from_string(line[START_STEM_1 : START_STEM_1 + MAX_STEM_SIZE])
+        stem2, _ = StemTypeIOService.get_from_string(line[START_STEM_2 : START_STEM_2 + MAX_STEM_SIZE])
+        stem3, _ = StemTypeIOService.get_from_string(line[START_STEM_3 : START_STEM_3 + MAX_STEM_SIZE])
+        stem4, _ = StemTypeIOService.get_from_string(line[START_STEM_4 : START_STEM_4 + MAX_STEM_SIZE])
+        stems = [stem1, stem2, stem3, stem4]
 
-        (part,last) = PartEntryIOService.get_from_string(line[START_PART:])
-        last=last+START_PART
-        print("HERE:  getting translation from",line[last:],last)
-        (tran,last) = TranslationRecordIOService.get_from_string(line[last:])
-        last=last+START_PART
-        meaning = line[last:].strip()[:MAX_MEANING_SIZE]
-        print("HERE",type(part),type(tran));
+        part, part_len = PartEntryIOService.get_from_string(line[START_PART:])
+        cursor = START_PART + part_len
 
-        print("Got stems", type(stems))
+        tran, tran_len = TranslationRecordIOService.get_from_string(line[cursor:])
+        cursor += tran_len
+
+        # Replicates Ada's S(L + 2 .. Last) skipping spacer character
+        cursor += 1 
+        meaning = line[cursor:].strip()[:MAX_MEANING_SIZE]
+
         return DictionaryEntry(stems=stems, part=part, tran=tran, mean=meaning)
 
     def _create_esse_entry(self) -> DictionaryEntry:
-        tran=TranslationRecord(freq=FrequencyType.A),
         """Manually constructs the ESSE entry for the GENERAL dictionary."""
-        stem1,_rem = StemTypeIOService.get_from_string("s".ljust(18))
-        stem2, rem,= StemTypeIOService.get_from_string(" ".ljust(18))
-        stem3,rem  = StemTypeIOService.get_from_string("fu".ljust(18))
-        stem4,rem  = StemTypeIOService.get_from_string("fut".ljust(18))
+        stem1, _ = StemTypeIOService.get_from_string("s".ljust(MAX_STEM_SIZE))
+        stem2, _ = StemTypeIOService.get_from_string(" ".ljust(MAX_STEM_SIZE))
+        stem3, _ = StemTypeIOService.get_from_string("fu".ljust(MAX_STEM_SIZE))
+        stem4, _ = StemTypeIOService.get_from_string("fut".ljust(MAX_STEM_SIZE))
         return DictionaryEntry(
-            stems=[stem1,stem2,stem3,stem4],
-            part=PartEntry(Pofs=PartOfSpeecType.V, v=VerbEntry(con=DecnRecord(which=5, var=1), kind="TO_BE")),
+            stems=[stem1, stem2, stem3, stem4],
+            part=PartEntry(Pofs=PartOfSpeechType.V, v=VerbEntry(con=DecnRecord(which=5, var=1), kind=VerbKindType.To_Be)),
             tran=TranslationRecord(freq=FrequencyType.A),
             mean="be; exist; (also used to form verb perfect passive tenses) with NOM PERF PPL"
         )
 
+    def _write_stem_line(self, f: TextIO, stem_str: str, part_str: str, stem_idx: int, rec_idx: int) -> None:
+        """
+        Helper to enforce strict column alignments.
+        Replicates Ada's: Set_Col(45); Put(stem_idx, 2); Put(' '); Set_Col(50); Put(rec_idx, 6)
+        """
+        # Ada 1-based index col 45 means pad left side to 44 chars
+        left_segment = f"{stem_str} {part_str} ".ljust(44)
+        
+        # Ada 1-based index col 50 means pad to 49 chars before writing record index
+        middle_segment = f"{left_segment}{stem_idx:>2} ".ljust(49)
+        
+        line = f"{middle_segment}{rec_idx:>6}\n"
+        f.write(line)
+
+    def _is_valid_stem(self, stem_val: str) -> bool:
+        """Mirrors Ada checks for Null_Stem_Type and ZZZ_Stem."""
+        stem_str = StemTypeIOService.put_to_string(stem_val)
+        return bool(stem_str.strip()) and stem_str != NullStemType and stem_str != ZZZ_STEM
+
     def _write_to_stem_list(self, f: TextIO, de: DictionaryEntry, index: int) -> None:
-        """
-        Writes valid stems to the STEMLIST index file.
-        Implements the conditional logic for nouns, adjectives, and verbs.
-        """
-        for i, stem_value in enumerate(de.stems, start=1):
-            stem= StemTypeIOService.put_to_string(stem_value)
-            if stem.strip() and stem != NullStemType:
-                # Mirroring the formatting for the secondary index file
-                line = f"{stem:<19} {de.part.pofs.name:<5} {i:>2} {index:>6}\n"
-                f.write(line)
+        """Writes valid stems to the STEMLIST index file."""
+        pofs = de.part.pofs
+        part_str = PartEntryIOService.put_to_string(de.part)
+        stems = de.stems
+        stems_str = [StemTypeIOService.put_to_string(s) for s in stems]
 
-# --- Public API Stubs ---
-
-def run_makedict() -> None:
-    """Entry point for the MAKEDICT service logic."""
-    pass
+        if pofs == PartOfSpeechType.N and stems[0] == stems[1] and self._is_valid_stem(stems[0]):
+            self._write_stem_line(f, stems_str[0], part_str, 0, index)
+            
+        elif pofs == PartOfSpeechType.ADJ and stems[0] == stems[1] and self._is_valid_stem(stems[0]):
+            self._write_stem_line(f, stems_str[0], part_str, 0, index)
+            if self._is_valid_stem(stems[2]):
+                self._write_stem_line(f, stems_str[2], part_str, 3, index)
+            if self._is_valid_stem(stems[3]):
+                self._write_stem_line(f, stems_str[3], part_str, 4, index)
+                
+        elif pofs == PartOfSpeechType.ADJ and hasattr(de.part, 'adj') and de.part.adj.comparison == ComparisonType.Comp:
+            self._write_stem_line(f, stems_str[0], part_str, 3, index)
+            
+        elif pofs == PartOfSpeechType.ADJ and hasattr(de.part, 'adj') and de.part.adj.comparison == ComparisonType.Super:
+            self._write_stem_line(f, stems_str[0], part_str, 4, index)
+            
+        elif pofs == PartOfSpeechType.ADV and hasattr(de.part, 'adv') and de.part.adv.comparison == ComparisonType.Comp:
+            self._write_stem_line(f, stems_str[0], part_str, 2, index)
+            
+        elif pofs == PartOfSpeechType.ADV and hasattr(de.part, 'adv') and de.part.adv.comparison == ComparisonType.Super:
+            self._write_stem_line(f, stems_str[0], part_str, 3, index)
+            
+        elif pofs == PartOfSpeechType.V and stems[0] == stems[1] and self._is_valid_stem(stems[0]):
+            self._write_stem_line(f, stems_str[0], part_str, 0, index)
+            if self._is_valid_stem(stems[2]):
+                self._write_stem_line(f, stems_str[2], part_str, 3, index)
+            if self._is_valid_stem(stems[3]):
+                self._write_stem_line(f, stems_str[3], part_str, 4, index)
+                
+        elif pofs == PartOfSpeechType.NUM and hasattr(de.part, 'num') and de.part.num.sort == NumeralSortType.Card:
+            self._write_stem_line(f, stems_str[0], part_str, 1, index)
+            
+        elif pofs == PartOfSpeechType.NUM and hasattr(de.part, 'num') and de.part.num.sort == NumeralSortType.Ord:
+            self._write_stem_line(f, stems_str[0], part_str, 2, index)
+            
+        elif pofs == PartOfSpeechType.NUM and hasattr(de.part, 'num') and de.part.num.sort == NumeralSortType.Dist:
+            self._write_stem_line(f, stems_str[0], part_str, 3, index)
+            
+        elif pofs == PartOfSpeechType.NUM and hasattr(de.part, 'num') and de.part.num.sort == NumeralSortType.Adverb:
+            self._write_stem_line(f, stems_str[0], part_str, 4, index)
+            
+        else:
+            for i, stem_val in enumerate(stems, start=1):
+                if self._is_valid_stem(stem_val):
+                    self._write_stem_line(f, stems_str[i-1], part_str, i, index)

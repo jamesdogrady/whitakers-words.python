@@ -5,6 +5,7 @@ from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from ..inflections_package import PartOfSpeechType, FrequencyType
+from ..support_utils.initialize_logging import initialize_logging
 from ..words_engine import (
     EwdsRecord, 
     NULL_EWDS_RECORD, 
@@ -109,6 +110,7 @@ class MakeefilService:
 # --- Execution Entry Point ---
 
 if __name__ == "__main__":
+    initialize_logging()
     try:
         service = MakeefilService()
         service.run()

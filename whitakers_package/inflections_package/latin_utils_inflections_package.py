@@ -1,11 +1,14 @@
 from __future__ import annotations
+from typing import Tuple
 from enum import Enum,IntEnum
 from typing import Annotated, Final, List, Optional, TypeAlias
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 import struct
+import logging
 
 
+logger = logging.getLogger(__name__)
 
 # --- Constants ---
 
@@ -49,6 +52,10 @@ class PartOfSpeechType(IntEnum) :
     @staticmethod
     def cvt_enum_to_string(s : string) -> string:
         return s
+    def __le__(self, other: 'PartOfSpeechType') -> bool:
+        if other == self or (self == PartOfSpeechType.PACK and other == PartOfSpeechType.PRON) or other == PartOfSpeechType.X:
+            return True
+        return False
 
     @staticmethod
     def get_str_width() -> int:
@@ -73,6 +80,11 @@ class GenderType(IntEnum):
     @staticmethod
     def get_str_width() -> int:
         return 1;
+    def __le__(self, other: 'GenderType') -> bool:
+        if other == self or other == GenderType.X or (other == GenderType.C and (self == GenderType.M or self == GenderType.F)):
+            return True
+        return False
+
 
 class CaseType(IntEnum):
     """Mapped from Case_Type ##[cite: 4217, 4422, 4703]"""
@@ -91,6 +103,9 @@ class CaseType(IntEnum):
     def cvt_enum_to_string(s : str) -> str:
         return s.upper()
 
+    def __le__(self, other: 'CaseType') -> bool:
+        return other == self or other == CaseType.X 
+
     @staticmethod
     def get_str_width() -> int:
         return 3;
@@ -101,18 +116,18 @@ class WhitEnumIOService :
     @staticmethod
     def to_bytes(enum_member):
         """Packs any IntEnum member into a single byte."""
-        print(type(enum_member))
+        logger.debug4(type(enum_member))
         return struct.pack('B', int(enum_member))
 
     @staticmethod
-    def from_bytes(enum_class, data : bytes ):
+    def from_bytes(enum_class, data : bytes, offset: int =0 )-> Tuple[EnumType, int]:
         """
         Takes an Enum Class (e.g., CaseType) and binary data, 
         returning an instance of that Enum.
         """
-        print("WHITE ENUM from_bytes",len(data))
-        integer_value = struct.unpack('B', data)[0]
-        return enum_class(integer_value)
+        integer_value, = struct.unpack('B', data[offset:offset+1])
+        logger.debug4("WHITE ENUM from_bytes",len(data),integer_value,data[offset:offset+1])
+        return (enum_class(integer_value), 1)
 
     @staticmethod
     def from_string(enum_class, string_value):
@@ -122,7 +137,7 @@ class WhitEnumIOService :
 
     @staticmethod
     def to_string(enum_class,enum_member):
-        print("HERE", enum_member.name)
+        logger.debug4("HERE", enum_member.name)
         """Maps CaseType.Nom -> "NOM" """
         return enum_class.cvt_enum_to_string(enum_member.name)
 
@@ -140,7 +155,11 @@ class NumberType(IntEnum):
 
     @staticmethod
     def get_str_width() -> int:
-        return 1;
+        return 1
+
+    def __le__(self, other: 'NumberType') -> bool:
+        return other == self or other == NumberType.X
+
 
 
 class ComparisonType(IntEnum):
@@ -159,6 +178,9 @@ class ComparisonType(IntEnum):
     @staticmethod
     def get_str_width() -> int:
         return 5;
+
+    def __le__(self, other: 'ComparisonType') -> bool:
+        return other == self or other == ComparisonType.X
 
 
 # whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
@@ -241,49 +263,30 @@ class MoodType(IntEnum):
 
 # whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
 
-class NounKindType(str, Enum):
+class NounKindType(IntEnum):
     """Mapped from Noun_Kind_Type """
-    X = "X"  # unknown
-    S = "S"  # singular only not really used
-    M  = "M" # plural or multipe only
-    A  = "A" # abstract ieal1
-    G  = "G" # group/collective name
-    P  = "G" # Person
-    T  = "T" # Thing
-    L = "L" # locale:  name of country/city
-    W = "W" # a place, where
+    X =  0 #"X"  # unknown
+    S =  1 # "S"  # singular only not really used
+    M  = 2 #"M" # plural or multipe only
+    A  = 3 # "A" # abstract ieal1
+    G  = 4 #"G" # group/collective name
+    N = 5 # Proper Name
+    P  = 6 #"G" # Person
+    T  = 7 #"T" # Thing
+    L =  8 #"L" # locale:  name of country/city
+    W =  9 #"W" # a place, where
+    # upper is not needed except UNIQUES.LAT uses "t" in some cases.
+    def cvt_string_to_enum(s : str) -> str:
+        return s.upper();
+    @staticmethod
+    def cvt_enum_to_string(s : str) -> str:
+        return s;
+    @staticmethod
+    def get_str_width() -> int:
+        return 1;
 
-class NounKindTypeIOService:
-    """
-    """
-
-    # Whitaker's engine typically uses a single character for noun kindin data files
-    DEFAULT_WIDTH: Final[int] = 1
-
-    @classmethod
-    def get(cls, source: str) -> Tuple[NounKindType, int]:
-        """
-        Implementation of Gender_Type_IO.Get.
-        Parses the gender character from a fixed-width string.
-        """
-        
-        # Logic: Extract the character at the start and skip the fixed width
-        raw_char = source[:cls.DEFAULT_WIDTH].strip().upper()
-        
-        try:
-            # Replicates Enum mapping; defaults to 'X' (Unknown) if not found
-            # behavior parity with engine initialization
-            return NounKindType(raw_char or "X"), cls.DEFAULT_WIDTH
-        except ValueError:
-            return NounKindType.X, cls.DEFAULT_WIDTH
-
-    @classmethod
-    def put_to_string(cls, item: NounKindType) -> str:
-        """
-        """
-        # Replicates: Noun_Kind_IO.Put (Target, Item.Kind)
-        # Simply returns the string value of the enum member
-        return f"{item.value:>{cls.DEFAULT_WIDTH}}"
+    def __le__(self, other: 'NounKindType') -> bool:
+        return other == self or other == NounKindType.X
 
 class PronounKindType(IntEnum):
     """Mapped from Noun_Kind_Type """
@@ -305,6 +308,9 @@ class PronounKindType(IntEnum):
     @staticmethod
     def get_str_width() -> int:
         return 6;
+
+    def __le__(self, other: 'PronounKindType') -> bool:
+        return other == self or other == PronounKindType.X
 
 
 # whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
@@ -330,6 +336,8 @@ class AgeType(IntEnum) :
     @staticmethod
     def get_str_width() -> int:
         return 1;
+    def __le__(self, other: 'AgeType') -> bool:
+        return other == self or other == AgeType.X
 
 
 # whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
@@ -359,6 +367,10 @@ class FrequencyType(IntEnum) :
     @staticmethod
     def get_str_width() -> int:
         return 1;
+
+    def __le__(self, other: 'FrequencyType') -> bool:
+        return other == self or other == FrequencyType.X
+
 
 
 # whitakers words used ADA enums which behave differently than python enums.  This class handles I/O for the enums for compatability
@@ -511,7 +523,7 @@ class InflectionsPackage:
             while True:
                 # Loop Exit Conditions [cite: 2483-2485]
                 current_record = target_array[i]
-                print("RED BSECTION",p,i,target_array[i])
+                logger.debug4("RED BSECTION",p,i,target_array[i])
                 if p in (Paradigm.P1, Paradigm.P2, Paradigm.P3, Paradigm.P5):
                     if self._is_null_record(current_record):
                         break
@@ -572,6 +584,7 @@ class InflectionsPackage:
 
     def _load_lel_indexes(self) -> None:
         from ..words_engine.words_context  import PACKAGE_DICTIONARY_PATH
+        from .latin_utils_inflections_package_inflection_record_io import InflectionRecordIOService
         """
         Implementation of Load_Lel_Indexes.
         Opens INFLECTS.SEC, loads the blank inflections (P5), and coordinates 
@@ -579,20 +592,19 @@ class InflectionsPackage:
         """
         self.number_of_inflections = 0
         file_path = Path(PACKAGE_DICTIONARY_PATH + "/" + "INFLECTS.SEC")
-        print("HERE File PATH",file_path)
+        logger.debug4("HERE File PATH",file_path)
 
         with open(file_path, "rb") as inflections_file:
             # Load Blank Inflections (Section 5)
             self._read_binary_section(inflections_file, 5, self.bel)
+            logger.debug4("load_lel_indexes",len(self.bel))
             
             i = 1
             self.belf[(0, ' ')] = i
             self.bell[(0, ' ')] = 0
-            
             while not self._is_null_record(self.bel[i]):
                 self.bell[(0, ' ')] = i
                 i += 1
-                print("HERE ",i)
 
             # Read paradigms 1 through 5 to build index maps
             for k in Paradigm:
@@ -618,24 +630,24 @@ class InflectionsPackage:
         # Ada Direct_IO index is 1-based.
         offset = (section_number - 1) * BLOCK_SIZE_BYTES
         file_handle.seek(offset)
-        print("Reading records from",offset,len(target_array))
+        logger.debug4("read_binary_section: Reading records from",offset,len(target_array),section_number)
         
         # Determine how many records to actually retain in memory.
         # If target is `self.lel`, it is 570. If target is `self.bel`, it is 80.
         records_to_read = len(target_array) - 1
         
         for i in range(1, records_to_read + 1):
-            print("HERE:   reading binary section","OFF",file_handle.tell(),records_to_read)
+            logger.debug4("HERE:   reading binary section","OFF",file_handle.tell(),records_to_read)
             raw_bytes = file_handle.read(RECORD_SIZE_BYTES)
-            
+            logger.debug4("read_binary_section",raw_bytes.hex(" "))
             # Stop parsing if we hit EOF or a truncated read
             if not raw_bytes or len(raw_bytes) < RECORD_SIZE_BYTES:
                 target_array[i] = None 
                 continue
                 
             # Deserialize the bytes into an InflectionRecord
-            record = InflectionRecordIOService.from_bytes(raw_bytes);
-            print("HERE: got infl record   ",record)
+            record,_ = InflectionRecordIOService.from_bytes(raw_bytes);
+            logger.debug4("HERE: got infl record   ",i," of ",records_to_read,record)
             #record = self._unpack_inflection_record(raw_bytes)
             
             # In Ada, arrays are zeroed/padded. If we hit a "Null Record", 
@@ -644,7 +656,7 @@ class InflectionsPackage:
                 target_array[i] = None
             else:
                 target_array[i] = record
-                print("HERE: got infl record   ",target_array[i],i,len(target_array))
+                logger.debug4("HERE: got infl record   ",target_array[i],i,len(target_array))
 
     def _unpack_inflection_record(self, raw_bytes: bytes) -> Any:
         """
@@ -664,8 +676,8 @@ class InflectionsPackage:
         STRUCT_FORMAT = "<12sBB7sBB4x" 
         
         try:
-            print("HERE:  trying to some unpacking done",len(raw_bytes))
-            print(f"The extra byte is: {raw_bytes[27:]}")
+            logger.debug4("HERE:  trying to some unpacking done",len(raw_bytes))
+            logger.debug4(f"The extra byte is: {raw_bytes[27:]}")
             unpacked = struct.unpack(STRUCT_FORMAT, raw_bytes[0:27])
             
             qual_bytes = unpacked[0]

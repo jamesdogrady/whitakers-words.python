@@ -35,13 +35,14 @@ class PrefixRecordIOService:
         return PrefixRecord(), 0
 
     @staticmethod
-    def put_to_string(length: int = 20) -> str:
+    def put_to_string(item: PrefixRecord) -> str:
         """
         Implementation of procedure Put (Target : out String; Item : in Prefix_Record).
         Returns a space-filled string to maintain column alignment in report files.
         """
         # Ada: Target := (others => ' '); 
         # Standard record width for these inflection blocks is typically 20 characters.
+        length = 20
         return " " * length
 
     @staticmethod
@@ -53,12 +54,12 @@ class PrefixRecordIOService:
         # Ada: procedure Put is null; #[cite: 2562-2563]
         pass
     @staticmethod
-    def from_bytes(data: bytes) -> PrefixRecord:
+    def from_bytes(data: bytes) -> Tuple[PrefixRecord,int]:
         """
         Reads the Ada Direct_IO/Sequential_IO binary representation. 
         Since the underlying Ada record is null, it consumes 0 bytes.
         """
-        return PrefixRecord()
+        return PrefixRecord(),0
 
     @staticmethod
     def to_bytes(item: PrefixRecord) -> bytes:

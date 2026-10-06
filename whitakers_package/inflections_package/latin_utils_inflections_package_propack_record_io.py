@@ -10,6 +10,9 @@ from .latin_utils_inflections_package import (
     WhitEnumIOService
 )
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord
+from ..inflections_package import DecnRecordIOService
+#from ..dictionary_package import latin_utils_dictionary_package_kind_entry_io
+from ..inflections_package.latin_utils_inflections_package import get_parts_from_string
 
 # --- Core Data Model ---
 
@@ -49,33 +52,24 @@ class PropackRecordIOService:
         Sequentially parses declension, case, number, and gender fields from a string segment #[cite: 2748-2753].
         """
         # Note: Ada logic tracks a 'Low' offset through the string buffer #[cite: 2748-2749].
-        
-        # 1. Parse Decn Record (typically 2 chars)
-        # Decn_Record_IO.Get (Source (Low + 1 .. Source'Last), Target.Decl, Low); #[cite: 2749]
-        decl_segment = source[0:2]
-        
-        # 2. Skip Spacer and Parse Case #[cite: 2750]
-        # Low := Low + 1; Case_Type_IO.Get (...);
-        case_segment = source[3:5].strip()
-        
-        # 3. Skip Spacer and Parse Number #[cite: 2751]
-        # Low := Low + 1; Number_Type_IO.Get (...);
-        num_segment = source[6:8].strip()
-        
-        # 4. Skip Spacer and Parse Gender #[cite: 2752]
-        # Low := Low + 1; Gender_Type_IO.Get (...);
-        gend_segment = source[9:11].strip()
+        declension,low = DecnRecordIOService.get_from_string(source);
+        parts = get_parts_from_string(source,3,low)
+        if ( len(parts) < 3 ) :
+            return (PropackRecord(),0);
 
-        # Construct record. Conversion/Enum lookup assumes standard Whitaker integer codes.
+        pCase =  WhitEnumIOService.from_string(CaseType,parts[0][0])
+        pNum = WhitEnumIOService.from_string(NumberType,parts[1][0])
+        pGender = WhitEnumIOService.from_string(GenderType,parts[2][0])
+        
         target = PropackRecord(
-            # declension=DecnRecordIOService.get_from_string(decl_segment),
-            case=WhitEnumIOService.from_string(CaseType,case_segment),
-            number=WhitEnumIOService.from_string(NumberType,num_segment),
-            gender=WhitEnumIOService.from_string(GenderType,gend_segment)
+            declension=declension,
+            case=pCase,
+            number=pNum,
+            gender=pGender
         )
 
         # Return the record and the 'Last' position consumed#[cite: 2752].
-        return target, 11
+        return target, parts[2][1]
 
     @staticmethod
     def put_to_string(item: PropackRecord, buffer_length: int = 20) -> str:
@@ -119,7 +113,7 @@ class PropackRecordIOService:
         Format uses native size unsigned chars ('B') representing enumeration positional values.
         *Note: Depending on DecnRecord internal complexity, its byte generation should be delegated to its service.*
         """
-        decn_bytes = item.declension.to_bytes()
+        decn_bytes = DecnRecordIOService.to_bytes(item.declension);
         case_bytes = WhitEnumIOService.to_bytes(item.case)
         num_bytes = WhitEnumIOService.to_bytes(item.number)
         gender_bytes = WhitEnumIOService.to_bytes(item.gender)
@@ -127,7 +121,7 @@ class PropackRecordIOService:
         return decn_bytes + case_bytes + num_bytes + gender_bytes 
 
     @staticmethod
-    def from_bytes(data: bytes) -> PropackRecord:
+    def from_bytes(data: bytes) -> Tuple[PropackRecord, int]:
         """
         Deserializes binary data back into the PropackRecord.
         """
@@ -136,11 +130,11 @@ class PropackRecordIOService:
         num_b = data[9:10]
         gend_b = data[10:11]
         return PropackRecord(
-            declension=DecnRecordIOService.from_bytes(decl_b),
-            case=WhitEnumIOService.from_bytes(CaseType, case_b),
-            number=WhitEnumIOService.from_bytes(NumberType, num_b),
-            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)
-        )
+            declension=DecnRecordIOService.from_bytes(decl_b)[0],
+            case=WhitEnumIOService.from_bytes(CaseType, case_b)[0],
+            number=WhitEnumIOService.from_bytes(NumberType, num_b)[0],
+            gender=WhitEnumIOService.from_bytes(GenderType, gend_b)[0]
+        ),11
 # --- Public API Stub (.pyi equivalent) ---
 
 """

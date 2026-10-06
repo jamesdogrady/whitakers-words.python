@@ -62,12 +62,12 @@ class ConjunctionRecordIOService:
         return b""
 
     @staticmethod
-    def from_bytes(data: bytes) -> ConjunctionRecord:
+    def from_bytes(data: bytes) -> Tuple[ConjunctionRecord,int]:
         """
         Deserializes the record from bytes.
         Ignores the input data as the structure is inherently empty.
         """
-        return ConjunctionRecord();
+        return ConjunctionRecord(),0
 # --- Public API Stub (.pyi equivalent) ---
 
 """

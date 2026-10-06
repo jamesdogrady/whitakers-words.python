@@ -63,12 +63,12 @@ class InterjectionRecordIOService:
         return b""
 
     @staticmethod
-    def from_bytes(data: bytes) -> InterjectionRecord :
+    def from_bytes(data: bytes) -> Tuple[InterjectionRecord ,int   ] :
         """
         Implements direct Ada structure input from binary.
         Returns a newly instantiated null record and consumes 0 bytes of the buffer.
         """
-        return InterjectionRecord()
+        return InterjectionRecord(),0
 # --- Public API Stub (.pyi equivalent) ---
 
 """

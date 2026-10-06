@@ -35,13 +35,14 @@ class TackonRecordIOService:
         return TackonRecord(), 0
 
     @staticmethod
-    def put_to_string(length: int = 20) -> str:
+    def put_to_string(item:TackonRecord) -> str:
         """
         Implementation of procedure Put (Target : out String; Item : in Tackon_Record).
         Returns a space-filled string to maintain column alignment in report files #[cite: 1124-1125].
         """
         # Ada: Target := (others => ' '); 
         # Standard record width for these inflection blocks is typically 20 characters.
+        length = 20;
         return " " * length
 
     @staticmethod
@@ -54,13 +55,13 @@ class TackonRecordIOService:
         pass
     
     @staticmethod
-    def from_bytes(data: bytes) -> TackonRecord:
+    def from_bytes(data: bytes) -> Tuple[TackonRecord,int]:
         """
         Deserializes a TackonRecord from an Ada binary structure dump.
         Because Tackon_Record is completely null in this implementation, 
         it consumes 0 bytes of meaningful payload.
         """
-        return TackonRecord()
+        return TackonRecord(),0
 
     @staticmethod
     def to_bytes(item: TackonRecord) -> bytes:

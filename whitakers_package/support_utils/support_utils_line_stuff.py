@@ -2,6 +2,8 @@ from __future__ import annotations
 from typing import Final, List, Optional, Tuple, TextIO, Dict as PyDict
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
+import logging
+logger = logging.getLogger(__name__)
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from ..inflections_package import (
@@ -15,8 +17,18 @@ from ..dictionary_package import (
         PartEntry,
         KindEntry
 )
+from ..inflections_package.latin_utils_inflections_package_quality_record_io import QualityRecordIOService
+from ..dictionary_package.latin_utils_dictionary_package_kind_entry_io import KindEntryIOService
+from ..dictionary_package.latin_utils_dictionary_package_translation_record_io import TranslationRecordIOService
+from ..dictionary_package.latin_utils_dictionary_package_noun_entry_io import NounEntry
+from ..dictionary_package.latin_utils_dictionary_package_pronoun_entry_io import PronounEntry
+from ..dictionary_package.latin_utils_dictionary_package_propack_entry_io import PropackEntry
+from ..dictionary_package.latin_utils_dictionary_package_adjective_entry_io import AdjectiveEntry
+from ..dictionary_package.latin_utils_dictionary_package_numeral_entry_io import NumeralEntry
+from ..dictionary_package.latin_utils_dictionary_package_adverb_entry_io import AdverbEntry
+from ..dictionary_package.latin_utils_dictionary_package_verb_entry_io import VerbEntry
 
-from .support_utils_char_utils import  StringsPackage
+from ..latin_utils import  StringsPackage
 
 from  .support_utils_addons_package import (
       FixType, NullFixType
@@ -26,9 +38,8 @@ from ..latin_utils import PrefaceService as Preface
 
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry
 from ..dictionary_package.latin_utils_dictionary_package_translation_record_io import TranslationRecord
-from .support_utils_addons_package_prefix_entry_io import PrefixEntry
-from .support_utils_addons_package_suffix_entry_io import SuffixEntry
-from .support_utils_addons_package_tackon_entry_io import TackonEntry
+from .support_utils_addons_package import SuffixEntry,TackonEntry,PrefixEntry
+from .support_utils_uniques_package import UniqueItem
 
 # --- Core Data Models ---
 
@@ -88,8 +99,9 @@ class LineStuffService:
 
     def __init__(self):
         self.dict: PyDict[str, Optional[DictionaryItem]] = {chr(i): None for i in range(256)}
-        self.uniques: PyDict[str, Optional[DictionaryItem]] = {chr(i): None for i in range(256)}
+        self.uniques: PyDict[str, Optional[UniqueItem]] = {chr(i): None for i in range(256)}
         self.dict_loc: PyDict[str, Optional[DictionaryItem]] = {chr(i): None for i in range(256)}
+        self.uniques_de: PyDict[int, DictionaryEntry] = {}
 
     @staticmethod
     def _get_stem(source: str) -> Tuple[StemType, int]:
@@ -138,7 +150,7 @@ class LineStuffService:
                 # 3. Extract up to 4 stems based on POS #[cite: 2493-2494]
                 sts = list(NullStemType)
                 ll = 0
-                for i in range(NumberOfStems(pt.pofs)):
+                for i in range(number_of_stems(pt.pofs)):
                     stem, next_l = self._get_stem(st_line[ll:])
                     sts[i] = stem
                     ll += next_l
@@ -168,8 +180,8 @@ class LineStuffService:
 
     def load_uniques(self, file_name: str) -> None:
         """
-        Implementation of procedure Load_Uniques #[cite: 2578-2619].
-        Loads unique pedagogical forms into the uniques map.
+        Implementation of procedure Load_Uniques[cite: 1].
+        Loads unique pedagogical forms into both the Uniques_De array and the Unq map.
         """
         path = Path(file_name)
         if not path.exists():
@@ -177,28 +189,87 @@ class LineStuffService:
             return
 
         entry_count = 0
+        m_index = 1  # Corresponds to M : Dict_IO.Positive_Count := 1[cite: 1]
         Preface.put_line("UNIQUES file loading")
 
         with open(path, "r") as f:
             while True:
-                stem_line = f.readline().strip()
-                if not stem_line: break
+                stem_line = f.readline()
+                if not stem_line: 
+                    break
+                    
+                stem_line = stem_line.strip()
+                if not stem_line: 
+                    continue
+
+                # Ada logic: Stem, Qual/Tran, then Meaning[cite: 1]
+                stem = StringsPackage.head(stem_line, 18)  # MAX_STEM_SIZE
                 
-                # Ada logic: Stem, Qual/Tran, then Meaning #[cite: 2588-2594]
-                stem = StringsPackage.head(stem_line, MAX_STEM_SIZE)
                 qual_line = f.readline()
-                # qual, l = QualityRecordIOService.get_from_string(qual_line)
-                mean_line = f.readline().strip()
-                mean = StringsPackage.head(mean_line, MAX_MEANING_SIZE)
+                if not qual_line: 
+                    break
+                
+                # Extract structural components from the input fixed width format[cite: 1]
+                qual, l1 = QualityRecordIOService.get_from_string(qual_line)
+                kind, _ = KindEntryIOService.get_from_string(qual_line[l1:], qual.pofs)
+                l2 = l1 + KindEntryIOService.DEFAULT_WIDTH
+                
+                tran, l3 = TranslationRecordIOService.get_from_string(qual_line[l2:])
+                
+                mean_line = f.readline()
+                if not mean_line: 
+                    break
+                mean = StringsPackage.head(mean_line.strip(), 80)  # MAX_MEANING_SIZE
 
-                # 7. Normalize 'v' and 'j' #[cite: 2610-2612]
+                # Assemble correct PartEntry matching Ada's declarative routing[cite: 1]
+                part_kwargs = {'pofs': qual.pofs}
+                if qual.pofs == PartOfSpeechType.N and qual.noun:
+                    part_kwargs['n'] = NounEntry(declension=qual.noun.declension, gender=qual.noun.gender, kind=kind.n_kind or 0)
+                elif qual.pofs == PartOfSpeechType.PRON and qual.pron:
+                    part_kwargs['pron'] = PronounEntry(declension=qual.pron.declension, kind=kind.pron_kind or 0)
+                elif qual.pofs == PartOfSpeechType.PACK and qual.pack:
+                    part_kwargs['pack'] = PropackEntry(declension=qual.pack.declension, kind=kind.pack_kind or 0)
+                elif qual.pofs == PartOfSpeechType.ADJ and qual.adj:
+                    part_kwargs['adj'] = AdjectiveEntry(declension=qual.adj.declension, comparison=qual.adj.comparison)
+                elif qual.pofs == PartOfSpeechType.NUM and qual.num:
+                    part_kwargs['num'] = NumeralEntry(declension=qual.num.declension, sort=qual.num.sort, value=kind.num_value or 0)
+                elif qual.pofs == PartOfSpeechType.ADV and qual.adv:
+                    part_kwargs['adv'] = AdverbEntry(comparison=qual.adv.comparison)
+                elif qual.pofs == PartOfSpeechType.V and qual.verb:
+                    part_kwargs['v'] = VerbEntry(con=qual.verb.con, kind=kind.v_kind or 0)
+                
+                part = PartEntry(**part_kwargs)
+
+                # Stems pad up to 4 elements[cite: 1]
+                unique_de = DictionaryEntry(
+                    stems=[stem, NullStemType, NullStemType, NullStemType],
+                    part=part,
+                    tran=tran,
+                    mean=mean
+                )
+
+                # 1. Populate Uniques_De array[cite: 1]
+                self.uniques_de[m_index] = unique_de
+
+                # Normalize 'v' and 'j'[cite: 1]
                 head = stem[0].lower()
-                if head == 'v': head = 'u'
-                elif head == 'j': head = 'i'
+                if head == 'v': 
+                    head = 'u'
+                elif head == 'j': 
+                    head = 'i'
 
-                # 8. Store in uniques linked list structure #[cite: 2608, 2612]
-                # (Logic parity with Ada 'new Unique_Item')
+                # 2. Populate Unq linked list structure mapping to Ada's Unique_Item[cite: 1]
+                unique_item = UniqueItem(
+                    stem=stem,
+                    qual=qual,
+                    kind=kind,
+                    mnpc=m_index,
+                    succ=self.uniques[head]
+                )
+                self.uniques[head] = unique_item
+
                 entry_count += 1
+                m_index += 1
 
         Preface.set_col(33)
         Preface.put_line(f"--  {entry_count:6} entries")

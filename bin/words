@@ -1,1 +1,2 @@
+#!/bin/bash
 python3 -m whitakers_package.commands.words_main $@

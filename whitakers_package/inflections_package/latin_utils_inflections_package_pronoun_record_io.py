@@ -109,12 +109,12 @@ class PronounRecordIOService:
         file.write(    f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}")
 
     @staticmethod
-    def from_bytes(data: bytes) -> PronounRecord:
+    def from_bytes(data: bytes) -> Tuple[PronounRecord, int]:
         """
         Deserializes binary data into a PronounRecord.
         Assumes 1 byte integer mappings for Ada enumeration representations.
         """
-        declension = DecnRecordIOService.from_bytes(data[:8])
+        declension, _ = DecnRecordIOService.from_bytes(data[:8])
         
         case_bytes = data[8:9]
         num_bytes = data[9:10]
@@ -122,10 +122,10 @@ class PronounRecordIOService:
         
         return PronounRecord(
             decl=declension,
-            of_case=WhitEnumIOService.from_bytes(CaseType, case_bytes),
-            number=WhitEnumIOService.from_bytes(NumberType, num_bytes),
-            gender=WhitEnumIOService.from_bytes(GenderType, gender_bytes)
-        )
+            of_case=WhitEnumIOService.from_bytes(CaseType, case_bytes)[0],
+            number=WhitEnumIOService.from_bytes(NumberType, num_bytes)[0],
+            gender=WhitEnumIOService.from_bytes(GenderType, gender_bytes)[0]
+        ),11
 
     @staticmethod
     def to_bytes(item: PronounRecord) -> bytes:

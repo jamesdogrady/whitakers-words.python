@@ -41,42 +41,6 @@ class CharUtils:
             case 'j': return 'i'
             case _: return c
 
-class StringsPackage:
-    """Expert migration of Latin_Utils.Strings_Package #[cite: 3013-3021, 3027-3043]."""
-
-    @staticmethod
-    def trim(source: str) -> str:
-        """Replicates Ada's Trim function."""
-        return source.strip()
-
-    @staticmethod
-    def head(source: str, count: int) -> str:
-        """Truncates or pads a string to exactly 'count' length#[cite: 3018, 3032]."""
-        return source[:count].ljust(count)
-
-    @staticmethod
-    def get_non_comment_line(file: TextIO) -> Tuple[str, int]:
-        """
-        Reads lines, skipping '--' comments and handling legacy CR (Val 13) #[cite: 3033-3043].
-        """
-        for line in file:
-            line = line.rstrip('\n\r')
-            if not line: continue
-            
-            # Check for Whitaker's specific legacy file-end marker 
-            if line and ord(line[0]) == 13:
-                break
-                
-            trimmed = line.strip()
-            if trimmed.startswith("--"): #[cite: 3038]
-                continue
-                
-            # Truncate inline comments #[cite: 3040-3042]
-            idx = line.find("--")
-            result = line[:idx] if idx != -1 else line
-            return result, len(result)
-            
-        return "", 0
 
 # --- Public API Stub ---
 

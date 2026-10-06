@@ -2,6 +2,7 @@ from __future__ import annotations
 from enum import Enum, auto
 from typing import Final, List, Optional, Tuple, TextIO, Any
 from pydantic import BaseModel, Field, ConfigDict
+import logging
 
 from .latin_utils_inflections_package import PartOfSpeechType, get_parts_from_string,WhitEnumIOService
 from .latin_utils_inflections_package_noun_record_io import NounRecord, NounRecordIOService
@@ -24,6 +25,8 @@ from .latin_utils_inflections_package_suffix_record_io import SuffixRecord, Suff
 
 
 # --- Data Models (Implementing Ada Records) ---
+
+logger = logging.getLogger(__name__)
 
 class QualityRecord(BaseModel):
     """
@@ -53,6 +56,76 @@ class QualityRecord(BaseModel):
     prefix: Optional[PrefixRecord] = None
     suffix: Optional[SuffixRecord] = None
 
+    def __lt__(self, other: "QualityRecord") -> bool:
+        logger.parse("Call to QR LT %s",type(other))
+        if not isinstance(other, QualityRecord):
+            logger.parse("Call to QR Bad instance");
+            return NotImplemented
+
+        # If primary POFS tags differ, compare them directly.
+        # Note: If PartOfSpeechType is a standard Enum, use .value. If it's an IntEnum, you can omit .value.
+        logger.parse("Call to QR %s %s %s",self.pofs,other.pofs,self.pofs.name.upper());
+        if self.pofs != other.pofs:
+            return self.pofs.value < other.pofs.value
+        if self.pofs == PartOfSpeechType.ADJ :
+            logger.parse("QualityRecord.__lt__ %d %d %s", self.adj.case,other.adj.case,self.adj.case < other.adj.case)
+            
+        try:
+            # Match the Part of Speech and compare variant fields using Python's native tuple comparison
+            match self.pofs.name.upper(): # Assuming Enum, mapping by name (e.g., 'N', 'PRON', 'V')
+                case "N" if self.noun and other.noun:
+                    return (self.noun.declension.which, self.noun.declension.var, self.noun.number, self.noun.nCase, self.noun.gender) < \
+                           (other.noun.declension.which, other.noun.declension.var, other.noun.number, other.noun.nCase, other.noun.gender)
+                           
+                case "PRON" if self.pron and other.pron:
+                    return (self.pron.declension.which, self.pron.declension.var, self.pron.number, self.pron.case, self.pron.gender) < \
+                           (other.pron.declension.which, other.pron.declension.var, other.pron.number, other.pron.case, other.pron.gender)
+                           
+                case "PACK" if self.pack and other.pack:
+                    return (self.pack.declension.which, self.pack.declension.var, self.pack.number, self.pack.case, self.pack.gender) < \
+                           (other.pack.declension.which, other.pack.declension.var, other.pack.number, other.pack.case, other.pack.gender)
+                           
+                case "ADJ" if self.adj and other.adj:
+                    logger.parse("QualityRecord.__lt__ %d %d %s", self.adj.case,other.adj.case,self.adj.case < other.adj.case)
+                    return (self.adj.declension.which, self.adj.declension.var, self.adj.number, self.adj.case, self.adj.gender, self.adj.comparison) < \
+                           (other.adj.declension.which, other.adj.declension.var, other.adj.number, other.adj.case, other.adj.gender, other.adj.comparison)
+                           
+                case "ADV" if self.adv and other.adv:
+                    return self.adv.comparison < other.adv.comparison
+                    
+                case "V" if self.verb and other.verb:
+                    # Adjust 'tense_voice_mood' based on how you flattened/nested it in your Python VerbRecord
+                    return (self.verb.con.which, self.verb.con.var, self.verb.number, 
+                            self.verb.tense_voice_mood.tense, self.verb.tense_voice_mood.voice, 
+                            self.verb.tense_voice_mood.mood, self.verb.person) < \
+                           (other.verb.con.which, other.verb.con.var, other.verb.number, 
+                            other.verb.tense_voice_mood.tense, other.verb.tense_voice_mood.voice, 
+                            other.verb.tense_voice_mood.mood, other.verb.person)
+                            
+                case "VPAR" if self.vpar and other.vpar:
+                    return (self.vpar.con.which, self.vpar.con.var, self.vpar.number, self.vpar.case, self.vpar.gender) < \
+                           (other.vpar.con.which, other.vpar.con.var, other.vpar.number, other.vpar.case, other.vpar.gender)
+                           
+                case "SUPINE" if self.supine and other.supine:
+                    return (self.supine.con.which, self.supine.con.var, self.supine.number, self.supine.of_case, self.supine.gender) < \
+                           (other.supine.con.which, other.supine.con.var, other.supine.number, other.supine.of_case, other.supine.gender)
+                           
+                case "PREP" if self.prep and other.prep:
+                    return self.prep.of_case < other.prep.of_case
+                    
+                case "NUM" if self.num and other.num:
+                    return (self.num.declension.which, self.num.declension.var, self.num.number, self.num.case, self.num.gender, self.num.sort) < \
+                           (other.num.declension.which, other.num.declension.var, other.num.number, other.num.case, other.num.gender, other.num.sort)
+                           
+                case "CONJ" | "INTERJ" | "TACKON" | "SUFFIX" | "PREFIX" | "X":
+                    return False
+                    
+        except (AttributeError, TypeError):
+            # This replicates the Ada 'exception when Constraint_Error' block
+            return self.pofs.value < other.pofs.value
+            
+        return False
+
 # --- I/O Service Implementation ---
 
 NullQualityRecord = QualityRecord()
@@ -78,7 +151,7 @@ class QualityRecordIOService:
         if ( len(parts) != 1 ) :
             return(QualityRecord(),0)
         pofs = WhitEnumIOService.from_string(PartOfSpeechType,parts[0][0]) 
-        print("POFS is",pofs,type(pofs))
+        logger.debug4("POFS is",pofs,type(pofs))
         last = parts[0][1]
         
         # 2. Dispatch based on POFS [cite: 670-686]
@@ -86,7 +159,7 @@ class QualityRecordIOService:
         last_idx = last
         match pofs:
             case PartOfSpeechType.N:
-                data, last = NounRecordIOService.get_from_string(source[last:])
+                data,last = NounRecordIOService.get_from_string(source[last:])
                 return QualityRecord(Pofs=pofs, noun=data), last + last_idx
             case PartOfSpeechType.PRON:
                 data, last = PronounRecordIOService.get_from_string(source[last:])
@@ -263,59 +336,59 @@ class QualityRecordIOService:
             case PartOfSpeechType.SUFFIX: res += SuffixRecordIOService.to_bytes(item.suffix)
         return res.ljust(QualityRecordIOService.DEFAULT_WIDTH, b' ')
     @staticmethod
-    def from_bytes(data: bytes) -> QualityRecord:
-        print("HErE getting POS")
-        pofs = WhitEnumIOService.from_bytes(PartOfSpeechType,data[:1])
-        print("HErE got POS",pofs,data[:1],len(data))
+    def from_bytes(data: bytes) -> Tuple[QualityRecord,int]:
+        logger.debug4("QualityRecordIOServie.from_bytes getting POS")
+        pofs, _ = WhitEnumIOService.from_bytes(PartOfSpeechType,data[:1])
+        logger.debug4("QualityRecordIOServie.from_bytes got POS",PartOfSpeechType(pofs),data[:1],len(data))
         remaining_data = data[1:]
         match pofs:
             case PartOfSpeechType.N:
-                record_data= NounRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, noun=record_data)
+                record_data, c = NounRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, noun=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.PRON:
-                record_data = PronounRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, pron=record_data)
+                record_data, c = PronounRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, pron=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.PACK:
-                record_data = PropackRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, pack=record_data)
+                record_data, c = PropackRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, pack=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.ADJ:
-                record_data = AdjectiveRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, adj=record_data)
+                record_data, c = AdjectiveRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, adj=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.NUM:
-                record_data = NumeralRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, num=record_data)
+                record_data, c = NumeralRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, num=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.ADV:
-                record_data = AdverbRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, adv=record_data)
+                record_data, c = AdverbRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, adv=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.V:
-                record_data = VerbRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, verb=record_data)
+                record_data,c = VerbRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, verb=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.VPAR:
-                record_data = VparRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, vpar=record_data)
+                record_data, c = VparRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, vpar=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.SUPINE:
-                record_data = SupineRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, supine=record_data)
+                record_data, c = SupineRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, supine=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.PREP:
-                record_data = PrepositionRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, prep=record_data)
+                record_data, c = PrepositionRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, prep=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.CONJ:
-                record_data = ConjunctionRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, conj=record_data)
+                record_data, c = ConjunctionRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, conj=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.INTERJ:
-                record_data = InterjectionRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, interj=record_data)
+                record_data, c = InterjectionRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, interj=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.TACKON:
-                record_data = TackonRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, tackon=record_data)
+                record_data, c = TackonRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, tackon=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.PREFIX:
-                record_data = PrefixRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, prefix=record_data)
+                record_data, c = PrefixRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, prefix=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case PartOfSpeechType.SUFFIX:
-                record_data = SuffixRecordIOService.from_bytes(remaining_data)
-                return QualityRecord(Pofs=pofs, suffix=record_data)
+                record_data, c = SuffixRecordIOService.from_bytes(remaining_data)
+                return QualityRecord(Pofs=pofs, suffix=record_data),QualityRecordIOService.DEFAULT_WIDTH
             case _:
-                return QualityRecord(Pofs=pofs)
+                return QualityRecord(Pofs=pofs),QualityRecordIOService.DEFAULT_WIDTH
 
 # --- Public API Stub (.pyi equivalent) ---
 

@@ -1,14 +1,16 @@
 from __future__ import annotations
 from typing import Final, TextIO, Optional, Tuple
 from pydantic import BaseModel, Field, ConfigDict
+import logging
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from ..inflections_package import (
     DecnRecord, 
     DecnRecordIOService, 
 )
-from ..inflections_package.latin_utils_inflections_package import  GenderType,NounKindType,NounKindTypeIOService,get_parts_from_string,WhitEnumIOService
+from ..inflections_package.latin_utils_inflections_package import  GenderType,NounKindType,get_parts_from_string,WhitEnumIOService
 
+logger = logging.getLogger(__name__)
 # --- Core Data Model ---
 
 class NounEntry(BaseModel):
@@ -54,8 +56,10 @@ class NounEntryIOService:
             return (NounEntry(),0);
 
         gender_type  = WhitEnumIOService.from_string(GenderType,parts[0][0]);
+        logger.debug4("NounEntryIOService.get_from_string",parts,last,gender_type)
         noun_kind   = WhitEnumIOService.from_string(NounKindType,parts[1][0])
         entry = NounEntry( declension=decl_record,gender=gender_type,kind=noun_kind);
+        logger.debug4("NounEntryIOService",entry)
         
         # The 'Last' index is determined by the final field read#[cite: 3284].
         return entry, parts[1][1]
@@ -88,6 +92,40 @@ class NounEntryIOService:
         file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}") #[cite: 3289]
         file.write(f"{WhitEnumIOService.to_string(NounKindType,item.kind):>{NounKindType.get_str_width()}}" )#[cite: 3291]
 
+    @staticmethod
+    def to_bytes(item: NounEntry) -> bytes:
+        """
+        Serializes NounEntry into direct ADA binary layout.
+        """
+        b_decl = DecnRecordIOService.to_bytes(item.declension)
+        b_gender = WhitEnumIOService.to_bytes(item.gender)
+        b_kind = WhitEnumIOService.to_bytes(item.kind)
+        return b_decl + b_gender + b_kind
+
+    @staticmethod
+    def from_bytes(buffer: bytes, offset: int = 0) -> Tuple[NounEntry, int]:
+        """
+        Deserializes NounEntry from direct ADA binary representation.
+        Returns a tuple of (NounEntry, bytes_read).
+        """
+        current_offset = offset
+
+        decl_record, bytes_read = DecnRecordIOService.from_bytes(buffer, current_offset)
+        current_offset += bytes_read
+
+        gender_type, bytes_read = WhitEnumIOService.from_bytes(GenderType, buffer, current_offset)
+        current_offset += bytes_read
+
+        noun_kind, bytes_read = WhitEnumIOService.from_bytes(NounKindType, buffer, current_offset)
+        current_offset += bytes_read
+
+        total_bytes_read = current_offset - offset
+        entry = NounEntry(
+            declension=decl_record,
+            gender=gender_type,
+            kind=noun_kind
+        )
+        return entry, total_bytes_read
 # --- Public API Stub (.pyi equivalent) ---
 
 """

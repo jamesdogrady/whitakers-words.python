@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from ..latin_utils import PrefaceService
+from ..latin_utils.latin_utils_all_config import  word_params
 
 # --- Constants ---
 
@@ -34,6 +35,11 @@ class BannerService:
         self.preface.put_line(f"WORDS {VERSION}")  #
         self.preface.set_col(10)  #
         self.preface.put_line("Latin Dictionary Program")  #
+        self.preface.put_line ( "Input a word or line of Latin and ENTER to  get the forms and meanings");
+        #self.preface.put_line ("    Or Input " + word_params.Start_File_Character + " and the name of a file containing words or lines");
+        self.preface.put_line("    Or Input " + word_params.change_parameter_character + " to change parameters and mode of the program");
+        #self.preface.put_line ("    Or Input " + word_params.Help_Character + " to get help wherever available on individual parameters");
+        self.preface.put_line ( "Two empty lines (just a RETURN/ENTER) from the " + "keyboard exits the program");
         #self._put_attribution()
 
     def banner_meanings(self) -> None:

@@ -36,7 +36,21 @@ class ConjunctionEntryIOService:
         In the Ada source, this is a null operation.
         """
         return ""
+    @staticmethod
+    def from_bytes(data: bytes) -> Tuple[ConjunctionEntry, int]:
+        """
+        Deserializes ConjunctionEntry from direct ADA binary representation.
+        Returns a tuple of (ConjunctionEntry, bytes_read).
+        """
+        return (ConjunctionEntry(),0)
 
+    @staticmethod
+    def to_bytes(item: ConjunctionEntry) -> bytes:
+        """
+
+        Serializes ConjunctionEntry into direct ADA binary layout.
+        """
+        return b""
 
 # --- Public API Stub (.pyi equivalent) ---
 

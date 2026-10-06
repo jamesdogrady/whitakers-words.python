@@ -1,4 +1,7 @@
 from __future__ import annotations
+from pydantic import dataclasses
+from importlib import metadata
+from importlib import metadata
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -73,7 +76,7 @@ class PropackEntryIOService:
         decl_part = f"{item.declension.to_string():<{PropackEntryIOService.DECN_WIDTH}}"
         
         # Put Pronoun_Kind_Type
-        kind_part = f"{WhitEnumIOService.to_string(PronounKindType,item.kind):>{PronounKindType.get-str_width()}}"
+        kind_part = f"{WhitEnumIOService.to_string(PronounKindType,item.kind):>{PronounKindType.get_str_width()}}"
         
         result = f"{decl_part} {kind_part}"
         
@@ -89,7 +92,35 @@ class PropackEntryIOService:
         """
         # Ada: Decn_Record_IO.Put (File, Item.Decl); Put (File, ' '); Pronoun_Kind_Type_IO.Put (File, Item.Kind);
         file.write(f"{item.declension.to_string()} ")
-        file.write(f"{WhitEnumIOService.to_string(PronounKindType,item.kind):>{PronounKindType.get-str_width()}}")
+        file.write(f"{WhitEnumIOService.to_string(PronounKindType,item.kind):>{PronounKindType.get_str_width()}}")
+    @staticmethod
+    def to_bytes(item: PropackEntry) -> bytes:
+        """
+        Serializes PropackEntry into direct ADA binary layout.
+        """
+        b_decl = DecnRecordIOService.to_bytes(item.declension)
+        b_kind = WhitEnumIOService.to_bytes(item.kind)
+        return b_decl + b_kind
+
+    @staticmethod
+    def from_bytes(buffer: bytes, offset: int = 0) -> Tuple[PropackEntry, int]:
+        """
+        Deserializes PropackEntry from direct ADA binary representation.
+        Returns a tuple of (PropackEntry, bytes_read).
+        """
+        current_offset = offset
+
+        decl_record, bytes_read = DecnRecordIOService.from_bytes(buffer, current_offset)
+        current_offset += bytes_read
+        pronoun_kind, bytes_read = WhitEnumIOService.from_bytes(PronounKindType, buffer, current_offset)
+        current_offset += bytes_read
+        total_bytes_read = current_offset - offset
+        return PropackEntry(
+            declension=decl_record,
+            kind=pronoun_kind
+        ), total_bytes_read
+
+        
 
 # --- Public API Stub (.pyi equivalent) ---
 

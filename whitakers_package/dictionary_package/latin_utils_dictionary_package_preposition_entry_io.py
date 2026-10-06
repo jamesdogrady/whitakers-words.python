@@ -1,11 +1,16 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import logging
+
+# pyrefly: ignore [missing-import]
+from .latin_utils_dictionary_package_numeral_entry_io    import NumeralEntry
 
 # --- Dependencies (Imported from previously migrated modules) ---
 
 from  ..inflections_package.latin_utils_inflections_package import CaseType,WhitEnumIOService
 
+logger = logging.getLogger(__name__)
 # --- Core Data Model ---
 
 class PrepositionEntry(BaseModel):
@@ -42,7 +47,7 @@ class PrepositionEntryIOService:
             return PrepositionEntry(), 0
 
         # Extract the numeric case code (e.g., 1 for Nominative, 2 for Genitive, etc.)
-        print("HERE trimmed is",trimmed);
+        logger.debug4("HERE trimmed is",trimmed);
         parts = trimmed.split()
         # this is not a digit
         #case_val = int(parts[0]) if parts[0].isdigit() else 0
@@ -76,6 +81,24 @@ class PrepositionEntryIOService:
         """
         # Ada: Case_Type_IO.Put (File, Item.Obj);
         file.write(f"{WhitEnumIOService.to_string(CaseType,item.obj):>{CaseType.get_str_width()}}")
+
+    @staticmethod
+    def from_bytes(data: bytes, offset: int = 0) -> Tuple[PrepositionEntry, int]:
+        """
+        Deserializes a  PrepositionEntry from binary structure layout mapping Ada records.
+
+        """
+        caseType, offset = WhitEnumIOService.from_bytes(CaseType, data)
+        return PrepositionEntry(obj=caseType), offset
+
+    @staticmethod
+    def to_bytes(item: PrepositionEntry) -> bytes:
+        """
+        Serializes a PrepositionEntry to binary structure format equivalent to memory layout.
+        """
+        buffer = bytearray()
+        buffer.extend(WhitEnumIOService.to_bytes(item.obj))
+        return bytes(buffer)
 
 # --- Public API Stub (.pyi equivalent) ---
 

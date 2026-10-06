@@ -6,7 +6,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from ..latin_utils.latin_utils_config import ConfigurationMode, ExecutionMethod
+from ..latin_utils.latin_utils_config import ConfigurationMode, MethodType
 
 from .words_main import WordsMainService
 from .word_parameters import WordParametersService
@@ -33,7 +33,7 @@ class WordsState(BaseModel):
     model_config = ConfigDict(validate_assignment=True)
 
     configuration: ConfigurationMode = ConfigurationMode.USER_VERSION
-    method: Optional[ExecutionMethod] = None
+    method: Optional[MethodType] = None
     suppress_preface: bool = False
     input_line: str = Field(default="", max_length=250)
     change_language_character: str = "^"
@@ -75,7 +75,7 @@ class WordsService:
 
     async def _execute_interactive_mode(self) -> None:
         """Handles simple execution with no parameters."""
-        self.state.method = ExecutionMethod.INTERACTIVE
+        self.state.method = MethodType.Interactive
         self.state.suppress_preface = False
         
         # Invoke the core engine with default user configuration
@@ -93,7 +93,7 @@ class WordsService:
             if len(self.args[0]) > 1:
                 # Actual logic for shifting dictionary context resides in WordParametersService
                 self.arguments_start = 1
-            self.state.method = ExecutionMethod.COMMAND_LINE_INPUT
+            self.state.method = MethodType.Command_Line_Input
 
         # One Argument: Could be a file to process or a word to translate
         if self.arg_count == 1:
@@ -101,22 +101,22 @@ class WordsService:
             try:
                 # Check if the argument refers to a valid file path
                 if Path(arg).exists():
-                    self.state.method = ExecutionMethod.COMMAND_LINE_FILES
+                    self.state.method = MethodType.Command_Line_Files
                 else:
                     raise AdaNameError
             except (AdaNameError, OSError):
                 # If not a file, treat as a single word/phrase
-                self.state.method = ExecutionMethod.COMMAND_LINE_INPUT
+                self.state.method = MethodType.Command_Line_Input
 
         # Multiple Arguments: Check if the first is a file
         elif self.arg_count >= 2:
             try:
                 if Path(self.args[0]).exists():
-                    self.state.method = ExecutionMethod.COMMAND_LINE_FILES
+                    self.state.method = MethodType.Command_Line_Files
                 else:
-                    self.state.method = ExecutionMethod.COMMAND_LINE_INPUT
+                    self.state.method = MethodType.Command_Line_Input
             except (AdaNameError, OSError):
-                self.state.method = ExecutionMethod.COMMAND_LINE_INPUT
+                self.state.method = MethodType.Command_Line_Input
 
         # Final dispatch to the engine
         await self.main_engine.run(ConfigurationMode.USER_VERSION)

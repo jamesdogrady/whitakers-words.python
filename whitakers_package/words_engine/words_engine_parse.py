@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 from typing import List, Optional, Tuple, Final, Dict, Any
 from pydantic import BaseModel, Field
@@ -19,10 +18,18 @@ from .words_engine_explanation_package import Explanations, NullMeaningType
 from .words_engine_word_package import WordPackageService
 from .words_engine_roman_numerals_package import RomanNumeralsService
 from .words_engine_tricks import TricksService
-from .words_context import word_package, dev_params
-from ..support_utils import ModeKind
+from .words_context import word_package
+from ..latin_utils.latin_utils_all_config import dev_params
+from ..latin_utils.support_utils_word_parameters import ModeKind
 from .words_engine_search_english import SearchEnglishService
-from .words_context import word_params
+from .words_engine_list_package import ListPackageService
+from ..latin_utils.latin_utils_all_config import word_params
+from ..latin_utils.support_utils_developer_parameters import MdevType
+from ..dictionary_package.latin_utils_dictionary_package import DictionaryKind
+from ..dictionary_package import latin_utils_dictionary_package_dictionary_entry_io
+from ..dictionary_package import latin_utils_dictionary_package_dictionary_entry_io
+from ..dictionary_package import latin_utils_dictionary_package_dictionary_entry_io
+from ..inflections_package import InflectionRecord,DecnRecord
 
 # Setup basic error file logging mapped to Ada's output needs
 logger = logging.getLogger("WordsEngine")
@@ -55,6 +62,7 @@ class WordsEngineParse:
         self.tricks_service = TricksService(word_package)
         self.search_english_service = SearchEnglishService()
         self.roman_numerals_service = RomanNumeralsService()
+        self.list_service = ListPackageService()
 
 
     def is_esse(self, t: str) -> bool:
@@ -179,7 +187,7 @@ class WordsEngineParse:
         # Sweep backwards
         for j in range(len(pa) - 1, -1, -1):
             q = pa[j].ir.qual
-            if q.pofs in (PartOfSpeechType.Tackon, PartOfSpeechType.Suffix) and ppl_on:
+            if q.pofs in (PartOfSpeechType.TACKON, PartOfSpeechType.SUFFIX) and ppl_on:
                 pass
             elif q.pofs == PartOfSpeechType.Vpar and q.vpar.of_case == CaseType.Nom and q.vpar.number == sum_info.number:
                 # Match participle logic
@@ -200,7 +208,7 @@ class WordsEngineParse:
 
         for j in range(len(pa) - 1, -1, -1):
             q = pa[j].ir.qual
-            if q.pofs in (PartOfSpeechType.Tackon, PartOfSpeechType.Suffix) and ppl_on:
+            if q.pofs in (PartOfSpeechType.TACKON, PartOfSpeechType.SUFFIX) and ppl_on:
                 pass
             elif q.pofs == PartOfSpeechType.Vpar:
                 ppl_on = True
@@ -220,9 +228,9 @@ class WordsEngineParse:
 
         for j in range(len(pa) - 1, -1, -1):
             q = pa[j].ir.qual
-            if q.pofs in (PartOfSpeechType.Tackon, PartOfSpeechType.Suffix) and ppl_on:
+            if q.pofs in (PartOfSpeechType.TACKON, PartOfSpeechType.SUFFIX) and ppl_on:
                 pass
-            elif q.pofs == PartOfSpeechType.Supine and q.supine.of_case == Acc:
+            elif q.pofs == PartOfSpeechType.SUPINE and q.supine.of_case == Acc:
                 ppl_on = True
                 supine_info = q.supine
                 
@@ -241,16 +249,16 @@ class WordsEngineParse:
 
     def perform_syncope(self, input_word: str, pa: List[ParseRecord], xp: Explanations):
         sypa: List[ParseRecord] = []
-        if dev_params.state.words_mdev["Do_Syncope"] and not self.state.no_syncope:
+        if dev_params.get_mdev_flag(MdevType.Do_Syncope) and not self.state.no_syncope:
             self.tricks_service.syncope(input_word, sypa, 0,xp)
             pa.extend(sypa) # Mirroring concatenation avoiding PA_LAST = 0 edgecase
         self.state.no_syncope = False
 
     def perform_pass(self, input_word: str, pa: List[ParseRecord], xp: Explanations):
-        save_do_fixes = word_params.words_mode.flags[ModeKind.DO_FIXES]
-        save_do_only_fixes = dev_params.state.words_mdev["Do_Only_Fixes"]
+        save_do_fixes = word_params.get_flag("Do_Fixes")
+        save_do_only_fixes = dev_params.get_mdev_flag(MdevType.Do_Only_Fixes)
 
-        word_params.words_mode.flags[ModeKind.DO_FIXES] = False
+        word_params.set_flag("Do_Fixes", False)
         self.roman_numerals_service.roman_numerals(input_word, pa,len(pa), xp)
         word_package.word(input_word, pa)
 
@@ -266,14 +274,17 @@ class WordsEngineParse:
         have_done_enclitic = False
         self.enclitic(input_word, pa, have_done_enclitic, xp)
  
-        word_params.words_mode.flags[ModeKind.DO_FIXES] = save_do_fixes
+        word_params.set_flag("Do_Fixes", save_do_fixes)
 
-        if not pa and word_params.words_mode.flags[ModeKind.DO_FIXES] :
-            dev_params.state.words_mdev["Do_Only_Fixes"] = True
+        if not pa and word_params.get_flag("Do_Fixes"):
+            dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,True)
+            logger.parse("perform_pass retry words with Do_Only_Fixes")
             word_package.word(input_word, pa)
             self.perform_syncope(input_word, pa, xp)
             self.enclitic(input_word, pa, have_done_enclitic, xp)
-            dev_params.state.words_mdev["Do_Only_Fixes"] = save_do_only_fixes
+            dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,save_do_only_fixes)
+        logger.parse("perform_pass %d %s",len(pa),str(xp))
+        
 
     def enclitic(self, input_word: str, pa: List[ParseRecord], have_done_enclitic: bool, xp: Explanations):
         if have_done_enclitic: return
@@ -282,30 +293,68 @@ class WordsEngineParse:
         try_str = input_word.lower()
         enclitic_limit = 1 if entering_pa_count > 0 else 4
 
+        TACKONS = getattr(word_package.addons, 'tackons', [])
+        
         for i in range(enclitic_limit):
-            less = try_str # mock subtract_tackon(try_str, TACKONS[i])
+            tack = TACKONS[i].tack.strip();
+            less = try_str
+
+            if try_str.endswith(tack):
+                less = try_str[:-len(tack)]
+            logger.parse("enclitic call %d to word [%s]  [%s] [%s]",i,tack,try_str,less)
             if less != try_str:
-                word(less, pa)
+                word_package.word(less, pa)
                 if len(pa) == entering_pa_count:
                     self.tricks_service.try_slury(less, pa, entering_pa_count, self.state.line_number, self.state.word_number, xp)
 
                 for rec in pa[entering_pa_count:]:
                     q = rec.ir.qual
-                    if q.pofs == PartOfSpeechType.V and q.verb.con == (5, 1):
+                    if q.pofs == PartOfSpeechType.V and q.verb.con == DecnRecord(which=5, var=1):
                         self.state.no_syncope = True
                         break
 
                 self.perform_syncope(input_word, pa, xp)
+                if len(pa) > entering_pa_count:
+                    qr=QualityRecord(Pofs=PartOfSpeechType.TACKON)
+                    ir=InflectionRecord(qual=qr)
+                    tackon_record = ParseRecord(
+                        stem=TACKONS[i].tack,
+                        ir=ir,
+                        d_k=DictionaryKind.Addons,
+                            mnpc=TACKONS[i].mnpc
+                    )
+                    logger.parse("enclitic adding %s %s",str(tackon_record),TACKONS[i].tack)
+                    pa.insert(entering_pa_count, tackon_record)
+                    have_done_enclitic = True
+                # note that we'll match at most one tackon, so quit when we find one.  No need to do all.
+                logger.parse("enclitic return");
                 return
 
     def tricks_enclitic(self, input_word: str, trpa: List[ParseRecord], xp: Explanations):
         entering_trpa_last = len(trpa)
         try_str = input_word.lower()
 
+        TACKONS = getattr(word_package.addons, 'tackons', [])
         for i in range(4): # que, ne, ve, (est)
-            less = try_str # mock subtract_tackon
+            tackon_entry = TACKONS[i]
+            tack = tackon_entry.tack.strip()
+            less = try_str[:-len(tack)] if try_str.endswith(tack) else try_str
+            
             if less != try_str:
-                self.tricks_service.try_tricks(less, trpa, self.state.line_number, self.state.word_number, xp)
+                self.tricks_service.try_tricks(less, trpa, len(trpa),self.state.line_number, self.state.word_number, xp)
+                
+                # If trick parses were added, insert the enclitic record at the start of the new block
+                if len(trpa) > entering_trpa_last:
+                    qr=QualityRecord(pofs=PartOfSpeechType.TACKON)
+                    ir=InflectionRecord(qual=qr)
+                    tackon_record = ParseRecord(
+                        stem=TACKONS[i].tack,
+                        ir=ir,
+                        d_k=DictionaryKind.Addons,
+                        mnpc=TACKONS[i].mnpc
+                    )
+                    trpa.insert(entering_trpa_last, tackon_record)
+                    
                 return
 
     def compounds_with_sum(self, pa: List[ParseRecord], next_word: str, xp: Explanations) -> bool:
@@ -362,19 +411,19 @@ class WordsEngineParse:
         self.perform_pass(input_word, pa, xp)
 
         if not pa and not (word_params.words_mode.flags[ModeKind.IGNORE_UNKNOWN_NAMES] and self.state.capitalized):
-            if word_params.words_mode.flags[ModeKind.DO_TRICKS]:
-                word_params.words_mode.flags[ModeKind.DO_TRICKS] = False
+            if word_params.get_flag("Do_Tricks") :
+                word_params.set_flag("Do_Tricks",False)
                 self.tricks_service.try_tricks(input_word, trpa, 0,self.state.line_number, self.state.word_number, xp)
                 if not trpa:
                     self.tricks_enclitic(input_word, trpa, xp)
                 pa.extend(trpa)
-                word_params.words_mode.flags[ModeKind.DO_TRICKS] = True
+                word_params.set_flag("Do_Tricks",True)
 
         if pa and configuration != 0: # configuration enum Only_Meanings check
-            if word_params.words_mode.flags[ModeKind.DO_COMPOUNDS]:
+            if word_params.get_flag("Do_Compounds"):
                 used_next_word = self.compounds_with_sum(pa, next_word, xp)
 
-        return WordAnalysis() # mock Analyse_Word(pa, input_word, xp)
+        return self.list_service.analyse_word(pa, len(pa), input_word, xp)
 
     def do_qvae_kludge(self, chars: List[str], j2: int, k: int):
         for i in range(j2, k - 1):
@@ -388,7 +437,7 @@ class WordsEngineParse:
 
     def report_unknown_error(self, input_line: str):
         print(f"Exception in PARSE_LINE processing {input_line}")
-        if dev_params.state.words_mode["Write_Unknowns_To_File"]:
+        if word_params.get_flag("Write_Unknowns_To_File"):
             # Fixed column alignments mimicking Ada Integer_Text_IO and Set_Col
             padding = max(0, 30 - len(input_line))
             log_str = f"{input_line}{' ' * padding}{self.state.line_number:5}{self.state.word_number:3}    ========   ERROR      "
@@ -396,10 +445,13 @@ class WordsEngineParse:
 
     def parse_line(self, configuration: int, input_line: str):
         try:
-            analyses = self.analyse_line(configuration, input_line)
-            # Output logic analogous to Put_Analysis
-            for analysis in analyses:
-                pass # List_Stems(Configuration, O.all, Analysis, Undashed);
+            analyses_list = self.analyse_line(configuration, input_line)
+            undashed = input_line.split("--")[0] if "--" in input_line else input_line
+            # Output logic analogous to Put_Analysis:
+            # put_analysis is just list_stems plus 
+            #self.list_service.put_analysis(configuration, analyses)
+            for a in analyses_list :
+                self.list_service.list_stems(configuration, a, undashed)
         except MemoryError:
             self.state.storage_error_count += 1
             if self.state.storage_error_count >= 4:
@@ -451,7 +503,7 @@ class WordsEngineParse:
             result = self.parse_latin_word(configuration, input_word, input_line, next_word)
             results.append(result)
             
-            if dev_params.state.words_mdev["Do_Only_Initial_Word"]:
+            if dev_params.get_mdev_flag(MdevType.Do_Only_Initial_Word):
                 break
 
         return results

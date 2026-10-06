@@ -22,6 +22,7 @@ from ..words_engine import (
     EWORD_SIZE, AUX_WORD_SIZE, EwdsRecord, EnglishSupportService, NULL_EWDS_RECORD
 )
 from ..latin_utils import StringsPackage
+from ..support_utils.initialize_logging import initialize_logging
 
 # --- Exceptions ---
 
@@ -174,7 +175,7 @@ class MakeewdsService:
 
                         # Use existing IO service for complex records [cite: 330-334]
                         print("Getting dict entry",line);
-                        de, _ = DictionaryEntryIOService.get(line)
+                        de, _ = DictionaryEntryIOService.get_from_string(line)
                         print("Got dict entry");
                         
                         # Process based on POFS [cite: 338-339]
@@ -253,6 +254,7 @@ class MakeewdsService:
 if __name__ == "__main__":
     # Sample execution mimicking standard Whitaker dictionary build
     service = MakeewdsService(checking=True)
+    initialize_logging() 
     try:
         suffix="GEN"
         input_name = "DICTLINE." + suffix

@@ -1,12 +1,14 @@
 from __future__ import annotations
 from typing import TextIO, Tuple, List
 from pydantic import BaseModel, Field, ConfigDict
+import logging
 
 # --- Dependencies (Imported from previously migrated modules) ---
 
-from ..inflections_package.latin_utils_inflections_package import  ComparisonType, WhitEnumIOService
+from ..inflections_package.latin_utils_inflections_package import  ComparisonType, WhitEnumIOService, get_parts_from_string
 
 # --- Core Logic Implementation ---
+logger = logging.getLogger(__name__)
 
 class AdverbEntry(BaseModel):
     """
@@ -25,35 +27,18 @@ class AdverbEntryIOService:
     """
 
     @staticmethod
-    def get(input_str: str) -> Tuple[AdverbEntry, int] :
+    def get_from_string(input_str: str) -> Tuple[AdverbEntry, int] :
         """
         Implementation of procedure Get (Item : out Adverb_Entry).
         Reads the comparison integer from the input string.
         """
         # Integer_IO.Get in Ada skips leading whitespace and reads the next integer
-        parts = []
-        found_parts=0;
-        part_start_idx=-1;
-        for i, char in enumerate(input_str):
-            if char.isspace():
-                if part_start_idx != -1 :
-                    parts.append( input_str[part_start_idx:i]);
-                    part_start_idx=-1;
-                    found_parts = found_parts + 1;
-                    if ( found_parts >=1 ) :
-                        break;
-            else:
-                if part_start_idx == -1 :
-                    part_start_idx = i
-        if found_parts == 0 :
-            return AdverbEntry(),0
-
-        try:
-            # Map the integer value to the ComparisonType enum
-            print("ADV ",parts[0],i);
-            return (AdverbEntry(comparison=WhitEnumIOService.from_string(ComparisonType,parts[0])),i)
-        except (ValueError, IndexError):
-            return (AdverbEntry(),0)
+        parts = get_parts_from_string(input_str,1,0)
+        if ( len(parts) != 1 ) :
+            return AdverbEntry(),0;
+        # Map the integer value to the ComparisonType enum
+        logger.debug4("AdverbEntryIOService.get_from_string",parts[0]);
+        return (AdverbEntry(comparison=WhitEnumIOService.from_string(ComparisonType,parts[0][0]))),parts[0][1]
 
     @staticmethod
     def put(output: TextIO, item: AdverbEntry) -> None:
@@ -69,6 +54,23 @@ class AdverbEntryIOService:
         buffer: List[str] = []
         buffer.append(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>2}")
         return "".join(buffer);
+    @staticmethod
+    def to_bytes(item: AdverbEntry) -> bytes:
+        """Serializes the record into fixed-width binary ADA structures."""
+        return WhitEnumIOService.to_bytes(item.comparison)
+        
+    @staticmethod
+    def from_bytes(data: bytes, offset: int = 0) -> Tuple[AdverbEntry, int]:
+        """
+        Deserializes the record from fixed-width binary ADA structures.
+        Returns a tuple of (AdverbEntry, bytes_read).
+        """
+        # Assuming ComparisonType takes up 1 byte in the binary structure
+        bytes_read = 1
+        segment = data[offset : offset + bytes_read]
+        comp_val, bytes_read = WhitEnumIOService.from_bytes(ComparisonType, segment)
+        
+        return AdverbEntry(comparison=comp_val), bytes_read
 
 # --- Public API Stub (.pyi equivalent) ---
 
@@ -81,7 +83,7 @@ class AdverbEntry(BaseModel):
 
 class AdverbEntryIOService:
     @staticmethod
-    def get(input_str: str) -> AdverbEntry: ...
+    def get_from_string(input_str: str) -> AdverbEntry: ...
     @staticmethod
     def put(output: TextIO, item: AdverbEntry) -> None: ...
 """

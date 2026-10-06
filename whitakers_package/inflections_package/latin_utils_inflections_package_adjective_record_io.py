@@ -2,6 +2,8 @@ from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 import struct
+import logging
+
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 from .latin_utils_inflections_package import (
@@ -14,6 +16,9 @@ from .latin_utils_inflections_package import (
 
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
 from .latin_utils_inflections_package import  get_parts_from_string
+
+logger = logging.getLogger(__name__)
+
 # --- Core Data Model ---
 
 class AdjectiveRecord(BaseModel):
@@ -78,7 +83,7 @@ class AdjectiveRecordIOService:
         # 5. Skip Spacer and Parse Comparison
         # Comparison_Type_IO.Get (..., Last); #[cite: 2626]
         comp_segment = parts[3][0]
-        print("HERE comp_segment", comp_segment,parts[3][1],source[parts[3][1]:])
+        logger.debug4("HERE comp_segment", comp_segment,parts[3][1],source[parts[3][1]:])
 
         # Construct record (Assuming sub-service integer-to-enum conversion)
         target = AdjectiveRecord(
@@ -128,7 +133,7 @@ class AdjectiveRecordIOService:
         file.write(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>{ComparisonType.get_str_width()}}") ##[cite: 2618]
     
     @staticmethod
-    def to_bytes(item: AdjectiveRecord) -> bytes:
+    def to_bytes(item: AdjectiveRecord) -> bytes :
         """
         Serializes the AdjectiveRecord into a raw byte structure for Ada memory parity.
         """
@@ -142,26 +147,26 @@ class AdjectiveRecordIOService:
         return decn_bytes + case_bytes + num_bytes + gender_bytes + comp_bytes
 
     @staticmethod
-    def from_bytes(data: bytes) -> AdjectiveRecord:
+    def from_bytes(data: bytes) -> Tuple[AdjectiveRecord,int]:
         """
         Deserializes raw bytes directly into an AdjectiveRecord.
         Requires DecnRecord.from_bytes() exact length for slicing.
         """
         DECN_LEN = 8
         
-        decn_rec = DecnRecordIOService.from_bytes(data[:DECN_LEN])
+        decn_rec, _ = DecnRecordIOService.from_bytes(data[:DECN_LEN])
         
         case_bytes = data[DECN_LEN : DECN_LEN+1]
         num_bytes = data[DECN_LEN+1 : DECN_LEN+2]
         gender_bytes = data[DECN_LEN+2 : DECN_LEN+3]
         comp_bytes = data[DECN_LEN+3 : DECN_LEN+4]
         
-        return AdjectiveRecord(
+        return (AdjectiveRecord(
             declension=decn_rec,
-            of_case=WhitEnumIOService.from_bytes(CaseType, case_bytes),
-            number=WhitEnumIOService.from_bytes(NumberType, num_bytes),
-            gender=WhitEnumIOService.from_bytes(GenderType, gender_bytes),
-            comparison=WhitEnumIOService.from_bytes(ComparisonType, comp_bytes)
+            of_case=WhitEnumIOService.from_bytes(CaseType, case_bytes)[0],
+            number=WhitEnumIOService.from_bytes(NumberType, num_bytes)[0],
+            gender=WhitEnumIOService.from_bytes(GenderType, gender_bytes)[0],
+            comparison=WhitEnumIOService.from_bytes(ComparisonType, comp_bytes)[0]),DECN_LEN+4
         )
 
 # --- Public API Stub (.pyi equivalent) ---

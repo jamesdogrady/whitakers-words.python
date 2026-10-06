@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field, ConfigDict
 # --- Dependencies (Imported from previously migrated modules) ---
 from .english_support_package import EwdsRecord, EnglishSupportService
 from .latin_utils_config import LatinUtilsConfig
+from ..support_utils.initialize_logging import initialize_logging
+
 
 # --- Custom Exceptions ---
 
@@ -92,6 +94,7 @@ class MakeEFileService:
 # --- Public API Stubs ---
 
 async def main():
+    initialize_logging()
     service = MakeEFileService()
     await service.run_conversion()
 

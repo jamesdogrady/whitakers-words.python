@@ -21,6 +21,22 @@ class DecnRecord(BaseModel):
         """Provides a standard space-separated representation of the record #[cite: 2775-2778]."""
         return f"{self.which} {self.var}"
 
+    def __lt__(self, other: 'DecnRecord') -> bool:
+        if self.which < other.which or (self.which == other.which and self.var < other.var):
+            return True
+        return False
+
+    def __le__(self, other: 'DecnRecord') -> bool:
+        # Replicates Ada's `Right = Decn_Record'(0, 0)` and `Right = Decn_Record'(Left.Which, 0)`
+        if self == other or (other.which == 0 and other.var == 0 and self.which != 9) or (other.which == self.which and other.var == 0):
+            return True
+        return False
+        
+    def __eq__(self, other: 'DecnRecord') -> bool:
+        if not isinstance(other, DecnRecord): 
+            return False
+        return self.which == other.which and self.var == other.var
+
 
 # --- Migration Service ---
 
@@ -84,12 +100,12 @@ class DecnRecordIOService:
         return struct.pack('ii', item.which, item.var)
 
     @staticmethod
-    def from_bytes(data: bytes) -> DecnRecord:
+    def from_bytes(data: bytes, offset:int =0 ) -> Tuple[DecnRecord, int]:
         """
         Deserializes from an 8-byte Ada record buffer.
         """
-        which_val, var_val = struct.unpack('ii', data)
-        return DecnRecord(which=which_val, var=var_val)
+        which_val, var_val = struct.unpack('ii', data[offset:offset+8])
+        return (DecnRecord(which=which_val, var=var_val), 8)
 
 # --- Public API Stub (.pyi equivalent) ---
 

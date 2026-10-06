@@ -106,6 +106,36 @@ class TranslationRecordIOService:
         file.write(f"{item.freq.value} ")
         file.write(f"{WhitEnumIOService.to_string(FrequencyType, item.freq):1}")
         file.write(f"{item.source.value}")
+ 
+    @staticmethod
+    def from_bytes(data: bytes, offset: int) -> Tuple[TranslationRecord, int]:
+        """
+        Extracts a TranslationRecord from a byte array starting at the given offset.
+        Returns the populated TranslationRecord and the number of bytes read.
+        """
+        # The structure takes exactly 9 bytes (5 fields + 4 spacers)
+        bytes_to_read = 9
+        if offset + bytes_to_read > len(data):
+            # Fallback or error handling for truncated data
+            return TranslationRecord(), 0
+
+        source_str = data[offset:offset+bytes_to_read].decode('ascii', errors='ignore')
+        record, _ = TranslationRecordIOService.get_from_string(source_str)
+        
+        return record, bytes_to_read
+
+    @staticmethod
+    def to_bytes(item: TranslationRecord) -> bytes:
+        """
+        Serializes a TranslationRecord into fixed-width bytes for binary outputs.
+        """
+        # Formats to the exact 9-character required representation
+        record_str = TranslationRecordIOService.put_to_string(item)
+        return record_str[0:9].encode('ascii')
+
+
+
+
 
 # --- Public API Stub (.pyi equivalent) ---
 

@@ -2,19 +2,24 @@ import asyncio
 import sys 
 from pathlib import Path
 from typing import Final, List, Optional, TextIO
-from pydantic import BaseModel, Field, ConfigDict # --- Dependencies (Imported from previously migrated modules) --- from ..support_utils import   ExecutionMethod
+from pydantic import BaseModel, Field, ConfigDict # --- Dependencies (Imported from previously migrated modules) ---
+import logging
 import traceback
-from ..latin_utils.latin_utils_config import ConfigurationType
+from ..latin_utils import   MethodType
+from ..latin_utils.latin_utils_config import ConfigurationType,MethodType
 from ..dictionary_package import DictionaryKind
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import  DictionaryEntryIOService
-from ..support_utils import  WordParametersService,ModeKind,ExecutionMethod
-from ..support_utils import  MdevType
+from ..latin_utils.latin_utils_all_config import word_params
+from ..latin_utils.latin_utils_all_config import dev_params
+from ..latin_utils.latin_utils_all_config import config
+from ..latin_utils.support_utils_word_parameters import ModeKind
+from ..latin_utils.support_utils_developer_parameters import MdevType
 from ..latin_utils import StringsPackage
 from ..latin_utils.latin_utils_preface import PrefaceService
 from .banner import BannerService
 from ..words_engine  import WordsEngineParse
-from ..words_engine  import dev_params
 from ..words_engine import word_package
+logger= logging.getLogger(__name__)
 
 # --- Custom Exceptions ---
 
@@ -38,7 +43,7 @@ class ProcessInputService:
         self,
         preface: PrefaceService,
         parse_service: WordsEngineParse,
-        word_params: WordParametersService,
+        word_params: word_params,
         dict_io: DictionaryEntryIOService,
         banner: BannerService
     ):
@@ -68,9 +73,10 @@ class ProcessInputService:
         """
         try:
             # PARSE logic for direct command line #[cite: 74]
-            if self.word_params.mode == ExecutionMethod.COMMAND_LINE_INPUT:
+            if config.get_method_type() == MethodType.Command_Line_Input:
+                print("Processing command line",command_line)
                 if self.strings.trim(command_line):
-                     self.parse_service.analyse_line(configuration, command_line) #[cite: 74]
+                     self.parse_service.parse_line(configuration, command_line) #[cite: 74]
             
             else:
                 # Standard interactive/file execution #[cite: 75]
@@ -98,9 +104,9 @@ class ProcessInputService:
                     pass
 
             # Cleanup phase #[cite: 84-85]
-            self._delete_if_open(DictionaryKind.LOCAL)
-            self._delete_if_open(DictionaryKind.ADDONS)
-            self._delete_if_open(DictionaryKind.UNIQUE)
+            self._delete_if_open(DictionaryKind.General)
+            self._delete_if_open(DictionaryKind.Addons)
+            self._delete_if_open(DictionaryKind.Unique)
 
         except GiveUpError:
             self.preface.put_line("Giving up!") #[cite: 86]
@@ -130,10 +136,10 @@ class ProcessInputService:
                     self._reset_to_standard_input() #[cite: 56]
                     return True
 
-            print("HERE line is ",line)
             trimmed = self.strings.trim(line)
             if trimmed:
                 first_char = line[0]
+                logger.debug3("get_input_line [%s] [%s] [%s] %s  ",first_char,self.is_standard_input,config.suppress_preface,type(config.suppress_preface))
 
                 # File redirection (@File) #[cite: 57]
                 if first_char == self.dev_params.state.start_file_character:
@@ -145,16 +151,16 @@ class ProcessInputService:
 
                 # Interactive Parameter Change (#) #[cite: 59]
                 elif (first_char == self.word_params.change_parameter_character and 
-                      self.is_standard_input and not self.dev_params.suppress_preface):
+                      self.is_standard_input and not config.suppress_preface):
                      self.word_params.change_parameters() #[cite: 59]
 
                 # Language Swap (~) #[cite: 60]
                 elif first_char == self.dev_params.state.change_language_character:
-                     self.word_params.change_language(line[1] if len(line) > 1 else "") #[cite: 60]
+                     word_package.change_language(line[1] if len(line) > 1 else "") #[cite: 60]
 
                 # Developer Mode Change (&) #[cite: 61]
                 elif (first_char == self.dev_params.state.change_developer_modes_character and 
-                      self.is_standard_input and not self.dev_params.suppress_preface):
+                      self.is_standard_input and not config.suppress_preface):
                      self.dev_params.change_developer_modes() #[cite: 61]
 
                 # Normal word/line parsing #[cite: 62]
@@ -163,13 +169,12 @@ class ProcessInputService:
                         self.preface.new_line()
                         self.preface.put_line(line) #[cite: 63]
                     
-                    if self.word_params.words_mode.flags[ModeKind.HAVE_OUTPUT_FILE]:
-                        if not self.dev_params.suppress_preface:
+                    if self.word_params.get_flag("Have_Output_File"): #[cite: 64]
+                        if not config.suppress_preface:
                              self.dev_params.write_to_output_file(line) #[cite: 64]
 
                     self.line_number += 1 #[cite: 65]
-                    print("HEre before call to analyse line")
-                    self.parse_service.analyse_line(configuration, line) #[cite: 66]
+                    self.parse_service.parse_line(configuration, line) #[cite: 66]
 
             return True
 
@@ -180,12 +185,12 @@ class ProcessInputService:
         except EOFError: #[cite: 69]
             if not self.is_standard_input:
                 self._reset_to_standard_input()
-                if self.word_params.mode == ExecutionMethod.COMMAND_LINE_FILES:
+                if config.get_method_type() == MethodType.Command_Line_Files :
                     raise GiveUpError() #[cite: 70]
                 return True
             raise GiveUpError() #[cite: 73]
 
-    async def _delete_if_open(self, dict_name: DictionaryKind) -> None:
+    def _delete_if_open(self, dict_name: DictionaryKind) -> None:
         """Safely closes and deletes temporary dictionary segments#[cite: 45]."""
         try:
             # Implementation assumes Dict_IO can check status and delete by kind #[cite: 45-47]

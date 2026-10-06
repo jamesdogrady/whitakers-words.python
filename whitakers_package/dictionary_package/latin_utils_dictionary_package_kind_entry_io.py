@@ -7,116 +7,127 @@ from pydantic import BaseModel, Field, ConfigDict
 # --- Dependencies (Imported from previously migrated modules) ---
 
 from ..inflections_package.latin_utils_inflections_package import PartOfSpeechType
-
-# --- Core Data Model ---
+from whitakers_package.inflections_package.latin_utils_inflections_package import WhitEnumIOService,NounKindType,PronounKindType,NumeralValueType,VerbKindType,get_parts_from_string
 
 class KindEntry(BaseModel):
     """
     Expert migration of the Ada Kind_Entry variant record.
-    Represents part-of-speech specific metadata found in dictionary records #[cite: 3113-3116].
+    Represents part-of-speech specific metadata found in dictionary records[cite: 3].
     """
     model_config = ConfigDict(validate_assignment=True, frozen=True)
 
     pofs: PartOfSpeechType = Field(..., alias="Pofs")
-    # Variant fields based on POFS 
-    n_kind: Optional[int] = Field(default=None)
-    pron_kind: Optional[int] = Field(default=None)
-    pack_kind: Optional[int] = Field(default=None)
-    num_value: Optional[int] = Field(default=None)
-    v_kind: Optional[int] = Field(default=None)
-    vpar_kind: Optional[int] = Field(default=None)
-    supine_kind: Optional[int] = Field(default=None)
+    
+    # Variant fields based on POFS, mapped to their correct specific types[cite: 3].
+    n_kind: Optional[NounKindType] = Field(default=None)
+    pron_kind: Optional[PronounKindType] = Field(default=None)
+    pack_kind: Optional[PronounKindType] = Field(default=None)
+    num_value: Optional[NumeralValueType] = Field(default=None)
+    v_kind: Optional[VerbKindType] = Field(default=None)
+    vpar_kind: Optional[VerbKindType] = Field(default=None)
+    supine_kind: Optional[VerbKindType] = Field(default=None)
 
-NullKindEntry = KindEntry(Pofs=PartOfSpeechType.X);
+NullKindEntry = KindEntry(Pofs=PartOfSpeechType.X)
+
 # --- Migration Service ---
 
 class KindEntryIOService:
     """
     Migration of the Kind_Entry_IO package body.
-    Handles fixed-width parsing and formatting for POS kinds #[cite: 3113-3116].
+    Handles fixed-width parsing and formatting for POS kinds[cite: 3].
     """
 
-    # Matches Kind_Entry_IO.Default_Width in the Ada spec#[cite: 3130, 3167].
-    DEFAULT_WIDTH: Final[int] = 2
+    # Matches Kind_Entry_IO.Default_Width in the Ada spec[cite: 3].
+    #TO_BEING
+    DEFAULT_WIDTH: Final[int] = 8
+    # Matches Numeral_Value_Type_IO_Default_Width used for Num types[cite: 3].
+    NUMERAL_VALUE_WIDTH: Final[int] = 5
 
     @staticmethod
-    def get_from_string(source: str, pofs: PartOfSpeechType) -> KindEntry:
+    def get_from_string(source: str, pofs: PartOfSpeechType) -> Tuple[KindEntry, int]:
         """
-        Implementation of procedure Get (Source : String; POFS : Part_Of_Speech_Type; ...).
-        Parses kind information based on the grammatical part of speech #[cite: 3190-3194].
+        Implementation of procedure Get (Source : String; POFS : Part_Of_Speech_Type; Target : out Kind_Entry; Last : out Integer).
+        Parses kind information based on the grammatical part of speech and returns the consumed character count[cite: 3].
         """
-        # Note: Ada logic uses specific IO packages for each kind (e.g., Noun_Kind_Type_IO).
-        # These are mapped here to standard integer parsing for the dictionary format #[cite: 3194-3202].
-        segment = source[:KindEntryIOService.DEFAULT_WIDTH].strip()
-        val = int(segment) if segment else 0
+        consumed = 0
+        val = None
+        segment = source[:KindEntryIOService.DEFAULT_WIDTH]
+        parts = get_parts_from_string(source,1,0);
 
         match pofs:
             case PartOfSpeechType.N:
-                return KindEntry(pofs=pofs, n_kind=val) #[cite: 3194]
+                n_kind = WhitEnumIOService.from_string(NounKindType,parts[0][0])
+                return KindEntry(Pofs=pofs, n_kind=n_kind), parts[0][1]
             case PartOfSpeechType.PRON:
-                return KindEntry(pofs=pofs, pron_kind=val) #[cite: 3195]
+                pron_kind = WhitEnumIOService.from_string(PronounKindType,parts[0][0])
+                return KindEntry(Pofs=pofs, pron_kind=pron_kind), parts[0][1]
             case PartOfSpeechType.PACK:
-                return KindEntry(pofs=pofs, pack_kind=val) #[cite: 3196]
+                pack_kind = WhitEnumIOService.from_string(PronounKindType,parts[0][0])
+                return KindEntry(Pofs=pofs, pack_kind=pack_kind), parts[0][1]
             case PartOfSpeechType.NUM:
-                return KindEntry(pofs=pofs, num_value=val) #[cite: 3198]
+                num_value = int(parts[0][0])
+                return KindEntry(Pofs=pofs, num_value=num_value), parts[0][1]
             case PartOfSpeechType.V:
-                return KindEntry(pofs=pofs, v_kind=val) #[cite: 3200]
+                v_kind = WhitEnumIOService.from_string(VerbKindType,parts[0][0])
+                return KindEntry(Pofs=pofs, v_kind=v_kind), parts[0][1]
             case PartOfSpeechType.VPAR:
-                return KindEntry(pofs=pofs, vpar_kind=val) #[cite: 3201]
+                vpar_kind = WhitEnumIOService.from_string(VerbKindType,parts[0][0])
+                return KindEntry(Pofs=pofs, vpar_kind=vpar_kind), parts[0][1]
             case PartOfSpeechType.SUPINE:
-                return KindEntry(pofs=pofs, supine_kind=val) #[cite: 3202]
+                supine_kind = WhitEnumIOService.from_string(VerbKindType,parts[0][0])
+                return KindEntry(Pofs=pofs, supine_kind=supine_kind), parts[0][1]
             case _:
-                # For Adj, Adv, Prep, etc., no value is stored #[cite: 3197, 3199, 3203-3209].
-                return KindEntry(pofs=pofs)
+                return KindEntry(Pofs=pofs), 0
 
     @staticmethod
-    def put_to_string(item: KindEntry) -> str:
+    def put_to_string(item: KindEntry, buffer_length: int = 0) -> str:
         """
         Implementation of procedure Put (Target : out String; POFS : Part_Of_Speech_Type; ...).
-        Formats the kind entry into a fixed-width segment for DICTLINE output #[cite: 3210-3224].
+        Formats the kind entry into a fixed-width segment for DICTLINE output and pads the remainder of the target[cite: 3].
         """
-        # Determine the value to write based on the record variant #[cite: 3212-3221]
         val: Optional[int] = None
+        width = 0
+
         match item.pofs:
-            case PartOfSpeechType.N: val = item.n_kind
-            case PartOfSpeechType.PRON: val = item.pron_kind
-            case PartOfSpeechType.PACK: val = item.pack_kind
-            case PartOfSpeechType.NUM: val = item.num_value
-            case PartOfSpeechType.V: val = item.v_kind
-            case PartOfSpeechType.VPAR: val = item.vpar_kind
-            case PartOfSpeechType.SUPINE: val = item.supine_kind
+            case PartOfSpeechType.N:
+                val = WhitEnumIOService.to_string(NounKindType,item.n_kind);
+                width = KindEntryIOService.DEFAULT_WIDTH
+            case PartOfSpeechType.PRON:
+                val = WhitEnumIOService.to_string(PronounKindType,item.n_kind);
+                width = KindEntryIOService.DEFAULT_WIDTH
+            case PartOfSpeechType.PACK:
+                val = WhitEnumIOService.to_string(PronounKindType,item.pack_kind);
+                width = KindEntryIOService.DEFAULT_WIDTH
+            case PartOfSpeechType.NUM:
+                val = str(item.num_value)
+                width = KindEntryIOService.NUMERAL_VALUE_WIDTH
+            case PartOfSpeechType.V:
+                val = WhitEnumIOService.to_string(VerbKindType,item.v_kind);
+                width = KindEntryIOService.DEFAULT_WIDTH
+            case PartOfSpeechType.VPAR:
+                val = WhitEnumIOService.to_string(VerbKindType,item.vpar_kind);
+                width = KindEntryIOService.DEFAULT_WIDTH
+            case PartOfSpeechType.SUPINE:
+                val = WhitEnumIOService.to_string(VerbKindType,item.supine_kind);
+                width = KindEntryIOService.DEFAULT_WIDTH
+            case _:
+                width = 0
 
-        # If a value exists, format it right-justified within Default_Width #[cite: 3213-3220].
-        # Otherwise, fill with spaces.
-        if val is not None:
-            output = f"{val:>{KindEntryIOService.DEFAULT_WIDTH}}"
-        else:
-            output = " " * KindEntryIOService.DEFAULT_WIDTH
+        output = ""
+        if width > 0:
+            v = val if val is not None else 0
+            output = f"{v:>{width}}"
 
-        # Ensure the string is exactly Default_Width long and pad remainder with spaces.
-        return output[:KindEntryIOService.DEFAULT_WIDTH].ljust(KindEntryIOService.DEFAULT_WIDTH)
+        if buffer_length > 0:
+            output = output.ljust(buffer_length)
+            
+        return output
 
     @staticmethod
     async def put_to_file(file: TextIO, item: KindEntry) -> None:
         """
         Implementation of procedure Put (File : File_Type; ...).
-        Writes the formatted kind string to a file stream #[cite: 3166-3177].
+        Writes the formatted kind string to a file stream[cite: 3].
         """
         content = KindEntryIOService.put_to_string(item)
         file.write(content)
-
-# --- Public API Stub (.pyi equivalent) ---
-
-"""
-from typing import TextIO
-from .dictionary_package import KindEntry, PartOfSpeechType
-
-class KindEntryIOService:
-    DEFAULT_WIDTH: int = 2
-    @staticmethod
-    def get_from_string(source: str, pofs: PartOfSpeechType) -> KindEntry: ...
-    @staticmethod
-    def put_to_string(item: KindEntry) -> str: ...
-    @staticmethod
-    async def put_to_file(file: TextIO, item: KindEntry) -> None: ...
-"""

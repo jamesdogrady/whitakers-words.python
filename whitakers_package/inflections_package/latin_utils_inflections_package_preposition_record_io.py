@@ -1,9 +1,11 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import logging
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 from .latin_utils_inflections_package  import CaseType, WhitEnumIOService
+logger = logging.getLogger(__name__)
 
 # --- Core Data Model ---
 
@@ -52,7 +54,7 @@ class PrepositionRecordIOService:
         
         # Return the record and the last character position processed #[cite: 2607]
         last_pos = source.find(parts[0]) + len(parts[0])
-        print("HEre:  ["+parts[0]+"]["+source+"] ",last_pos)
+        logger.debug4("HEre:  ["+parts[0]+"]["+source+"] ",last_pos)
         return target, last_pos
 
     @staticmethod
@@ -87,13 +89,13 @@ class PrepositionRecordIOService:
         return WhitEnumIOService.to_bytes(item.of_case)
 
     @staticmethod
-    def from_bytes(data: bytes) -> PrepositionRecord:
+    def from_bytes(data: bytes) -> Tuple[ PrepositionRecord,int]:
         """
         Deserializes a PrepositionRecord from raw bytes.
         """
-        case_val = WhitEnumIOService.from_bytes(CaseType, data[0:1])
+        case_val, _ = WhitEnumIOService.from_bytes(CaseType, data[0:1])
         
-        return PrepositionRecord(of_case=case_val)
+        return PrepositionRecord(of_case=case_val),1
 # --- Public API Stub (.pyi equivalent) ---
 
 """

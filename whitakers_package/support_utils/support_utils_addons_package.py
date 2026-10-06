@@ -2,21 +2,39 @@ from __future__ import annotations
 from typing import Final, List, Optional, Tuple, TextIO, TypeAlias, Annotated
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
+import traceback
 
 # --- Dependencies from Latin_Utils (Import context) ---
 from ..inflections_package import (
-    StemType, PartOfSpeechType, MeaningType, StemKeyType,
-    NullStemType, NullMeaningType, MAX_STEM_SIZE, MAX_MEANING_SIZE
+    StemType, PartOfSpeechType, MeaningType, 
+    NullStemType, StemKeyType, NullMeaningType, MAX_STEM_SIZE, MAX_MEANING_SIZE
 )
+
+from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
+
 from ..dictionary_package import (
         AdjectiveEntry,
+        AdjectiveEntryIOService,
         NounEntry,
+        NounEntryIOService,
         PronounEntry,
+        PronounEntryIOService,
         PropackEntry,
-        NumeralEntry, AdverbEntry, VerbEntry
+        PropackEntryIOService,
+        AdverbEntry,
+        AdverbEntryIOService,
+        VerbEntry,
+        VerbEntryIOService,
+        NumeralEntry, 
+        NumeralEntryIOService,
+
 )
-from .support_utils_addons_package_target_entry_io import StringsPackage,TargetEntry
-from .support_utils_addons_package_prefix_entry_io import PrefixEntry
+from ..latin_utils import StringsPackage
+
+# Assuming availability of these packages based on Ada context
+from ..latin_utils.support_utils_developer_parameters import (
+    MdevType
+)
 
 # --- Type Aliases and Subtypes ---
 
@@ -26,28 +44,42 @@ MaxFixSize: Final[int] = MAX_STEM_SIZE
 
 TargetPofsType: TypeAlias = Annotated[
     PartOfSpeechType, 
-    Field(description="Range X .. V") # ##[cite: 3177, 3247]
+    Field(description="Range X .. V")
 ]
 
 # --- Core Addons Data Models ---
 
-class TackonEntry(BaseModel):
-    """Entry containing a base target entry for enclitics##[cite: 3191, 3261]."""
+class TargetEntry(BaseModel):
+    """Variant record wrapper for Target."""
     model_config = ConfigDict(frozen=True)
-    base: TargetEntry = Field(default_factory=lambda: TargetEntry())
+    pofs: TargetPofsType = PartOfSpeechType.X
+    n: Optional[NounEntry] = None
+    pron: Optional[PronounEntry] = None
+    pack: Optional[PropackEntry] = None
+    adj: Optional[AdjectiveEntry] = None
+    num: Optional[NumeralEntry] = None
+    adv: Optional[AdverbEntry] = None
+    v: Optional[VerbEntry] = None
+
+class TackonEntry(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    base: TargetEntry = Field(default_factory=TargetEntry)
+
+class PrefixEntry(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    root: PartOfSpeechType = PartOfSpeechType.X
+    target: PartOfSpeechType = PartOfSpeechType.X
 
 class SuffixEntry(BaseModel):
-    """Entry defining transformations for suffixes ##[cite: 3204-3206, 3274-3276]."""
     model_config = ConfigDict(frozen=True)
     root: PartOfSpeechType = PartOfSpeechType.X
     root_key: StemKeyType = 0
-    target: TargetEntry = Field(default_factory=lambda: TargetEntry())
+    target: TargetEntry = Field(default_factory=TargetEntry)
     target_key: StemKeyType = 0
 
 # --- Addon Items ---
 
 class TackonItem(BaseModel):
-    """Runtime item for tackon processing ##[cite: 3212-3213, 3282-3283]."""
     model_config = ConfigDict(validate_assignment=True)
     pofs: PartOfSpeechType = PartOfSpeechType.TACKON
     tack: StemType = NullStemType
@@ -55,7 +87,6 @@ class TackonItem(BaseModel):
     mnpc: int = 0
 
 class PrefixItem(BaseModel):
-    """Runtime item for prefix processing ##[cite: 3214-3216, 3284-3286]."""
     model_config = ConfigDict(validate_assignment=True)
     pofs: PartOfSpeechType = PartOfSpeechType.PREFIX
     fix: FixType = NullFixType
@@ -64,7 +95,6 @@ class PrefixItem(BaseModel):
     mnpc: int = 0
 
 class SuffixItem(BaseModel):
-    """Runtime item for suffix processing ##[cite: 3217-3219, 3287-3289]."""
     model_config = ConfigDict(validate_assignment=True)
     pofs: PartOfSpeechType = PartOfSpeechType.SUFFIX
     fix: FixType = NullFixType
@@ -72,16 +102,249 @@ class SuffixItem(BaseModel):
     entr: SuffixEntry = Field(default_factory=SuffixEntry)
     mnpc: int = 0
 
+# --- I/O Service Classes ---
+import struct
+from typing import Tuple
+
+# Assuming imports from your larger package structure:
+from ..inflections_package import PartOfSpeechType
+
+
+class TargetEntryIOService:
+    # From Ada: Target_Entry_Io.Default_Width := Part_Of_Speech_Type_IO.Default_Width + 1 + Numeral_Entry_IO.Default_Width
+    DEFAULT_WIDTH: int = PartOfSpeechType.get_str_width() + 1 + NumeralEntryIOService.DEFAULT_WIDTH
+
+    @staticmethod
+    def from_string(s: str) -> Tuple[TargetEntry, int]:
+        """
+        Parses the POFS discriminant, then delegates to the appropriate 
+        sub-component IOService, tracking the cumulative parsed length.
+        """
+        s_stripped = s.lstrip()
+        spaces_skipped = len(s) - len(s_stripped)
+        
+        tokens = s_stripped.split(None, 1)
+        if not tokens:
+            return TargetEntry(pofs=PartOfSpeechType.X), len(s)
+            
+        pofs_str = tokens[0].upper()
+        try:
+            pofs = PartOfSpeechType[pofs_str]
+        except KeyError:
+            pofs = PartOfSpeechType.X
+            
+        pofs_cursor = spaces_skipped + len(tokens[0])
+        remainder = s[pofs_cursor:].upper()
+        
+        kwargs = {"pofs": pofs}
+        parsed_len = pofs_cursor
+
+        # Delegate to sub-services based on the variant discriminant
+        match pofs:
+            case PartOfSpeechType.N:
+                sub_entry, sub_len = NounEntryIOService.get_from_string(remainder)
+                kwargs["n"] = sub_entry
+                parsed_len += sub_len
+            case PartOfSpeechType.PRON:
+                sub_entry, sub_len = PronounEntryIOService.get_from_string(remainder)
+                kwargs["pron"] = sub_entry
+                parsed_len += sub_len
+            case PartOfSpeechType.PACK:
+                sub_entry, sub_len = PropackEntryIOService.get_from_string(remainder)
+                kwargs["pack"] = sub_entry
+                parsed_len += sub_len
+            case PartOfSpeechType.ADJ:
+                sub_entry, sub_len = AdjectiveEntryIOService.get_from_string(remainder)
+                kwargs["adj"] = sub_entry
+                parsed_len += sub_len
+            case PartOfSpeechType.NUM:
+                sub_entry, sub_len = NumeralEntryIOService.get_from_string(remainder)
+                kwargs["num"] = sub_entry
+                parsed_len += sub_len
+            case PartOfSpeechType.ADV:
+                sub_entry, sub_len = AdverbEntryIOService.get_from_string(remainder)
+                kwargs["adv"] = sub_entry
+                parsed_len += sub_len
+            case PartOfSpeechType.V:
+                sub_entry, sub_len = VerbEntryIOService.get_from_string(remainder)
+                kwargs["v"] = sub_entry
+                parsed_len += sub_len
+
+        return TargetEntry(**kwargs), parsed_len
+
+    @staticmethod
+    def to_string(entry: TargetEntry) -> str:
+        """
+        Serializes the POFS, appends the sub-component serialization,
+        and pads the string to the fixed DEFAULT_WIDTH.
+        """
+        pofs_str = f"{WhitEnumIOService.to_string(PartOfSpeechType,entry.pofs):<{PartOfSpeechType.get_str_width()}}"
+        sub_str = ""
+
+        match entry.pofs:
+            case PartOfSpeechType.N if entry.n:
+                sub_str = NounEntryIOService.put_to_string(entry.n)
+            case PartOfSpeechType.PRON if entry.pron:
+                sub_str = PronounEntryIOService.put_to_string(entry.pron)
+            case PartOfSpeechType.PACK if entry.pack:
+                sub_str = PropackEntryIOService.put_to_string(entry.pack)
+            case PartOfSpeechType.ADJ if entry.adj:
+                sub_str = AdjectiveEntryIOService.put_to_string(entry.adj)
+            case PartOfSpeechType.NUM if entry.num:
+                sub_str = NumeralEntryIOService.put_to_string(entry.num)
+            case PartOfSpeechType.ADV if entry.adv:
+                sub_str = AdverbEntryIOService.put_to_string(entry.adv)
+            case PartOfSpeechType.V if entry.v:
+                sub_str = VerbEntryIOService.put_to_string(entry.v)
+
+        result = f"{pofs_str} {sub_str}" if sub_str else pofs_str
+        
+        # Pad to the exact Ada column width
+        return f"{result:<{TargetEntryIOService.DEFAULT_WIDTH}}"
+
+    @staticmethod
+    def from_bytes(b: bytes) -> TargetEntry:
+        """
+        Extracts a 4-byte discriminant, then passes the remainder
+        to the appropriate sub-component binary deserializer.
+        """
+        pofs_val = struct.unpack('i', b[:4])[0]
+        pofs = WhitEnumIOService.from_bytes(PartOfSpeechType, pofs_val)
+        
+        kwargs = {"pofs": pofs}
+        remainder = b[4:]
+
+        match pofs:
+            case PartOfSpeechType.N:
+                kwargs["n"] = NounEntryIOService.from_bytes(remainder)
+            case PartOfSpeechType.PRON:
+                kwargs["pron"] = PronounEntryIOService.from_bytes(remainder)
+            case PartOfSpeechType.PACK:
+                kwargs["pack"] = PropackEntryIOService.from_bytes(remainder)
+            case PartOfSpeechType.ADJ:
+                kwargs["adj"] = AdjectiveEntryIOService.from_bytes(remainder)
+            case PartOfSpeechType.NUM:
+                kwargs["num"] = NumeralEntryIOService.from_bytes(remainder)
+            case PartOfSpeechType.ADV:
+                kwargs["adv"] = AdverbEntryIOService.from_bytes(remainder)
+            case PartOfSpeechType.V:
+                kwargs["v"] = VerbEntryIOService.from_bytes(remainder)
+
+        return TargetEntry(**kwargs)
+
+    @staticmethod
+    def to_bytes(entry: TargetEntry) -> bytes:
+        """
+        Packs the 4-byte discriminant, then appends the binary 
+        payload of the sub-component.
+        """
+        b = WhitEnumIOService.to_bytes(PartOfSpeechType, entry.pofs)
+
+        match entry.pofs:
+            case PartOfSpeechType.N if entry.n:
+                b += NounEntryIOService.to_bytes(entry.n)
+            case PartOfSpeechType.PRON if entry.pron:
+                b += PronounEntryIOService.to_bytes(entry.pron)
+            case PartOfSpeechType.PACK if entry.pack:
+                b += PropackEntryIOService.to_bytes(entry.pack)
+            case PartOfSpeechType.ADJ if entry.adj:
+                b += AdjectiveEntryIOService.to_bytes(entry.adj)
+            case PartOfSpeechType.NUM if entry.num:
+                b += NumeralEntryIOService.to_bytes(entry.num)
+            case PartOfSpeechType.ADV if entry.adv:
+                b += AdverbEntryIOService.to_bytes(entry.adv)
+            case PartOfSpeechType.V if entry.v:
+                b += VerbEntryIOService.to_bytes(entry.v)
+            
+        return b
+
+class TackonEntryIOService:
+    DEFAULT_WIDTH: int = TargetEntryIOService.DEFAULT_WIDTH
+
+    @staticmethod
+    def from_string(s: str) -> Tuple[TackonEntry, int]:
+        target_entry, cursor = TargetEntryIOService.from_string(s)
+        return TackonEntry(base=target_entry), cursor
+
+    @staticmethod
+    def to_string(entry: TackonEntry) -> str:
+        return TargetEntryIOService.to_string(entry.base)
+
+    @staticmethod
+    def from_bytes(b: bytes) -> TackonEntry:
+        return TackonEntry(base=TargetEntryIOService.from_bytes(b))
+
+    @staticmethod
+    def to_bytes(entry: TackonEntry) -> bytes:
+        return TargetEntryIOService.to_bytes(entry.base)
+
+class PrefixEntryIOService:
+    DEFAULT_WIDTH: int = (PartOfSpeechType.get_str_width()+ 1 + 
+                          PartOfSpeechType.get_str_width())
+
+    @staticmethod
+    def from_string(s: str) -> Tuple[PrefixEntry, int]:
+        tokens = s.split()
+        root_pofs = PartOfSpeechType[tokens[0].upper()]
+        target_pofs = PartOfSpeechType[tokens[1].upper()]
+        
+        parsed_len = s.find(tokens[1]) + len(tokens[1])
+        return PrefixEntry(root=root_pofs, target=target_pofs), parsed_len
+
+    @staticmethod
+    def to_string(entry: PrefixEntry) -> str:
+        return f"{entry.root.name} {entry.target.name}"
+
+    @staticmethod
+    def from_bytes(b: bytes) -> PrefixEntry:
+        root_val, target_val = struct.unpack('ii', b[:8])
+        return PrefixEntry(root=PartOfSpeechType(root_val), target=PartOfSpeechType(target_val))
+
+    @staticmethod
+    def to_bytes(entry: PrefixEntry) -> bytes:
+        return struct.pack('ii', entry.root.value, entry.target.value)
+
+class SuffixEntryIOService:
+    DEFAULT_WIDTH: int = (PartOfSpeechType.get_str_width()+ 1 + 2 + 1 +
+                          TargetEntryIOService.DEFAULT_WIDTH + 1 + 2)
+
+    @staticmethod
+    def from_string(s: str) -> Tuple[SuffixEntry, int]:
+        tokens = s.split()
+        root_pofs = PartOfSpeechType[tokens.pop(0).upper()]
+        root_key = int(tokens.pop(0))
+        target_key = int(tokens.pop(-1))
+        
+        target_str = " ".join(tokens)
+        target_entry, _ = TargetEntryIOService.from_string(target_str)
+        
+        return SuffixEntry(
+            root=root_pofs, root_key=root_key,
+            target=target_entry, target_key=target_key
+        ), len(s)
+
+    @staticmethod
+    def to_string(entry: SuffixEntry) -> str:
+        return f"{entry.root.name} {entry.root_key} {TargetEntryIOService.to_string(entry.target)} {entry.target_key}"
+
+    @staticmethod
+    def from_bytes(b: bytes) -> SuffixEntry:
+        root_val, root_key = struct.unpack('ii', b[:8])
+        target_entry = TargetEntryIOService.from_bytes(b[8:-4])
+        target_key = struct.unpack('i', b[-4:])[0]
+        return SuffixEntry(root=PartOfSpeechType(root_val), root_key=root_key, target=target_entry, target_key=target_key)
+
+    @staticmethod
+    def to_bytes(entry: SuffixEntry) -> bytes:
+        b = struct.pack('ii', entry.root.value, entry.root_key)
+        b += TargetEntryIOService.to_bytes(entry.target)
+        b += struct.pack('i', entry.target_key)
+        return b
+
 # --- Addons Package Implementation ---
 
 class AddonsPackage:
-    """
-    Expert migration of Support_Utils.Addons_Package to Python 3.12+.
-    Handles loading and transformation of Latin prefixes, suffixes, and tackons##[cite: 3169, 3232].
-    """
-
     def __init__(self):
-        # Global state migrated to instance attributes 
         self.tackons: List[TackonItem] = [TackonItem() for _ in range(20)]
         self.packons: List[TackonItem] = [TackonItem() for _ in range(25)]
         self.tickons: List[PrefixItem] = [PrefixItem() for _ in range(10)]
@@ -97,9 +360,6 @@ class AddonsPackage:
 
     @staticmethod
     def equ(s1: str, s2: str) -> bool:
-        """
-        Logic parity: Latin string equality where 'u' and 'v' are interchangeable .
-        """
         if len(s1) != len(s2):
             return False
         for c1, c2 in zip(s1.lower(), s2.lower()):
@@ -111,87 +371,95 @@ class AddonsPackage:
 
     @staticmethod
     def extract_fix(source: str) -> Tuple[FixType, str]:
-        """
-        Expert migration of procedure Extract_Fix .
-        Parses a stem followed by an optional connector character.
-        """
+        """Strict logic parity: Manual string cursor loops mimicking Ada."""
         st = source.strip()
-        if not st:
+        l = len(st)
+        
+        if l == 0:
             return NullFixType, " "
-        
-        # Find first gap after non-space sequence ##[cite: 3319-3320]
-        parts = st.split(None, 1)
-        fix_part = StringsPackage.head(parts[0], MaxFixSize)
-        
-        # Determine connector character ##[cite: 3321-3323]
-        connect = " "
-        if len(parts) > 1:
-            remainder = parts[1].lstrip()
-            if remainder:
-                connect = remainder[0]
+
+        j = 0
+        for i in range(l):
+            j = i
+            if i < l - 1 and st[i + 1] == ' ':
+                break
                 
+        fix_part = StringsPackage.head(st[:j+1], MaxFixSize)
+        
+        connect = " "
+        if j + 1 < l:
+            for i in range(j + 1, l):
+                if st[i] != ' ':
+                    connect = st[i]
+                    break
+                    
         return fix_part, connect
 
     def subtract_tackon(self, word: str, item: TackonItem) -> str:
-        """Removes an enclitic tackon from the end of a word ##[cite: 3227, 3374-3379]."""
+        from ..latin_utils.latin_utils_all_config import dev_params
         wd = StringsPackage.trim(word)
         tk = StringsPackage.trim(item.tack)
+        z = len(tk)
         
-        # Logic: Check word length and Latin-equivalent suffix ##[cite: 3377]
-        if len(wd) > len(tk) and self.equ(wd[-len(tk):], tk):
-            return wd[:-len(tk)]
+        if dev_params.words_mdev(MdevType.Use_Tackons) and len(wd) > z and self.equ(wd[-z:], tk):
+            return wd[:-z]
         return word
 
     def subtract_prefix(self, word: str, item: PrefixItem) -> StemType:
-        """Removes a prefix from the start of a word ##[cite: 3227, 3379-3384]."""
         wd = StringsPackage.trim(word)
         fx = StringsPackage.trim(item.fix)
         z = len(fx)
         
-        # Logic: Matches start and checks connect character constraint ##[cite: 3381]
-        if len(wd) > z and self.equ(wd[:z], fx):
-            if item.connect == " " or (len(wd) > z and wd[z] == item.connect):
-                return StringsPackage.head(wd[z:], MAX_STEM_SIZE)
+        if (dev_params.words_mdev(MdevType.Use_Prefixes) and 
+            item != PrefixItem() and 
+            len(wd) > z and 
+            self.equ(wd[:z], fx) and 
+            (item.connect == ' ' or (len(wd) > z and wd[z] == item.connect))):
+            
+            return StringsPackage.head(wd[z:], MAX_STEM_SIZE)
         return StringsPackage.head(wd, MAX_STEM_SIZE)
 
     def subtract_suffix(self, word: str, item: SuffixItem) -> StemType:
-        """Removes a suffix from the end of a word ##[cite: 3229, 3384-3392]."""
+        from ..latin_utils.latin_utils_all_config import dev_params
         wd = StringsPackage.trim(word)
         fx = StringsPackage.trim(item.fix)
         z = len(fx)
         
-        # Logic: Matches end and checks connect character before suffix ##[cite: 3388]
-        if len(wd) > z and self.equ(wd[-z:], fx):
-            if item.connect == " " or (len(wd) > z and wd[-(z+1)] == item.connect):
-                return StringsPackage.head(wd[:-z], MAX_STEM_SIZE)
+        if (dev_params.words_mdev(MdevType.Use_Prefixes) and 
+            item != SuffixItem() and 
+            len(wd) > z and 
+            self.equ(wd[-z:], fx) and 
+            (item.connect == ' ' or (len(wd) > z and wd[-(z+1)] == item.connect))):
+            
+            return StringsPackage.head(wd[:-z], MAX_STEM_SIZE)
         return StringsPackage.head(wd, MAX_STEM_SIZE)
 
     def add_prefix(self, stem: StemType, item: PrefixItem) -> StemType:
-        """Concatenates a prefix to a stem ##[cite: 3230, 3392-3394]."""
-        combined = StringsPackage.trim(item.fix) + stem
-        return StringsPackage.head(combined, MAX_STEM_SIZE)
+        from ..latin_utils.latin_utils_all_config import dev_params
+        if dev_params.words_mdev(MdevType.Use_Prefixes):
+            combined = StringsPackage.trim(item.fix) + stem
+            return StringsPackage.head(combined, MAX_STEM_SIZE)
+        return stem
 
     def add_suffix(self, stem: StemType, item: SuffixItem) -> StemType:
-        """Concatenates a suffix to a stem ##[cite: 3231, 3395-3397]."""
-        combined = StringsPackage.trim(stem) + item.fix
-        return StringsPackage.head(combined, MAX_STEM_SIZE)
+        from ..latin_utils.latin_utils_all_config import dev_params
+        if dev_params.words_mdev(MdevType.Use_Prefixes):
+            combined = StringsPackage.trim(stem) + item.fix
+            return StringsPackage.head(combined, MAX_STEM_SIZE)
+        return stem
 
     def load_addons(self, file_path: Path) -> None:
-        """
-        Expert migration of Load_Addons procedure .
-        Reads the ADDONS file and populates the Prefix, Suffix, Tackon, and Packon arrays.
-        """
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 lines = f.readlines()
         except FileNotFoundError:
-            print(f"No ADDONS file: {file_path}") #[cite: 596]
+            print(f"No ADDONS file: {file_path}")
             return
         except IOError as e:
-            print(f"Exception in LOAD_ADDONS: {e}") #[cite: 598]
+            print(f"Exception in LOAD_ADDONS: {e}")
+            traceback.print_exc()
             return
 
-        # Helper to mimic Get_Non_Comment_Line #[cite: 552]
         def get_non_comment_lines():
             for line in lines:
                 s = line.strip()
@@ -199,7 +467,7 @@ class AddonsPackage:
                     yield s
 
         line_iter = get_non_comment_lines()
-        m_index = 1  # 1-based MNPC Index #[cite: 541]
+        m_index = 1
 
         while True:
             try:
@@ -208,7 +476,7 @@ class AddonsPackage:
                 break
 
             try:
-                # 1. Parse Part Of Speech and remainder of the first line #[cite: 553]
+                # Mimics Get (S(1..Last), Pofs, L) structure by isolating parsing cursor
                 parts = line1.split(None, 1)
                 pofs_str = parts[0].upper()
                 remainder = parts[1] if len(parts) > 1 else ""
@@ -216,219 +484,81 @@ class AddonsPackage:
                 try:
                     pofs = PartOfSpeechType[pofs_str]
                 except KeyError:
-                    print(f"Bad ADDON    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n{line1}") #[cite: 592-593]
+                    print(f"Bad ADDON    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n{line1}")
                     break
 
-                # --- TACKON BLOCK ---
-                if pofs == PartOfSpeechType.TACKON: ##[cite: 554]
-                    ts = StringsPackage.head(remainder.strip(), MAX_STEM_SIZE) #[cite: 554]
+                if pofs == PartOfSpeechType.TACKON:
+                    ts = StringsPackage.head(remainder.strip(), MAX_STEM_SIZE)
                     
-                    line2 = next(line_iter) #[cite: 555]
-                    tn = self._parse_tackon_entry(line2)  # Replicates: Get (S, Tn, L) #[cite: 555]
+                    line2 = next(line_iter)
+                    tn, _ = TackonEntryIOService.from_string(line2)
                     
-                    line3 = next(line_iter) #[cite: 555]
-                    mean = StringsPackage.head(line3, MAX_MEANING_SIZE) #[cite: 556]
+                    line3 = next(line_iter)
+                    mean = StringsPackage.head(line3, MAX_MEANING_SIZE)
 
-                    # Distinguish between Packons and Tackons #[cite: 556-568]
                     is_packon = False
                     if tn.base.pofs == PartOfSpeechType.PACK and tn.base.pack is not None:
-                        # Assuming PropackEntry has a decl.which property per the Ada spec #[cite: 556]
-                        if tn.base.pack.decl.which in (1, 2) and mean.startswith("PACKON w/"):
+                        if tn.base.pack.declension.which in (1, 2) and mean.startswith("PACKON w/"):
                             is_packon = True
 
                     if is_packon:
-                        self.num_packons += 1 #[cite: 557]
+                        self.num_packons += 1
                         idx = self.num_packons - 1
-                        self.packons[idx] = TackonItem(
-                            pofs=pofs, tack=ts, entr=tn, mnpc=m_index
-                        ) #[cite: 558-561]
+                        self.packons[idx] = TackonItem(pofs=pofs, tack=ts, entr=tn, mnpc=m_index)
                     else:
-                        self.num_tackons += 1 #[cite: 562]
+                        self.num_tackons += 1
                         idx = self.num_tackons - 1
-                        self.tackons[idx] = TackonItem(
-                            pofs=pofs, tack=ts, entr=tn, mnpc=m_index
-                        ) #[cite: 563-567]
+                        self.tackons[idx] = TackonItem(pofs=pofs, tack=ts, entr=tn, mnpc=m_index)
                     
-                    self.means[m_index] = mean #[cite: 562, 568]
+                    self.means[m_index] = mean
                     m_index += 1
 
-                # --- PREFIX BLOCK ---
-                elif pofs == PartOfSpeechType.PREFIX: #[cite: 569]
-                    fix, connect = self.extract_fix(remainder) #[cite: 569]
+                elif pofs == PartOfSpeechType.PREFIX:
+                    fix, connect = self.extract_fix(remainder)
                     
-                    line2 = next(line_iter) #[cite: 570]
-                    pm_entr = self._parse_prefix_entry(line2)  # Replicates: Get (S, Pm.Entr, L) #[cite: 570]
+                    line2 = next(line_iter)
+                    pm_entr, _ = PrefixEntryIOService.from_string(line2)
                     
-                    line3 = next(line_iter) #[cite: 570]
-                    mean = StringsPackage.head(line3, MAX_MEANING_SIZE) #[cite: 571]
+                    line3 = next(line_iter)
+                    mean = StringsPackage.head(line3, MAX_MEANING_SIZE)
 
-                    # Distinguish between Tickons and standard Prefixes #[cite: 571-582]
-                    if pm_entr.root == PartOfSpeechType.PACK: #[cite: 571]
-                        self.num_tickons += 1 #[cite: 571]
+                    if pm_entr.root == PartOfSpeechType.PACK:
+                        self.num_tickons += 1
                         idx = self.num_tickons - 1
-                        self.tickons[idx] = PrefixItem(
-                            pofs=pofs, fix=fix, connect=connect, entr=pm_entr, mnpc=m_index
-                        ) #[cite: 572-576]
+                        self.tickons[idx] = PrefixItem(pofs=pofs, fix=fix, connect=connect, entr=pm_entr, mnpc=m_index)
                     else:
-                        self.num_prefixes += 1 #[cite: 577]
+                        self.num_prefixes += 1
                         idx = self.num_prefixes - 1
-                        self.prefixes[idx] = PrefixItem(
-                            pofs=pofs, fix=fix, connect=connect, entr=pm_entr, mnpc=m_index
-                        ) #[cite: 578-581]
+                        self.prefixes[idx] = PrefixItem(pofs=pofs, fix=fix, connect=connect, entr=pm_entr, mnpc=m_index)
                     
-                    self.means[m_index] = mean #[cite: 577, 582]
+                    self.means[m_index] = mean
                     m_index += 1
 
-                # --- SUFFIX BLOCK ---
-                elif pofs == PartOfSpeechType.SUFFIX: #[cite: 583]
-                    self.num_suffixes += 1 #[cite: 583]
+                elif pofs == PartOfSpeechType.SUFFIX:
+                    self.num_suffixes += 1
                     idx = self.num_suffixes - 1
                     
-                    fix, connect = self.extract_fix(remainder) #[cite: 584]
+                    fix, connect = self.extract_fix(remainder)
                     
-                    line2 = next(line_iter) #[cite: 585]
-                    suf_entr = self._parse_suffix_entry(line2)  # Replicates: Get (S, Suffixes(Suf).Entr, L) #[cite: 586]
+                    line2 = next(line_iter)
+                    suf_entr, _ = SuffixEntryIOService.from_string(line2)
                     
-                    line3 = next(line_iter) #[cite: 586]
-                    mean = StringsPackage.head(line3, MAX_MEANING_SIZE) #[cite: 587]
+                    line3 = next(line_iter)
+                    mean = StringsPackage.head(line3, MAX_MEANING_SIZE)
 
-                    self.suffixes[idx] = SuffixItem(
-                        pofs=pofs, fix=fix, connect=connect, entr=suf_entr, mnpc=m_index
-                    ) #[cite: 584, 591]
-                    
-                    self.means[m_index] = mean #[cite: 591]
+                    self.suffixes[idx] = SuffixItem(pofs=pofs, fix=fix, connect=connect, entr=suf_entr, mnpc=m_index)
+                    self.means[m_index] = mean
                     m_index += 1
 
                 else:
-                    print(f"Bad ADDON    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n{line1}") #[cite: 592-593]
+                    print(f"Bad ADDON    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n{line1}")
                     break
 
-            except StopIteration:
-                print("Unexpected EOF reading ADDONS.")
-                break
             except Exception as e:
-                # Catch-all matching Ada's Data_Error and others #[cite: 597-599]
-                print(f"Data_Error: No further ADDONS read. Exception: {e}\nLast line: {line1}") #[cite: 597-598]
+                print(f"Data_Error: No further ADDONS read. Exception: {e}\nLast line: {line1}")
+                traceback.print_exc()
                 break
 
-        # Output summary parity #[cite: 593-595]
         print(f"ADDONS loading: {self.num_tackons}+{self.num_packons} TACKONS "
               f"{self.num_tickons}+{self.num_prefixes} PREFIXES "
-              f"{self.num_suffixes} SUFFIXES") #[cite: 594-595]
-    def _parse_prefix_entry(self, line_iter: Iterator[str]) -> PrefixEntry:
-        """
-        Parses the Prefix entry line.
-        Ada width: Part_Of_Speech_Type + 1 + Part_Of_Speech_Type
-        Format: [Root_POS] [Target_POS]
-        """
-        line = next(line_iter)
-        tokens = line.split()
-        
-        if len(tokens) < 2:
-            raise ValueError(f"Malformed Prefix entry: {line}")
-            
-        root_pofs = PartOfSpeechType[tokens[0].upper()]
-        target_pofs = PartOfSpeechType[tokens[1].upper()]
-        
-        return PrefixEntry(root=root_pofs, target=target_pofs)
-
-    def _parse_tackon_entry(self, line_iter: Iterator[str]) -> TackonEntry:
-        """
-        Parses the Tackon entry line.
-        Ada width: Target_Entry_Io.Default_Width
-        Format: [Target_POS] [Variant Data...]
-        """
-        line = next(line_iter)
-        tokens = line.split()
-        
-        # TackonEntry is a wrapper around a TargetEntry
-        target_entry = self._parse_target_entry_from_tokens(tokens)
-        return TackonEntry(base=target_entry)
-
-    def _parse_suffix_entry(self, line_iter: Iterator[str]) -> SuffixEntry:
-        """
-        Parses the Suffix entry line.
-        Ada width: POS + Key + Target_Entry + Key
-        Format: [Root_POS] [Root_Key] [Target_POS] [Target Variant Data...] [Target_Key]
-        """
-        line = next(line_iter)
-        tokens = line.split()
-        
-        if len(tokens) < 4:
-            raise ValueError(f"Malformed Suffix entry: {line}")
-
-        # 1. Pop the Root fields from the front
-        root_pofs = PartOfSpeechType[tokens.pop(0).upper()]
-        root_key = int(tokens.pop(0))
-        
-        # 2. Pop the Target Key from the end
-        target_key = int(tokens.pop(-1))
-        
-        # 3. The remaining tokens in the middle belong to the TargetEntry
-        target_entry = self._parse_target_entry_from_tokens(tokens)
-
-        return SuffixEntry(
-            root=root_pofs,
-            root_key=root_key,
-            target=target_entry,
-            target_key=target_key
-        )
-
-    def _parse_target_entry_from_tokens(self, tokens: List[str]) -> TargetEntry:
-        """
-        Helper method to deserialize the TargetEntry variant record.
-        Consumes the remaining tokens based on the Part of Speech.
-        """
-        if not tokens:
-            return TargetEntry(pofs=PartOfSpeechType.X)
-
-        pofs_str = tokens.pop(0).upper()
-        pofs = PartOfSpeechType[pofs_str]
-        
-        kwargs = {"pofs": pofs}
-
-        try:
-            # Map the remaining tokens to your specific Pydantic variant models.
-            # (Note: Adjust field instantiation to match your exact Pydantic models)
-            if pofs == PartOfSpeechType.N:
-                # Format: [Declension] [Variant] [Gender]
-                # kwargs["n"] = NounEntry(...) 
-                pass
-                
-            elif pofs == PartOfSpeechType.V:
-                # Format: [Conjugation] [Variant]
-                # kwargs["v"] = VerbEntry(...)
-                pass
-                
-            elif pofs == PartOfSpeechType.ADJ:
-                # Format: [Declension] [Variant] [Comparison]
-                # kwargs["adj"] = AdjectiveEntry(...)
-                pass
-                
-            elif pofs in (PartOfSpeechType.PRON, PartOfSpeechType.PACK):
-                # Format: [Declension] [Variant]
-                # kwargs["pron"] = PronounEntry(...)
-                pass
-                
-            elif pofs == PartOfSpeechType.NUM:
-                # Format: [Declension] [Variant] [Sort]
-                # kwargs["num"] = NumeralEntry(...)
-                pass
-                
-        except IndexError:
-            # Handles cases where the ADDONS file is truncated
-            raise ValueError(f"Insufficient variant tokens for POS {pofs_str}")
-            
-        return TargetEntry(**kwargs)
-# --- Public API Stub (.pyi) ---
-
-"""
-class AddonsPackage:
-    def __init__(self): ...
-    def load_addons(self, file_name: str) -> None: ...
-    def subtract_tackon(self, word: str, item: TackonItem) -> str: ...
-    def subtract_prefix(self, word: str, item: PrefixItem) -> StemType: ...
-    def subtract_suffix(self, word: str, item: SuffixItem) -> StemType: ...
-    def add_prefix(self, stem: StemType, item: PrefixItem) -> StemType: ...
-    def add_suffix(self, stem: StemType, item: SuffixItem) -> StemType: ...
-"""
+              f"{self.num_suffixes} SUFFIXES")

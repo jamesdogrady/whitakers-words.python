@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, List, Optional
 from pydantic import BaseModel, Field, ConfigDict
+import logging
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 from .latin_utils_inflections_package import PartOfSpeechType
@@ -19,6 +20,7 @@ from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVo
 from .latin_utils_inflections_package_tense_voice_mood_record_io import  TenseVoiceMoodRecordIOService
 from .latin_utils_inflections_package_decn_record_io import  DecnRecord,DecnRecordIOService
 
+logger = logging.getLogger(__name__)
 # --- Core Data Models ---
 
 class VparRecord(BaseModel):
@@ -79,7 +81,7 @@ class VparRecordIOService:
 
         target = VparRecord(
             con=con,
-            case=case,
+            of_case=case,
             number=number,
             gender=gender,
             tense_voice_mood=tvm
@@ -136,34 +138,33 @@ class VparRecordIOService:
         ])
 
     @staticmethod
-    def from_bytes(data: bytes) -> VparRecord:
+    def from_bytes(data: bytes) -> Tuple[VparRecord,int]:
         """
         Unpacks a VparRecord from Ada-compatible binary data.
         """
         offset = 0
         
-        con = DecnRecordIOService.from_bytes(data[offset : offset+8])
+        con, _ = DecnRecordIOService.from_bytes(data[offset : offset+8])
         offset += 8
         
-        case_val = WhitEnumIOService.from_bytes(CaseType, data[offset : offset+1])
+        case_val, _ = WhitEnumIOService.from_bytes(CaseType, data[offset : offset+1])
         offset += 1
         
-        num_val = WhitEnumIOService.from_bytes(NumberType, data[offset : offset+1])
+        num_val, _ = WhitEnumIOService.from_bytes(NumberType, data[offset : offset+1])
         offset += 1
         
-        gend_val = WhitEnumIOService.from_bytes(GenderType, data[offset : offset+1])
+        gend_val, _ = WhitEnumIOService.from_bytes(GenderType, data[offset : offset+1])
         offset += 1
         
-        print("HERE VPAR frombytes",len(data),offset)
         tvm = TenseVoiceMoodRecordIOService.from_bytes(data[offset : offset+3])
         
         return VparRecord(
             con=con,
-            case=case_val,
+            of_case=case_val,
             number=num_val,
             gender=gend_val,
             tense_voice_mood=tvm
-        )
+        ),offset + 3
 
 
 

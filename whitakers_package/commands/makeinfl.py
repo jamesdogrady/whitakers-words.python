@@ -9,6 +9,7 @@ from ..inflections_package import (
     MAX_ENDING_SIZE, PartOfSpeechType,  SIZE_OF_INFLECTIONS_SECTION,
     InflectionsPackage
 )
+from ..support_utils.initialize_logging import initialize_logging
 
 # --- Exceptions ---
 class MakeinflError(Exception): pass
@@ -310,6 +311,7 @@ class MakeinflService:
         return f"{ending.size}  {ending.suf.strip()}"
 
 if __name__ == "__main__":
+    initialize_logging()
     service = MakeinflService()
     try:
         service.run()

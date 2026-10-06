@@ -32,7 +32,7 @@ class DictionaryKind(Enum):
 
     def extension(self) -> str:
         """Parity with the legacy Ext(D_K) function."""
-        return "GEN" if self == DictionaryKind.GENERAL else "SPE"
+        return "GEN" if self == DictionaryKind.General else "SPE"
 
 # --- Migration Service ---
 
@@ -43,7 +43,7 @@ class LinefileService:
     """
 
     def __init__(self):
-        self.d_k: DictionaryKind = DictionaryKind.GENERAL
+        self.d_k: DictionaryKind = DictionaryKind.General
         self.de: DictionaryEntry = NullDictionaryEntry
 
     def get_user_choice(self) -> DictionaryKind:
@@ -56,13 +56,13 @@ class LinefileService:
         try:
             line = input(prompt).strip().upper()
             if not line:
-                return DictionaryKind.GENERAL
+                return DictionaryKind.General
             
             match line[0]:
                 case 'G':
-                    return DictionaryKind.GENERAL
+                    return DictionaryKind.General
                 case 'S':
-                    return DictionaryKind.SPECIAL
+                    return DictionaryKind.Special
                 case _:
                     print("No such dictionary")
                     # Replicates 'raise Text_IO.Data_Error'

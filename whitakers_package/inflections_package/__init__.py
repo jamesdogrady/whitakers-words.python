@@ -33,7 +33,7 @@ from .latin_utils_inflections_package import  TenseType
 from .latin_utils_inflections_package import  VoiceType
 from .latin_utils_inflections_package  import  VariantType
 from  .latin_utils_inflections_package import NounKindType
-from  .latin_utils_inflections_package import NounKindTypeIOService
+
 from  .latin_utils_inflections_package import PronounKindType
 from .latin_utils_inflections_package import StemKeyType
 from .latin_utils_inflections_package_stem_type_io import MAX_STEM_SIZE

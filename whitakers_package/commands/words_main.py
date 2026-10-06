@@ -1,12 +1,12 @@
 import asyncio
 import sys
 from typing import List, NoReturn
+import logging
+import traceback
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from ..support_utils import   ExecutionMethod
-from ..latin_utils.latin_utils_config import ConfigurationType
-from ..support_utils import WordParametersService
-from ..support_utils import DeveloperParametersService
+from ..latin_utils import   MethodType
+from ..latin_utils.latin_utils_config import ConfigurationType,MethodType
 from ..latin_utils import PrefaceService
 from .banner import BannerService
 from .process_input import ProcessInputService
@@ -15,11 +15,15 @@ from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io imp
 #from ..words_engine import ListPackageService, WordService 
 from ..words_engine.words_engine_list_package import ListPackageService, WordAnalysis
 from ..words_engine.words_engine_word_package import WordPackageService
-from ..words_engine import dev_params
-from ..words_engine import word_params
+from ..latin_utils.latin_utils_all_config import dev_params
+from ..latin_utils.latin_utils_all_config import word_params
+from ..latin_utils.latin_utils_all_config import config
 from ..words_engine import InitializationService
-
+from ..support_utils.initialize_logging import initialize_logging
 # --- Custom Exceptions ---
+
+
+logger = logging.getLogger(__name__)
 
 class WordsMainError(Exception):
     """Base exception for the WORDS_MAIN top-level procedure."""
@@ -62,13 +66,14 @@ class WordsMainService:
         """
         try:
             arg_count = len(self.args)
-            arguments_start = 0
             method = None
             input_line = ""
+            arguments_start=0
 
             if arg_count == 0:
                 # Simple WORDS execution
-                method = ExecutionMethod.INTERACTIVE
+                method = MethodType.Interactive
+                config.set_method(method)
                 self.suppress_preface = False
                 InitializationService.initialize_engine()
                 self.processor.process_input(configuration=configuration)
@@ -82,30 +87,34 @@ class WordsMainService:
                     try:
                         # Try to open as file (The Ada NAME_ERROR kludge)
                         with open(input_name, 'r') as in_file:
-                            method = ExecutionMethod.COMMAND_LINE_FILES
+                            method = MethodType.Command_Line_Files
+                            config.set_method(method)
                             sys.stdin = in_file  # Redirect input
                             self.processor.process_input(configuration=configuration)
                             sys.stdin = sys.__stdin__ # Restore
                     except FileNotFoundError:
                         # Triggers on INPUT - Raised NAME_ERROR therefore it's a word
-                        method = ExecutionMethod.COMMAND_LINE_INPUT
+                        method = MethodType.Command_Line_Input
+                        config.set_method(method)
 
                 elif arg_count == 2:
                     input_name = self.args[0].strip()
                     output_name = self.args[1].strip()
 
-                    if input_name.startswith(self.CHANGE_LANGUAGE_CHARACTER):
+                    if input_name.startswith(word_params.change_language_character):
                         if len(input_name) > 1:
                             self.word_params.change_language(input_name[1])
                             arguments_start = 1
-                            method = ExecutionMethod.COMMAND_LINE_INPUT
+                            method = MethodType.Command_Line_Input
+                            config.set_method(method)
                     else:
                         try:
                             # Try to open files (The Ada NAME_ERROR kludge)
                             in_file = open(input_name, 'r')
                             out_file = open(output_name, 'w')
                             
-                            method = ExecutionMethod.COMMAND_LINE_FILES
+                            method = MethodType.Command_Line_Files
+                            config.set_method(method)
                             sys.stdin = in_file
                             sys.stdout = out_file
 
@@ -121,7 +130,7 @@ class WordsMainService:
                             out_file.close()
 
                         except FileNotFoundError:
-                            method = ExecutionMethod.COMMAND_LINE_FILES
+                            method = MethodType.Command_Line_Files
                             # Clean up partial opens if needed
                             if 'in_file' in locals() and not in_file.closed: in_file.close()
 
@@ -131,24 +140,30 @@ class WordsMainService:
                         if len(arg1) > 1:
                             self.word_params.change_language(arg1[1])
                             arguments_start = 1
-                            method = ExecutionMethod.COMMAND_LINE_INPUT
+                            method = MethodType.Command_Line_Input
+                            config.set_method(method)
                     else:
-                        method = ExecutionMethod.COMMAND_LINE_INPUT
+                        method = MethodType.Command_Line_Input
+                        config.set_method(method)
                 else:
                     # More than three arguments
-                    method = ExecutionMethod.COMMAND_LINE_INPUT
+                    method = MethodType.Command_Line_Input
+                    config.set_method(method)
 
                 # Process words in command line if we fell back to this method
-                if method == ExecutionMethod.COMMAND_LINE_INPUT:
+                if method == MethodType.Command_Line_Input:
+                    config.set_method(method)
                     self.suppress_preface = True
                     # Assemble Input words, truncated to 250 chars as per Ada spec
                     assembled_args = " ".join([arg.strip() for arg in self.args[arguments_start:]])
                     input_line = assembled_args[:250]
+                    print("Executring from command line[",input_line,"]",self.args,arguments_start,assembled_args)
                     self.processor.process_input(configuration=configuration, command_line=input_line)
 
         except Exception as e:
             # Ada: exception when others => PUT_LINE("WORDS_MAIN terminated...");
             self.preface.put_line(f"\nWORDS_MAIN terminated on an exception: {e}")
+            traceback.print_exc()
             sys.exit(1)
         
         sys.exit(0)
@@ -157,7 +172,9 @@ class WordsMainService:
 
 async def main():
     """Execution entry point for the standalone WORDS application."""
+    initialize_logging()
     service = WordsMainService(sys.argv)
+    logger.parse("HELLO")
     
     # Default to USER_VERSION as per original procedure spec
     await service.run(ConfigurationType.User_Version)

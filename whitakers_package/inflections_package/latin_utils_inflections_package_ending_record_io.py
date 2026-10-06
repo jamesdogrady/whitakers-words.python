@@ -2,8 +2,10 @@ from __future__ import annotations
 from typing import Final, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
 import struct
-from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string
+import logging
+from .latin_utils_inflections_package import  get_parts_from_string
 
+logger = logging.getLogger(__name__)
 
 # --- Constants (Normally imported from Inflections_Package context) ---
 # Whitaker's system defines the maximum length of a word ending suffix.
@@ -72,7 +74,7 @@ class EndingRecordIOService:
             if not parts:
                 return EndingRecord(),0
             ending_suf = parts[0][0]
-            print("HERE got suffix", ending_suf,ending_length)
+            logger.debug4("HERE got suffix", ending_suf,ending_length)
             # 3. Construct record and pad internal buffer with blanks #[cite: 2867-2868]
             target = EndingRecord(
                 size=ending_length,
@@ -84,7 +86,7 @@ class EndingRecordIOService:
 
         except Exception as e:
             # Ada: exception when others => PUT_LINE ("ENDING ERROR " & Source); raise; 
-            print(f"ENDING ERROR {source}")
+            logger.debug4(f"ENDING ERROR {source}")
             raise EndingRecordError(str(e)) from e
 
     @staticmethod
@@ -112,21 +114,22 @@ class EndingRecordIOService:
 # --- Public API Stub (.pyi equivalent) ---
 
     @staticmethod
-    def from_bytes(data: bytes) -> EndingRecord:
+    def from_bytes(data: bytes) -> Tuple[EndingRecord,int]:
         """
         Unpacks an EndingRecord from its binary representation.
         Expects a 32-bit integer followed by exactly MAX_ENDING_SIZE bytes for the suffix.
         """
-        if len(data) != BINARY_STRUCT_SIZE:
-            raise EndingRecordError(f"Binary unpack failed. Expected {BINARY_STRUCT_SIZE} bytes, got {len(data)} bytes.")
+        #if len(data) != BINARY_STRUCT_SIZE:
+        #     raise EndingRecordError(f"Binary unpack failed. Expected {BINARY_STRUCT_SIZE} bytes, got {len(data)} bytes.")
         
         try:
-            size, suf_bytes = struct.unpack(BINARY_STRUCT_FORMAT, data)
-            print("HERE Size is ",size)
+            er_data = data[0:BINARY_STRUCT_SIZE ];
+            size, suf_bytes = struct.unpack(BINARY_STRUCT_FORMAT, er_data);
+            logger.debug4("EndingRecordIOService.from_bytes Size is ",size)
             return EndingRecord(
                 size=size,
                 suf=suf_bytes.decode('ascii').ljust(MAX_ENDING_SIZE)
-            )
+            ),BINARY_STRUCT_SIZE
         except struct.error as e:
             raise EndingRecordError(f"Failed to unpack binary struct: {e}") from e
         except UnicodeDecodeError as e:

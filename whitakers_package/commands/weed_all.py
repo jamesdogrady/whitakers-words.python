@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, ConfigDict
 # --- Dependencies (Imported from previously migrated modules) ---
 from  ..inflections_package import PartOfSpeechType
 
+
 # --- Custom Exceptions ---
 
 class WeedError(Exception):

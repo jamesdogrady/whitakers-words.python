@@ -14,7 +14,7 @@ from ..latin_utils import StringsPackage
 from .words_engine_english_support_package import EWORD_SIZE, EwdsRecord, NULL_EWDS_RECORD
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io  import  DictionaryEntryIOService,DictionaryKind
 from ..support_utils import dictionary_form
-from .words_context import word_params,dev_params
+from ..latin_utils.latin_utils_all_config import word_params, dev_params
 
 # --- Exceptions ---
 
@@ -69,7 +69,7 @@ class SearchEnglishService:
         self.trimmed = False
 
         number_to_show = self.number_of_hits
-        if word_params.words_mode.get_flag("Trim_Output"): #[cite: 12163]
+        if word_params.get_flag("Trim_Output"): #[cite: 12163]
             if self.number_of_hits > self.ONE_SCREEN:
                 number_to_show = self.ONE_SCREEN
                 self.trimmed = True
@@ -85,7 +85,7 @@ class SearchEnglishService:
             ewds = self.output_array[i]
             try:
                 # Read Latin entry corresponding to English word mapping #[cite: 12167]
-                de = DictionaryEntryIOService.read_entry(DictionaryKind.GENERAL, ewds.n)
+                de = DictionaryEntryIOService.read_entry(DictionaryKind.General, ewds.n)
             except Exception:
                 continue
 
@@ -105,7 +105,7 @@ class SearchEnglishService:
                 output.write(f" [{de.tran.age.value}{de.tran.area.value}{de.tran.geo.value}{de.tran.freq.value}{de.tran.source.value}]  ")
 
             if dev_params.state.words_mdev["Show_Dictionary"]:
-                output.write(f"{DictionaryKind.GENERAL.name[:3]}>") #[cite: 12176]
+                output.write(f"{DictionaryKind.General.name[:3]}>") #[cite: 12176]
 
             if dev_params.state.words_mdev["Show_Dictionary_Line"]:
                 output.write(f"({ewds.n})") #[cite: 12177]

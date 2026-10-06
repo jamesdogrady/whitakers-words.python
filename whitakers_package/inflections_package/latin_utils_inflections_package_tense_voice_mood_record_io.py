@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 import struct
+import logging
 
 # --- Dependencies (Imported from previously migrated Inflections_Package) ---
 from .latin_utils_inflections_package import (
@@ -11,6 +12,7 @@ from .latin_utils_inflections_package import (
 )
 from ..inflections_package.latin_utils_inflections_package import  get_parts_from_string,WhitEnumIOService
 
+logger = logging.getLogger(__name__)
 # --- Core Data Model ---
 
 class TenseVoiceMoodRecord(BaseModel):
@@ -23,6 +25,12 @@ class TenseVoiceMoodRecord(BaseModel):
     tense: TenseType = Field(default=TenseType.X)
     voice: VoiceType = Field(default=VoiceType.X)
     mood: MoodType = Field(default=MoodType.X)
+    def __le__(self, other: 'TenseVoiceMoodRecord') -> bool:
+        if ((other.tense == self.tense or other.tense == TenseType.X) and
+            (other.voice == self.voice or other.voice == VoiceType.X) and
+            (other.mood == self.mood or other.mood == MoodType.X)):
+            return True
+        return False
 
 # --- Migration Service ---
 
@@ -50,7 +58,7 @@ class TenseVoiceMoodRecordIOService:
         if ( len(parts) != 3 ) :
             return(TenseVoiceMoodRecord(),0)
         
-        print("HERE TENSE",parts)
+        logger.debug4("HERE TENSE",parts)
         # Low := Low + 1;)
         tense_segment = parts[0][0]
         tense = WhitEnumIOService.from_string(TenseType,tense_segment)
@@ -68,7 +76,7 @@ class TenseVoiceMoodRecordIOService:
         target = TenseVoiceMoodRecord(tense=tense, voice=voice, mood=mood)
         
         # Return record and last character position processed #[cite: 1152]
-        print("REturning TVMR")
+        logger.debug4("REturning TVMR")
         return target, parts[2][1]
 
     @staticmethod
@@ -113,9 +121,9 @@ class TenseVoiceMoodRecordIOService:
     def from_bytes(data: bytes) -> TenseVoiceMoodRecord:
         from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
         return TenseVoiceMoodRecord(
-            tense=WhitEnumIOService.from_bytes(TenseType, data[0:1]),
-            voice=WhitEnumIOService.from_bytes(VoiceType, data[1:2]),
-            mood=WhitEnumIOService.from_bytes(MoodType, data[2:3])
+            tense=WhitEnumIOService.from_bytes(TenseType, data[0:1])[0],
+            voice=WhitEnumIOService.from_bytes(VoiceType, data[1:2])[0],
+            mood=WhitEnumIOService.from_bytes(MoodType, data[2:3])[0]
         )
 
 # --- Public API Stub (.pyi equivalent) ---

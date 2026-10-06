@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import TextIO, Optional
 from pydantic import BaseModel, ConfigDict
 
+from typing import Tuple
 # --- Logic Implementation ---
 
 class InterjectionEntry(BaseModel):
@@ -23,23 +24,15 @@ class InterjectionEntryIOService:
     """
 
     @staticmethod
-    def get(input_str: Optional[str] = None) -> InterjectionEntry:
+    def get_from_string(input_str: Optional[str] = None) -> Tuple(InterjectionEntry,int):
         """
         Implementation of procedure Get (Item : out Interjection_Entry).
         Since interjections have no sub-fields, this returns a null record placeholder#[cite: 2992, 2993, 2997].
         """
         # The Ada source defines a Null_Interjection_Entry (null record) 
         # and returns it for all Get calls#[cite: 2990, 2992, 2997].
-        return InterjectionEntry()
+        return InterjectionEntry(),0
 
-    @staticmethod
-    def put(output: TextIO, item: InterjectionEntry) -> None:
-        """
-        Implementation of procedure Put (Item : in Interjection_Entry).
-        In the Ada source, this is a null operation#[cite: 2994, 2995].
-        """
-        # No data is written as interjections lack internal attributes#[cite: 2994, 2995].
-        pass
 
     # length not used
     @staticmethod
@@ -49,6 +42,20 @@ class InterjectionEntryIOService:
         Returns a blank string of the requested length#[cite: 2998, 2999].
         """
         return " " * length #[cite: 2999]
+    @staticmethod
+    def from_bytes(data: bytes) -> Tuple[InterjectionEntry, int]:
+        """
+        Deserializes InterjectionEntry from direct ADA binary representation.
+        Returns a tuple of (InterjectionEntry, bytes_read).
+        """
+        return (InterjectionEntry(),0)
+
+    @staticmethod
+    def to_bytes(item: InterjectionEntry) -> bytes:
+        """
+        Serializes InterjectionEntry into direct ADA binary layout.
+        """
+        return b""
 
 
 # --- Public API Stub (.pyi equivalent) ---
@@ -62,9 +69,7 @@ class InterjectionEntry(BaseModel):
 
 class InterjectionEntryIOService:
     @staticmethod
-    def get(input_str: Optional[str] = None) -> InterjectionEntry: ...
-    @staticmethod
-    def put(output: TextIO, item: InterjectionEntry) -> None: ...
+    def get_from_string(input_str: Optional[str] = None) -> InterjectionEntry: ...
     @staticmethod
     def put_to_string(item: InterjectionEntry, length: int) -> str: ...
 """

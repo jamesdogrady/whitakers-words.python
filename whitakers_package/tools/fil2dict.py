@@ -32,7 +32,7 @@ class DictionaryKind(Enum):
 
     def extension(self) -> str:
         """Parity with the legacy Ext(D_K) function."""
-        return "GEN" if self == DictionaryKind.GENERAL else "SPE"
+        return "GEN" if self == DictionaryKind.General else "SPE"
 
 # --- Migration Service ---
 
@@ -43,7 +43,7 @@ class Fil2DictService:
     """
 
     def __init__(self):
-        self.d_k: DictionaryKind = DictionaryKind.XXX
+        self.d_k: DictionaryKind = DictionaryKind.Xxx
         self.de: DictionaryEntry = NullDictionaryEntry
 
     def get_user_choice(self) -> DictionaryKind:
@@ -56,13 +56,13 @@ class Fil2DictService:
         try:
             line = input(prompt).strip().upper()
             if not line:
-                return DictionaryKind.XXX
+                return DictionaryKind.Xxx
             
             match line[0]:
                 case 'G':
-                    return DictionaryKind.GENERAL
+                    return DictionaryKind.General
                 case 'S':
-                    return DictionaryKind.SPECIAL
+                    return DictionaryKind.Special
                 case _:
                     print("No such dictionary")
                     raise InvalidDictionaryKindError("User entered invalid dictionary identifier")
@@ -75,7 +75,7 @@ class Fil2DictService:
         """
         # 1. Selection logic
         self.d_k = self.get_user_choice()
-        if self.d_k == DictionaryKind.XXX:
+        if self.d_k == DictionaryKind.Xxx:
             return
 
         # 2. File Path Resolution 

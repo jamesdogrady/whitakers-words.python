@@ -1,25 +1,26 @@
 import asyncio
 import sys
 from typing import NoReturn
+import logging
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from .banner  import BannerService
 from .makedict import MakeDictService
-from ..latin_utils import PrefaceService,Config 
-from ..support_utils import DeveloperParametersService
+from ..latin_utils import PrefaceService
+from ..latin_utils.latin_utils_all_config  import dev_params,config
+from ..support_utils.initialize_logging import initialize_logging
 
-async def main() -> NoReturn:
+logger = logging.getLogger(__name__)
+def main() -> NoReturn:
     """
     Main entry point for the MAKEDICT utility.
     Maps to 'procedure MAKEDICT_MAIN'.
     """
+    initialize_logging()
     try:
         # 1. Initialize core infrastructure services
         # Note: PrefaceConfig would ideally be loaded from a global CONFIG package
-        config = Config(suppress_preface=False)
         preface = PrefaceService()
-        preface.set_config(config)
-        dev_params = DeveloperParametersService()
         
         # 2. Instantiate component services
         banner_service = BannerService(preface)
@@ -40,4 +41,4 @@ async def main() -> NoReturn:
 
 if __name__ == "__main__":
     # Standard entry point for the standalone utility
-    asyncio.run(main())
+    main()

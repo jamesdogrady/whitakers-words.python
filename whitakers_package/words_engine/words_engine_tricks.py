@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import Final, List, Optional, Tuple, TYPE_CHECKING
 from pydantic import BaseModel, Field, ConfigDict
+import logging
+logger = logging.getLogger(__name__)
 
 # --- Dependencies (Imported from previously migrated modules) ---
 if TYPE_CHECKING:
@@ -8,11 +10,12 @@ if TYPE_CHECKING:
     from .words_engine.explanation_package import Explanations
     from .words_engine.word_package import WordPackageService
 
-from ..inflections_package import MAX_MEANING_SIZE
+from ..inflections_package import MAX_MEANING_SIZE,PartOfSpeechType
+from ..dictionary_package import  DictionaryKind
 from ..latin_utils import StringsPackage
-from ..support_utils import DeveloperParametersService as WordsMdev
 from .words_engine_trick_tables import TrickClass, Trick,  get_tricks_table, get_slur_tricks_table
-from .words_context import word_params
+from ..latin_utils.latin_utils_all_config import word_params
+from .words_context import word_package
 
 # --- Exceptions ---
 
@@ -29,148 +32,213 @@ class TricksService:
     and slur prefixes (e.g., 'ad' -> 'ac' before 'q').
     """
 
-    def __init__(self, word_service: WordPackageService):
-        self.word_service = word_service
+    def __init__(self, word_service: 'WordPackageService'):
+        self.word_service = word_package
 
-    def syncope(self, w: str, pa: List[ParseRecord], pa_last: int, xp: Explanations) -> int:
+    def syncope(self, w: str, pa: List['ParseRecord'], pa_last: int, xp: 'Explanations') -> int:
         """
         Implementation of procedure Syncope.
-        Identifies contracted/syncopated perfect verb forms (e.g., -astis for -avistis).
+        Identifies contracted/syncopated perfect verb forms through table-driven fragment replacement.
         """
+        w_lower = w.lower()
         pa_save = pa_last
+
+        def explain_syncope(explanatory_text: str, stat_text: str):
+            xp.yyy_meaning = StringsPackage.head(explanatory_text, MAX_MEANING_SIZE)
+            # A Put_Stat logging mechanism would go here
+
+        # Format: (Fragments, Insert String, Chars Required After, ParseRecord Stem, Explanatory Text, Stat Text)
+        # The Chars Required After closely emulates the bounds of Ada's 'reverse S'First .. S'Last - N' iteration.
+        syncope_rules = [
+            (["ii"], "v", 0, "Syncope  ii => ivi", 
+             "Syncopated perfect ivi can drop 'v' without contracting vowel ", " SYNCOPE  ivi at "),
+            (["as", "es", "is", "os"], "vi", 1, "Syncope   s => vis", 
+             "Syncopated perfect often drops the 'v' and contracts vowel ", "SYNCOPE  vis at "),
+            (["ar", "er", "or"], "ve", 1, "Syncope   r => v.r", 
+             "Syncopated perfect often drops the 'v' and contracts vowel ", "SYNCOPE  ver at "),
+            (["ier"], "v", 1, "Syncope  ier=>iver", 
+             "Syncopated perfect often drops the 'v' and contracts vowel ", "SYNCOPE  ier at "),
+            (["s", "x"], "is", 2, "Syncope s/x => +is", 
+             "Syncopated perfect sometimes drops the 'is' after 's' or 'x' ", "SYNCOPEx/sis at ")
+        ]
         
-        # Internal helper to factor out repetitive branch logic
-        def try_sync(target: str, replacement: str, caption: str) -> int:
-            nonlocal pa_last
-            if w.endswith(target):
-                stem = w[:-len(target)]
-                new_w = stem + replacement
+        # Inline import to avoid circular dependencies typical in Python words ports
+        from ..dictionary_package import ParseRecord
+
+        for fragments, insert_str, chars_after, stem_label, expl_text, stat_text in syncope_rules:
+            for fragment in fragments:
+                frag_len = len(fragment)
                 
-                # Logic: Perform recursive word lookup with the expanded form
-                new_pa_last = self.word_service.word(new_w, pa, pa_last)
-                if new_pa_last > pa_last:
-                    xp.yyy_meaning = StringsPackage.head(caption, MAX_MEANING_SIZE)
-                    pa_last = new_pa_last
-            return pa_last
+                # Loop backward over the string exactly as Ada does
+                for i in range(len(w_lower) - frag_len - chars_after, -1, -1):
+                    if w_lower[i:i+frag_len] == fragment:
+                        
+                        # Generate the intermediary trick ParseRecord
+                        try:
+                            syncope_pr = ParseRecord(stem=StringsPackage.head(stem_label, 18), d_k=DictionaryKind.Yyy)
+                        except Exception:
+                            # Fallback if Pydantic requires construct due to unpopulated fields
+                            syncope_pr = ParseRecord.construct(stem=StringsPackage.head(stem_label, 18), d_k=DictionaryKind.Yyy)
+                        
+                        pa.append(syncope_pr)
+                        
+                        # Slice replacement: splice insert_str right after the starting character
+                        new_w = w_lower[:i+1] + insert_str + w_lower[i+1:]
+                        new_pa_last = self.word_service.word(new_w, pa)
+                        
+                        if new_pa_last > pa_save + 1:
+                            # Verify if the newly generated parse resolves to a Perfect verb (Key=3)
+                            last_pr = pa[-1]
+                            is_verb = False
+                            is_perfect = False
+                            
+                            ir = getattr(last_pr, 'ir', None)
+                            if ir:
+                                qual = getattr(ir, 'qual', None)
+                                pofs = getattr(qual, 'pofs', None)
+                                
+                                # Handle both potential string and Enum comparisons
+                                if pofs == PartOfSpeechType.V:
+                                    is_verb = True
+                                if getattr(ir, 'key', None) == 3:
+                                    is_perfect = True
+                                    
+                            if is_verb and is_perfect:
+                                explain_syncope(expl_text, stat_text)
+                                return new_pa_last
+                                
+                        # Backtrack on failure to find a valid match
+                        del pa[pa_save:]
 
-        # 1. Branch: -astis, -arunt, etc. (-avistis)
-        pa_last = try_sync("astis", "avistis", "SYNCOPE -avistis -> -astis; ")
-        pa_last = try_sync("astinus", "avistinus", "SYNCOPE -avistinus -> -astinus; ")
-        pa_last = try_sync("arunt", "averunt", "SYNCOPE -averunt -> -arunt; ")
-        pa_last = try_sync("aram", "averam", "SYNCOPE -averam -> -aram; ")
-        # ... (Remaining branches for -as, -asse, -aro, -issent, -issem, etc. follow the same pattern)
-        
-        return pa_last
+        return pa_save
 
-    def try_tricks(self, w: str, pa: List[ParseRecord] , pa_last: int, 
-                   line_num: int, word_num: int, xp: Explanations) -> int:
+    def try_tricks(self, w: str, pa: List['ParseRecord'], pa_last: int, 
+                   line_num: int, word_num: int, xp: 'Explanations') -> int:
         """
         Implementation of procedure Try_Tricks.
         Applies orthographic variations (e.g., 'ae' <-> 'e') to find dictionary matches.
         """
-        #if not word_params.words_mode.get_flag("Do_Tricks") or not w:
-        #    return pa_last
-
         pa_save = pa_last
-        first_char = w[0].lower()
+        first_char = w[0].lower() if w else ''
         
         try:
-            # Logic: Retrieve the specific transformation table for this starting letter
             tt = get_tricks_table(first_char)
         except Exception:
             return pa_last
 
-        finished = False
+        from ..dictionary_package import ParseRecord
+
         for trick in tt:
-            if finished: break
-            
             new_w = ""
-            # Logic Dispatch based on Trick_Class
+            label = f"Word mod {trick.op.name}"
+            
             match trick.op:
                 case TrickClass.TC_FLIP_FLOP:
-                    # Logic: Standard A <-> B swap
                     if w.startswith(trick.ff1):
                         new_w = trick.ff2 + w[len(trick.ff1):]
+                        label = f"Word mod {trick.ff1}/{trick.ff2}"
                     elif w.startswith(trick.ff2):
                         new_w = trick.ff1 + w[len(trick.ff2):]
+                        label = f"Word mod {trick.ff2}/{trick.ff1}"
                 
                 case TrickClass.TC_FLIP:
-                    # Logic: One-way transformation
                     if w.startswith(trick.ff3):
                         new_w = trick.ff4 + w[len(trick.ff3):]
+                        label = f"Word mod {trick.ff3}/{trick.ff4}"
                 
                 case TrickClass.TC_INTERNAL:
-                    # Logic: Replacement of internal character sequences
                     if trick.i1 in w:
                         new_w = w.replace(trick.i1, trick.i2, 1)
+                        label = f"Word mod {trick.i1}/{trick.i2}"
 
             if new_w:
-                pa_last = self.word_service.word(new_w, pa, pa_last)
-                # Logic: Terminate if the number of successful parses exceeds the trick's limit
-                if pa_last > pa_save + trick.max_val:
+                try:
+                    trick_pr = ParseRecord(stem=StringsPackage.head(label, 18), d_k='Xxx')
+                except Exception:
+                    trick_pr = ParseRecord.construct(stem=StringsPackage.head(label, 18), d_k='Xxx')
+                
+                pa.append(trick_pr)
+                new_pa_last = self.word_service.word(new_w, pa)
+                
+                if new_pa_last > pa_save + 1:
                     xp.xxx_meaning = StringsPackage.head(f"TRICK {trick.op.name}; ", MAX_MEANING_SIZE)
-                    finished = True
+                    return new_pa_last
+                
+                # Backtrack on failure
+                del pa[pa_save:]
+
+            # Prevent trying trick branches infinitely (maps Ada's loop max_val break logic)
+            if pa_last > getattr(trick, 'max', getattr(trick, 'max_val', 0)):
+                break
 
         return pa_last
 
-    def try_slury(self, w: str, pa:List[ParseRecord] , pa_last: int, 
-                  line_num: int, word_num: int, xp: Explanations) -> int:
+    def try_slury(self, w: str, pa: List['ParseRecord'], pa_last: int, 
+                  line_num: int, word_num: int, xp: 'Explanations') -> int:
         """
         Implementation of procedure Try_Slury.
         Handles prefixes that slur into the stem (e.g., 'ad-q' -> 'acq').
         """
-        #if not word_params.words_mode.get_flag("Do_Slury") or not w:
-        #    return pa_last
-
         pa_save = pa_last
-        first_char = w[0].lower()
+        first_char = w[0].lower() if w else ''
         
         try:
-            # Logic: Slur tricks are handled similarly to standard tricks but with prefix focus
             tt = get_slur_tricks_table(first_char)
         except Exception:
             return pa_last
 
+        from ..dictionary_package import ParseRecord
+
         for trick in tt:
             new_w = ""
+            label = f"Slur {trick.op.name}"
+            
             match trick.op:
                 case TrickClass.TC_FLIP_FLOP:
                     if w.startswith(trick.ff1):
                         new_w = trick.ff2 + w[len(trick.ff1):]
+                        label = f"Word mod {trick.ff1}/{trick.ff2}"
                     elif w.startswith(trick.ff2):
                         new_w = trick.ff1 + w[len(trick.ff2):]
+                        label = f"Word mod {trick.ff2}/{trick.ff1}"
                 
                 case TrickClass.TC_FLIP:
                     if w.startswith(trick.ff3):
                         new_w = trick.ff4 + w[len(trick.ff3):]
+                        label = f"Word mod {trick.ff3}/{trick.ff4}"
                 
                 case TrickClass.TC_SLUR:
-                    # Logic: Special handling for slur prefixes (e.g., 'ad', 'ob', 'in')
-                    # This replicates the Slur() internal procedure logic.
-                    prefix = trick.s1
-                    if w.startswith(prefix[0]) and len(w) > len(prefix):
-                        # Slurred forms often have double consonants matching the start of the next part
-                        if w[len(prefix)-1] == w[len(prefix)]:
-                            new_w = prefix + w[len(prefix):]
+                    # Emulates Ada's Slur mapping perfectly, managing 
+                    # 1. Base input -> Slur (to check if base handles perfectly correctly)
+                    # 2. Slurred Input -> Root Prefix (resolving a valid slurred document token)
+                    prefix = str(getattr(trick, 's1', ''))
+                    sl = len(prefix)
+                    
+                    if len(w) > sl:
+                        if w.startswith(prefix) and w[sl] not in 'aeiouy':
+                            new_w = prefix[:-1] + w[sl] + w[sl:]
+                            label = f"Slur {prefix}/{prefix[:-1]}~"
+                        
+                        elif w.startswith(prefix[:-1]) and w[sl-1] == w[sl] and w[sl] not in 'aeiouy':
+                            new_w = prefix + w[sl:]
+                            label = f"Slur {prefix[:-1]}~/{prefix}"
 
             if new_w:
-                pa_last = self.word_service.word(new_w, pa, pa_last)
-                if pa_last > pa_save + trick.max_val:
-                    xp.ppp_meaning = StringsPackage.head(f"SLUR {trick.op.name}; ", MAX_MEANING_SIZE)
-                    return pa_last
+                try:
+                    slur_pr = ParseRecord(stem=StringsPackage.head(label, 18), d_k='Xxx')
+                except Exception:
+                    slur_pr = ParseRecord.construct(stem=StringsPackage.head(label, 18), d_k='Xxx')
+                    
+                pa.append(slur_pr)
+                new_pa_last = self.word_service.word(new_w, pa)
+                
+                if new_pa_last > pa_save + 1:
+                    xp.xxx_meaning = StringsPackage.head(f"SLUR {trick.op.name}; ", MAX_MEANING_SIZE)
+                    return new_pa_last
+                    
+                del pa[pa_save:]
+
+            if pa_last > getattr(trick, 'max', getattr(trick, 'max_val', 0)):
+                break
 
         return pa_last
-
-# --- Public API Stub (.pyi equivalent) ---
-
-"""
-from typing import List
-from .words_engine.explanation_package import Explanations
-
-class TricksService:
-    def syncope(self, w: str, pa:List[ParseRecord] , pa_last: int, xp: Explanations) -> int: ...
-    def try_tricks(self, w: str, pa: List[ParseRecord], pa_last: int, 
-                   line_num: int, word_num: int, xp: Explanations) -> int: ...
-    def try_slury(self, w: str, pa:List[ParseRecord] , pa_last: int, 
-                  line_num: int, word_num: int, xp: Explanations) -> int: ...
-"""

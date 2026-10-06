@@ -2,8 +2,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 # Dependency services assumed to follow the established project migration pattern
-from .words_context import dev_params
-from .words_context import word_params
+from ..latin_utils.latin_utils_all_config import dev_params
+from ..latin_utils.latin_utils_all_config import word_params
 from .words_context import word_package
 
 class InitializationService:
