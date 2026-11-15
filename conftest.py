@@ -4,17 +4,24 @@ import logging
 def pytest_addoption(parser):
     parser.addoption( "--runslow", action="store_true", default=False, help="run slow tests")
     parser.addoption("--run-optional", action="store_true", default=False, help="Run optional tests")
+    parser.addoption("--run-failed", action="store_true", default=False, help="Run failed tests")
 
 
 def pytest_collection_modifyitems(config, items):
-    if config.getoption("--run-optional"):
-        return
+    # run_optional will run both optional and failed.
+    # run_failed with only run failed.
+    opt_option = config.getoption("--run-optional")
+    fail_option = config.getoption("--run-failed")
         
     skip_optional = pytest.mark.skip(reason="need --run-optional option to run")
     for item in items:
         # Checks if 'optional' is a marker on the test OR on the specific parameter item
         if any(marker.name == "optional" for marker in item.iter_markers()):
-            item.add_marker(skip_optional)
+            if not opt_option  :
+                item.add_marker(skip_optional)
+        if any(marker.name == "failed" for marker in item.iter_markers()):
+            if not fail_option  and not opt_option :
+                item.add_marker(skip_optional)
 
 
 from whitakers_package.dictionary_package import PronounEntry
@@ -175,4 +182,13 @@ def sample_dictionary_entry(sample_translation_record,sample_part_entry,sample_s
 def sample_dict_stem(sample_stem,sample_part_entry) :
     return DictionaryStem(stem=sample_stem,part=sample_part_entry,key=0,mmpc=0);
 
+@pytest.fixture
+def load_test_data_name(request):
+    """Fixture to load JSON data files from the tests/data directory."""
+    def _loader(filename):
+        # request.fspath gives the path of the executing test file
+        test_dir = Path(request.fspath).parent
+        data_file_path = test_dir / "data" / filename
+        return data_file_path
+    return _loader
 

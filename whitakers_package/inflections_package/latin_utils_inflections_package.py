@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from typing import Tuple
 from enum import Enum,IntEnum
@@ -116,7 +154,6 @@ class WhitEnumIOService :
     @staticmethod
     def to_bytes(enum_member):
         """Packs any IntEnum member into a single byte."""
-        logger.debug4(type(enum_member))
         return struct.pack('B', int(enum_member))
 
     @staticmethod
@@ -126,7 +163,6 @@ class WhitEnumIOService :
         returning an instance of that Enum.
         """
         integer_value, = struct.unpack('B', data[offset:offset+1])
-        logger.debug4("WHITE ENUM from_bytes",len(data),integer_value,data[offset:offset+1])
         return (enum_class(integer_value), 1)
 
     @staticmethod
@@ -137,7 +173,6 @@ class WhitEnumIOService :
 
     @staticmethod
     def to_string(enum_class,enum_member):
-        logger.debug4("HERE", enum_member.name)
         """Maps CaseType.Nom -> "NOM" """
         return enum_class.cvt_enum_to_string(enum_member.name)
 
@@ -523,7 +558,6 @@ class InflectionsPackage:
             while True:
                 # Loop Exit Conditions [cite: 2483-2485]
                 current_record = target_array[i]
-                logger.debug4("RED BSECTION",p,i,target_array[i])
                 if p in (Paradigm.P1, Paradigm.P2, Paradigm.P3, Paradigm.P5):
                     if self._is_null_record(current_record):
                         break
@@ -592,12 +626,10 @@ class InflectionsPackage:
         """
         self.number_of_inflections = 0
         file_path = Path(PACKAGE_DICTIONARY_PATH + "/" + "INFLECTS.SEC")
-        logger.debug4("HERE File PATH",file_path)
 
         with open(file_path, "rb") as inflections_file:
             # Load Blank Inflections (Section 5)
             self._read_binary_section(inflections_file, 5, self.bel)
-            logger.debug4("load_lel_indexes",len(self.bel))
             
             i = 1
             self.belf[(0, ' ')] = i
@@ -630,16 +662,13 @@ class InflectionsPackage:
         # Ada Direct_IO index is 1-based.
         offset = (section_number - 1) * BLOCK_SIZE_BYTES
         file_handle.seek(offset)
-        logger.debug4("read_binary_section: Reading records from",offset,len(target_array),section_number)
         
         # Determine how many records to actually retain in memory.
         # If target is `self.lel`, it is 570. If target is `self.bel`, it is 80.
         records_to_read = len(target_array) - 1
         
         for i in range(1, records_to_read + 1):
-            logger.debug4("HERE:   reading binary section","OFF",file_handle.tell(),records_to_read)
             raw_bytes = file_handle.read(RECORD_SIZE_BYTES)
-            logger.debug4("read_binary_section",raw_bytes.hex(" "))
             # Stop parsing if we hit EOF or a truncated read
             if not raw_bytes or len(raw_bytes) < RECORD_SIZE_BYTES:
                 target_array[i] = None 
@@ -647,7 +676,6 @@ class InflectionsPackage:
                 
             # Deserialize the bytes into an InflectionRecord
             record,_ = InflectionRecordIOService.from_bytes(raw_bytes);
-            logger.debug4("HERE: got infl record   ",i," of ",records_to_read,record)
             #record = self._unpack_inflection_record(raw_bytes)
             
             # In Ada, arrays are zeroed/padded. If we hit a "Null Record", 
@@ -656,7 +684,6 @@ class InflectionsPackage:
                 target_array[i] = None
             else:
                 target_array[i] = record
-                logger.debug4("HERE: got infl record   ",target_array[i],i,len(target_array))
 
     def _unpack_inflection_record(self, raw_bytes: bytes) -> Any:
         """
@@ -676,8 +703,6 @@ class InflectionsPackage:
         STRUCT_FORMAT = "<12sBB7sBB4x" 
         
         try:
-            logger.debug4("HERE:  trying to some unpacking done",len(raw_bytes))
-            logger.debug4(f"The extra byte is: {raw_bytes[27:]}")
             unpacked = struct.unpack(STRUCT_FORMAT, raw_bytes[0:27])
             
             qual_bytes = unpacked[0]
@@ -697,7 +722,7 @@ class InflectionsPackage:
             return None # Placeholder
 
         except struct.error as e:
-            print(f"Failed to unpack record: {e}")
+            logger.error(f"Failed to unpack record: {e}")
             return None
 
     def _is_null_record(self, record: Any) -> bool:

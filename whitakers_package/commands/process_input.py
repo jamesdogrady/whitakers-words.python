@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 import asyncio
 import sys 
 from pathlib import Path
@@ -74,7 +112,6 @@ class ProcessInputService:
         try:
             # PARSE logic for direct command line #[cite: 74]
             if config.get_method_type() == MethodType.Command_Line_Input:
-                print("Processing command line",command_line)
                 if self.strings.trim(command_line):
                      self.parse_service.parse_line(configuration, command_line) #[cite: 74]
             
@@ -126,7 +163,7 @@ class ProcessInputService:
 
             # Read line with size constraint simulation #[cite: 50, 52]
             line =  self._async_readline()
-            if not line: # EOF or empty #[cite: 53]
+            if not line.strip(): # EOF or empty #[cite: 53]
                 if self.is_standard_input:
                     self.preface.put_string("Blank exits =>") #[cite: 54]
                     line =  self._async_readline()
@@ -139,7 +176,6 @@ class ProcessInputService:
             trimmed = self.strings.trim(line)
             if trimmed:
                 first_char = line[0]
-                logger.debug3("get_input_line [%s] [%s] [%s] %s  ",first_char,self.is_standard_input,config.suppress_preface,type(config.suppress_preface))
 
                 # File redirection (@File) #[cite: 57]
                 if first_char == self.dev_params.state.start_file_character:

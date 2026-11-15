@@ -1,4 +1,45 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
+#  * analyse all the things which can be factored back together
+#  * factor together the 9 instances of "Sxx (M) := "
+#  * factor together the two branches of Apply_Suffix ()
 from pydantic import annotated_handlers
 from enum import Enum, auto
 from typing import Final, List, Optional, Tuple, TYPE_CHECKING, TextIO, Any, Dict
@@ -21,7 +62,7 @@ if TYPE_CHECKING:
     from ..support_utils import UniquesPackage
 
 from ..inflections_package import (
-    PartOfSpeechType, NullStemType,ComparisonType,NumeralSortType,
+    PartOfSpeechType, NullStemType,ComparisonType,NumeralSortType,DecnRecord,
     MAX_STEM_SIZE, MAX_MEANING_SIZE, MAX_ENDING_SIZE, NullEndingRecord, InflectionRecord, StemTypeIOService, InflectionsPackage,QualityRecord
 )
 from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
@@ -53,6 +94,8 @@ class DictRestriction(Enum):
 class PrunedDictionaryItem(BaseModel):
     ds: Any = Field(alias="Ds")
     d_k: DictionaryKind = Field(default=DictionaryKind.General, alias="D_K")
+    def __str__(self) :
+        return PrunedDictionaryItemIOService.to_string(self)
 
 class PrunedDictionaryItemIOService:
     @staticmethod
@@ -329,7 +372,7 @@ class WordPackageService:
             stem_val = unql.stem if unql.stem else ""
             
             stem_lower = stem_val.strip().lower()
-            logger.parse("run_uniques [%s]", stem_lower)
+            logger.debug("run_uniques [%s]", stem_lower)
             
             if self.equ_str(st, stem_lower):
                 # We must build an InflectionRecord, which requires a QualityRecord.
@@ -352,16 +395,17 @@ class WordPackageService:
                     d_k=DictionaryKind.Unique, 
                     mnpc=mnpc_val
                 ))
+                logger.parse("run_uniques:  added item [%s]",str(pa[-1]))
                 
             current_item = current_item.succ
-
 
     def dictionary_search(self, ssa: List[str], d_k: DictionaryKind, restriction: DictRestriction = DictRestriction.REGULAR):
         if not ssa: 
             return
 
-        # 1. Translate the nested First_Two function
         def first_two(w: str) -> str:
+            #  'v' could be represented by 'u', like the
+            #  new Oxford Latin Dictionary
             w_low = w.lower()
             def ui(c: str) -> str:
                 if c in ('v', 'V'): return 'u'
@@ -373,47 +417,44 @@ class WordPackageService:
             elif len(w_low) == 1:
                 return ui(w_low[0])
             else:
-                # Apply UI shift to only the first two characters
                 return ui(w_low[0]) + ui(w_low[1]) + w_low[2:]
 
-        # 2. Replicate Load_Pdl nested procedure
         def load_pdl(ds: Any):
-            if not isinstance(ds.part,PartEntry) :
-                logger.parse("dictionary_search: ds.part is not a PartEntry")
+            if not isinstance(ds.part, PartEntry):
                 return
             pofs = ds.part.pofs
-            if  pofs == PartOfSpeechType.PRON :
-                decl_which = ds.part.pron.declension.which
-
             
+            # Safe evaluation utilizing short-circuit logic
+            decl_which = ds.part.pron.declension.which if pofs == PartOfSpeechType.PRON else 0
+            
+            logger.parse("load_pdl:  Append entry %s %d ", str(ds),len(self.pdl))
             if restriction == DictRestriction.REGULAR:
                 if not (pofs == PartOfSpeechType.PACK or (pofs == PartOfSpeechType.PRON and decl_which == 1)):
                     self.pdl.append(PrunedDictionaryItem(Ds=ds, D_K=d_k))
             elif restriction == DictRestriction.PACK_ONLY:
                 if pofs == PartOfSpeechType.PACK:
+                    logger.parse("load_pdl:  Append entry %s %d %s %s", str(ds),len(self.pdl),type(self),type(self.pdl))
                     self.pdl.append(PrunedDictionaryItem(Ds=ds, D_K=d_k))
             elif restriction == DictRestriction.QU_PRON_ONLY:
                 if pofs == PartOfSpeechType.PRON and decl_which == 1:
                     self.pdl.append(PrunedDictionaryItem(Ds=ds, D_K=d_k))
             else:
+                logger.parse("load_pdl:  Append entry %s %d %s %s", str(ds),len(self.pdl),type(self),type(self.pdl))
                 self.pdl.append(PrunedDictionaryItem(Ds=ds, D_K=d_k))
-            #logger.parse("dictionary_search: pdl contents %s", PrunedDictionaryItemIOService.to_string(self.pdl[-1]))
 
-        # 3. Determine Search Limits using the external WordSupportPackage
         index_on = ssa[-1]
         processed_index = first_two(index_on)
+        logger.parse("dictionary_search index_on [%s] processed_index [%s]",index_on,processed_index)
 
         if d_k == DictionaryKind.Local:
-            # Local uses the first normalized letter plus 'a'
+            #  Special processing for unordered DICT.LOC
             search_prefix = processed_index[0] + 'a' if processed_index else "a"
             index_first = self.word_support.first_index(search_prefix, d_k)
             index_last = self.word_support.last_index(search_prefix, d_k)
         else:
-            # Regular uses the exact output of First_Two
             index_first = self.word_support.first_index(processed_index, d_k)
             index_last = self.word_support.last_index(processed_index, d_k)
 
-        # 4. Perform the Dictionary Search 
         if index_first > 0 and index_first <= index_last:
             j1 = index_first
             j2 = index_last
@@ -421,17 +462,22 @@ class WordPackageService:
 
             for k in range(len(ssa)):
                 stem_req = ssa[k].strip()
+                logger.parse("dictionary_search %s",stem_req)
+                
+                # 3. Centralized padding ensuring strict equ_str comparisons don't fail length checks
+                padded_stem_req = stem_req.ljust(MAX_STEM_SIZE, ' ')
+                
                 if len(stem_req) > 1:
                     if d_k == DictionaryKind.Local:
-                        # Exhaustive sweep for the unordered LOCAL dictionary
+                        #  Special processing for unordered DICT.LOC
                         for j in range(j1, j2 + 1):
+                            #  Sweep exaustively through the scope
                             ds = self.read_dictionary_stem(d_k, j)
-                            if ds and self.equ_str(getattr(ds, 'stem', '').lower(), stem_req):
-                                logger.parse("dictionary_search: found loading pdl, %d %s %s", j, ds_stem,stem_req)
+                            # Comparison utilizing padded requirements
+                            if ds and self.equ_str(getattr(ds, 'stem', '').lower(), padded_stem_req):
                                 load_pdl(ds)
                                 
                     else:
-                        # Binary search for the regular ordered dictionaries
                         first_try = True
                         second_try = True
                         while True:
@@ -458,32 +504,26 @@ class WordPackageService:
                             elif self.gtu_str(ds_stem, stem_req):
                                 j2 = j
                             else:
-                                # Exact match found, fan out backwards
-                                padded_stem_req = stem_req.ljust(MAX_STEM_SIZE, ' ')
                                 for i in range(j, j1 - 1, -1):
                                     ds_scan = self.read_dictionary_stem(d_k, i)
                                     if ds_scan and self.equ_str(getattr(ds_scan, 'stem', '').lower(), padded_stem_req):
                                         jj = i
-                                        logger.parse("dictionary_search loading PDL, %d %s",i,str(ds_scan))
                                         load_pdl(ds_scan)
                                     else:
                                         break
                                 
-                                # Fan out forwards
                                 for i in range(j + 1, j2 + 1):
                                     ds_scan = self.read_dictionary_stem(d_k, i)
                                     if ds_scan and self.equ_str(getattr(ds_scan, 'stem', '').lower(), padded_stem_req):
                                         jj = i
-                                        logger.parse("dictionary_search loading PDL, %d %s",i,str(ds_scan))
                                         load_pdl(ds_scan)
                                     else:
                                         break
-                                break # Exit Binary_Search Loop
+                                break 
                         
-                        # Set limits for the next iteration of the Stem_Array_Loop
                         j1 = jj
                         j2 = index_last
-
+        logger.parse("Dictionary_Search PDL size is %d", len(self.pdl))
 
     # Tries all possible inflections against the Input word in S
     # and constructs a STEM_LIST of those that survive SL
@@ -493,13 +533,17 @@ class WordPackageService:
         if not word: return
 
         length_of_word = len(word)
-        self.sa = [""] * (max(20, length_of_word + 2))  
+
+        self.sa = [None] * (max(20, length_of_word + 2))
 
         if restriction not in (DictRestriction.PACK_ONLY, DictRestriction.QU_PRON_ONLY) and length_of_word <= 18:
+            #  Add all of these to list of possible ending records
+            #  since the blank ending agrees with everything
+            #  PACK/PRON have no blank endings
             for ir in self.inflections.bel:
                 if ( ir != None ) :
                     pr = ParseRecord(stem=StemTypeIOService.get_from_string(word)[0], d_k=DictionaryKind.General,ir=ir)
-                    logger.parse("Run_inflections:  adding blank stem %s",InflectionRecordIOService.put_to_string(ir))
+                    logger.debug("Run_inflections:  adding blank stem %s",InflectionRecordIOService.put_to_string(ir))
                     sl.append(pr)
                     self.sa[length_of_word] = word
 
@@ -512,7 +556,6 @@ class WordPackageService:
             elif last_char in ('t', 'u'): section = 4
         elif restriction in (DictRestriction.PACK_ONLY, DictRestriction.QU_PRON_ONLY):
             section = 4
-        logger.debug("Run_inflections:  word %s section %d",word,section)
         if section == 0: return
 
         if self.inflections_file:
@@ -537,106 +580,69 @@ class WordPackageService:
                                 d_k=DictionaryKind.General
                             )
                             sl.append(pr)
-                            logger.parse("run_inflections: match to [%s.%s] len %d ir [%s]",word[:stem_length],word[-z:],stem_length,str(item))
+                            logger.debug("run_inflections: match to [%s.%s] len %d ir [%s]",word[:stem_length],word[-z:],stem_length,str(item))
                             self.sa[stem_length] = pr.stem
 
     def search_dictionaries(self, ssa: List[str], restriction: DictRestriction = DictRestriction.REGULAR):
         self.pdl = [] 
         if not ssa: return
 
+        for i in ssa :
+            logger.debug("search_dictionaries ssa %s",str(i))
+        # 1. Pure blank stem check (Restored from Ada)
+        #  Determine if there is a pure blank "  " stem
+        if len(ssa[0].strip()) == 0:
+            # Assuming BDL index 1 is the blank stem entry as it is in Ada
+            if len(self.word_support.bdl) > 1 and self.word_support.bdl[1]:
+                logger.parse("search_dictionaries load blank stem pdl %s",str(self.word_support.bdl[1]) )
+                self.pdl.append(PrunedDictionaryItem(Ds=self.word_support.bdl[1], D_K=DictionaryKind.General))
+
         fc = ' '
-        #logger.parse("search dictionaries ssa  is item [%s] [%s] %d %d",ssa[0],ssa[1],len(ssa[0]),len(ssa[1]))
-        if len(ssa) > 0 and len(ssa[0]) > 0:
-            if ssa[0][0] == ' ' and len(ssa) > 1 :
-                l=len(ssa[1]);
-                if  l == 1  or ( l> 1 and ssa[1][1] == ' ' ):
-                    fc=ssa[1][0]
-            else :
-                l=len(ssa[0])
-                if ( l==1 or (l>1 and ssa[0][1] == ' ')) :
-                    fc = ssa[0][0]
+        #  Determine if there is a blank stem  (SC = ' ')
+        #  Prepare for the possibility that one stem is short but there
+        #  are others
+        #  ssa[0] can be ""  but we still need to chedk ssa[1] for fc
+        # we are looking for a single char stem in the first two ssa entries.
+        l = len(ssa)
+        l2 = len(ssa[0])
+        l3 = 0;
+        if l > 1 :
+            l3 = len(ssa[1])
+        # checks for ssa[0]
+        # "", "b ", "b" 
+        if l2 > 0 :
+            if ssa[0][0] != ' ':
+                if l2 > 1 :
+                    if ssa[0][1] == ' ':
+                        fc=ssa[0][0]
+                else:
+                        fc=ssa[0][0]
+        if fc == ' ' and l> 1 and l3 > 0:    
+            logger.parse("Checking ssa[1]");
+            if ssa[1][0] != ' ' :
+                if l3 > 1  :
+                    if ssa[1][1] == ' ':
+                        fc= ssa[1][0]
+                else :
+                        fc= ssa[1][0]
+
+        if ( len(ssa) > 1 ) :
+            ssa_one_str = str(ssa[1])
+        else :
+            ssa_one_str = "none"
 
         if fc != ' ':
-            logger.parse("search dictionaries fc is item %s",fc)
+
             for bdl_item in self.word_support.bdl:
-                logger.parse("search_dictionaries:  bdl Type %s",type(bdl_item))
-                logger.parse("search dictionaries bdl item %s",DictionaryStemIOService.to_string(bdl_item))
                 if bdl_item and len(bdl_item.stem) > 0 and self.equ_str(bdl_item.stem[0].lower(), fc):
-                    logger.parse("search dictionaries Adding to pdl  bdl item %s",DictionaryStemIOService.to_string(bdl_item))
                     self.pdl.append(PrunedDictionaryItem(Ds=bdl_item, D_K=DictionaryKind.General))
+                    logger.parse("search_dictionaryies: bdl %s" ,(str(self.pdl[-1])))
 
+        # 2. Strict enforcement of dictionary availability
         for d_k, is_avail in self.dictionary_available.items():
-            self.dictionary_search(ssa, d_k, restriction) 
+            if is_avail:
+                self.dictionary_search(ssa, d_k, restriction)
 
-    '''
-    def reduce_stem_list(self, sx: List[ParseRecord], sxx: List[ParseRecord], prefix: Any = None, suffix: Any = None):
-        def compare_keys(left_key:int,right_key :int) -> bool :
-            if ( left_key == right_key or right_key == 0 ) :
-                return True;
-            return False;
-            
-        logger.parse("reduce_stem_list:  prefix %s suffix %s size of sx %d",str(prefix),str(suffix),len(sx))
-        for pdl_item in self.pdl:
-            logger.parse("reduce_stem_list Outer Loop on PDL%s",PrunedDictionaryItemIOService.to_string(pdl_item))
-            pdl_part = getattr(pdl_item.ds, 'part', None)
-            pdl_key = getattr(pdl_item.ds, 'key', 0)
-            mnpc_part = getattr(pdl_item.ds, 'mnpc', 0)
-            pdl_p = getattr(pdl_part, 'pofs', None)
-
-            # Check suffix constraints
-            if suffix:
-                if pdl_p in ('N', 'Adj') and getattr(pdl_part, pdl_p.lower()).decl == (9, 8):
-                    continue
-                if getattr(suffix.entr, 'root', None) >= pdl_p and compare_keys(pdl_key, getattr(suffix.entr, 'root_key', 0)):
-                    pdl_key = getattr(suffix.entr, 'target_key', 0)
-                    pdl_p = getattr(suffix.entr.target, 'pofs', None)
-                else:
-                    continue
-
-            # Check prefix constraints
-            if prefix:
-                if pdl_p in ('N', 'Adj') and getattr(pdl_part, pdl_p.lower()).decl == (9, 8):
-                    continue
-                root_req = getattr(prefix.entr, 'root', None)
-                if root_req not in (pdl_p, 'X'):
-                    continue
-
-            # Compare against parsed STEM list
-            for stem_record in sx:
-                ls = len(getattr(pdl_item.ds, 'stem', '').strip()) 
-                if ls == len(stem_record.stem):
-                    logger.parse("reduce_stem_list:  inner loop Stem is %s",ParseRecordIOService.put_to_string(stem_record))
-                    sl_key = getattr(stem_record.ir, 'key', 0)
-                    sl_pofs = getattr(stem_record.ir.qual, 'pofs', None)
-                    pdl_ps = WhitEnumIOService.to_string(PartOfSpeechType,pdl_p)
-
-                    logger.parse("reduce_stem_list: keys [%d] [%d] %s ",pdl_key,sl_key,pdl_ps)
-                    if (compare_keys(pdl_key, sl_key) or (pdl_key == 0 and pdl_ps in ('N', 'Adj', 'V') and sl_key in (1, 2))) and pdl_p == sl_pofs:
-                        
-                        # Apply parts of speech inheritance mapping
-                        if ( pdl_ps == 'N' ) :
-                            logger.parse("reduce_stem_list:  got type of %s %s",type(getattr(pdl_part.n,'declension',0)),type(pdl_part.n))
-                            d1 = getattr(pdl_part.n, 'declension', 0)
-                            d2 = getattr(stem_record.ir.qual.noun, 'declension', 0)
-                            logger.parse("reduce_stem_list:  d1 %s d2 %s %s",str(d1),str(d2),d1<=d2);
-                        if ( pdl_ps == 'PRON' ) :
-                            logger.parse("reduce_stem_list:  got type of %s %s",type(getattr(pdl_part.pron,'declension',0)),type(pdl_part.n))
-                            d1 = getattr(pdl_part.pron, 'declension', 0)
-                            d2 = getattr(stem_record.ir.qual.pron, 'declension', 0)
-                            logger.parse("reduce_stem_list:  d1 %s d2 %s %s",str(d1),str(d2),d1<=d2);
-
-                        if pdl_ps == 'N' and getattr(pdl_part.n, 'declension', 0) <= getattr(stem_record.ir.qual.noun, 'declension', 0):
-                            logger.parse("reduce_stem_list:  append to sxx %s",stem_record.stem);
-                            sxx.append(ParseRecord(stem=stem_record.stem, ir=stem_record.ir, d_k=pdl_item.d_k, mnpc=mnpc_part))
-                        elif pdl_ps == 'PRON' and getattr(pdl_part.pron, 'declension', 0) <= getattr(stem_record.ir.qual.pron, 'declension', 0):
-                            sxx.append(ParseRecord(stem=stem_record.stem, ir=stem_record.ir, d_k=pdl_item.d_k, mnpc=mnpc_part))
-                        elif pdl_ps == 'ADJ' and getattr(pdl_part.adj, 'declension', 0) <= getattr(stem_record.ir.qual.adj, 'declension', 0):
-                            sxx.append(ParseRecord(stem=stem_record.stem, ir=stem_record.ir, d_k=pdl_item.d_k, mnpc=mnpc_part))
-                        elif pdl_ps == 'V' and getattr(pdl_part.v, 'con', 0) <= getattr(stem_record.ir.qual.verb, 'con', 0):
-                            sxx.append(ParseRecord(stem=stem_record.stem, ir=stem_record.ir, d_k=pdl_item.d_k, mnpc=mnpc_part))
-                        elif pdl_ps in ('PREP', 'CONJ', 'INTERJ', 'ADV', 'NUM'):
-                            sxx.append(ParseRecord(stem=stem_record.stem, ir=stem_record.ir, d_k=pdl_item.d_k, mnpc=mnpc_part))
-    '''
     def reduce_stem_list(self, sx: List[ParseRecord], sxx: List[ParseRecord], prefix: Any = None, suffix: Any = None):
         import copy
 
@@ -676,9 +682,8 @@ class WordPackageService:
 
             # 1. Check Suffix Constraints
             if suffix:
-                logger.parse("reduce_stem_list Suffix Constraint")
-                is_noun_abbr = (pdl_ps == 'N' and getattr(pdl_part.n, 'declension', None) == (9, 8))
-                is_adj_abbr = (pdl_ps == 'ADJ' and getattr(pdl_part.adj, 'declension', None) == (9, 8))
+                is_noun_abbr = (pdl_ps == 'N' and getattr(pdl_part.n,  'declension', None) == DecnRecord(which=9, var=8))
+                is_adj_abbr = (pdl_ps == 'ADJ' and getattr(pdl_part.adj, 'declension', None) == DecnRecord(which=9, var=8))
                 if is_noun_abbr or is_adj_abbr:
                     continue
                 
@@ -705,19 +710,21 @@ class WordPackageService:
                     pdl_key = getattr(suffix.entr, 'target_key', 0)
                     pdl_p = target_pofs
                     pdl_ps = target_pofss
+                    logger.parse("reduce_stem_list Suffix Constraint %s",str(suffix))
                 else:
                     continue
 
             # 2. Check Prefix Constraints
             if prefix:
-                is_noun_abbr = (pdl_ps == 'N' and getattr(pdl_part.n, 'declension', None) == (9, 8))
-                is_adj_abbr = (pdl_ps == 'ADJ' and getattr(pdl_part.adj, 'declension', None) == (9, 8))
+                is_noun_abbr = (pdl_ps == 'N' and getattr(pdl_part.n, 'declension', None) == DecnRecord(which=9, var=8))
+                is_adj_abbr = (pdl_ps == 'ADJ' and getattr(pdl_part.adj, 'declension', None) == DecnRecord(which=9, var=8))
                 if is_noun_abbr or is_adj_abbr or pdl_ps in ('INTERJ', 'CONJ'):
                     continue
                     
                 prefix_root = getattr(prefix.entr, 'root', None)
                 if pdl_p != prefix_root and getattr(pdl_part, 'pofs', None) != prefix_root and prefix_root != PartOfSpeechType.X:
                     continue
+                logger.parse("reduce_stem_list:  prefix constraint [%s]",str(prefix))
 
             # 3. Compare Against Parsed STEM List and Transform
             for sl in sx:
@@ -736,9 +743,9 @@ class WordPackageService:
                     if (compare_keys(pdl_key, sl_key) or 
                         (pdl_key == 0 and pdl_ps in ('N', 'ADJ', 'V') and sl_key in (1, 2))
                     ) and compare_pofs(getattr(pdl_part, 'pofs', None), eff_poss):
-                        logger.parse("reduce_stem_list:  inner loop Stem is %s",ParseRecordIOService.put_to_string(sl))
+                        logger.parse("reduce_stem_list:  inner loop matched Stem is %s",ParseRecordIOService.put_to_string(sl))
                         
-                        stem_val = sl.stem[prefix_len:] if prefix else sl.stem
+                        stem_val = self.addons.subtract_prefix(sl.stem, prefix) if prefix else sl.stem
                         
                         # --- IR Reconstruction Block ---
                         new_ir = None
@@ -818,27 +825,39 @@ class WordPackageService:
                             
                         # Final constructor call for ParseRecord
                         if new_ir is not None:
-                            logger.parse("reduce Stem list match added to sxx  %s %s",stem_val,InflectionRecordIOService.put_to_string(new_ir))
                             sxx.append(ParseRecord(
                                 stem=stem_val, 
                                 ir=new_ir, 
                                 d_k=pdl_item.d_k, 
                                 mnpc=mnpc_part
                             ))
+                            logger.parse("reduce Stem list match added to sxx  %s ",str(sxx[-1]))
                                 
 
     def apply_prefix(self, sa: List[str], suffix: Any, sx: List[ParseRecord], sxx: List[ParseRecord], pa: List[ParseRecord]):
-        if not dev_params.get_mdev_flag(MdevType.Use_Prefixes): return
         sxx.clear()
+        logger.parse("Call to apply_prefix")
         
         prefixes = getattr(self.addons, 'prefixes', [])
         l_counter = 0
+        #  Worry about the stem changing re-cipio from capio
+        #  Correspondence of parts, need EFF for VPAR
+        #  The prefixes should be ordered with the longest/most likely first
         for pref in prefixes:
+            logger.debug("apply_prefix try prefix %s ",pref.fix)
             ssa_new = []
             for stem in sa:
-                if stem.startswith(pref.fix):
-                    ssa_new.append(stem[len(pref.fix):][:18])
-                    l_counter += 1
+                logger.debug("apply_prefix stem %s",stem)
+                if stem.startswith(pref.fix.strip()):
+                    #  Cuts down a little -- do better
+                    subtracted = self.addons.subtract_prefix(stem, pref)
+                    #  We have a hit, make new stem array item
+                    #  And that has prefix subtracted to match dict
+                    #  with prefix subtracted stems
+                    if subtracted.strip() != stem.strip():
+                        ssa_new.append(subtracted.strip())
+                        logger.parse("apply_prefix match %s %s [%s]",stem,pref.fix,ssa_new[-1])
+                        l_counter += 1
             
             if l_counter > 0 and ssa_new:
                 self.search_dictionaries(ssa_new)
@@ -850,9 +869,12 @@ class WordPackageService:
                         pa.append(ParseRecord(stem=pref.fix, d_k=DictionaryKind.Addons, mnpc=pref.mnpc,ir=ir))
                         logger.parse("Adding prefix record %s",InflectionRecordIOService.put_to_string(ir))
                         break
+                    else :
+                        logger.debug("apply_prefix:  no match found for prefix")
         logger.parse("apply prefix len of sxx is %d",len(sxx))
 
     def apply_suffix(self, sa: List[str], sx: List[ParseRecord], sxx: List[ParseRecord], pa: List[ParseRecord]):
+        logger.parse("Call to apply_suffix")
         suffixes = getattr(self.addons, 'suffixes', [])
 
         for suff in suffixes:
@@ -877,11 +899,16 @@ class WordPackageService:
                         pa.append(ParseRecord(stem=suff.fix, d_k=DictionaryKind.Addons, mnpc=suff.mnpc,ir=ir))
                         pa.extend(sxx)
                         logger.parse("Added sxx matches to pa %d %d",len(pa),len(sxx))
+                    else :
+                        logger.debug("apply_suffix:  no match found for suffix")
                 else:
                     self.apply_prefix(ssa_new, suff, sx, sxx, pa)
                     logger.parse("apply suffix after apply_prefix len of sxx is %d",len(sxx))
                     if sxx:
-                        pa.append(ParseRecord(stem=suff.fix, d_k=DictionaryKind.Addons, mnpc=suff.mnpc))
+                        qr=QualityRecord(Pofs=PartOfSpeechType.SUFFIX)
+                        ir=InflectionRecord(qual=qr)
+                        pa.append(ParseRecord(stem=suff.fix, d_k=DictionaryKind.Addons, mnpc=suff.mnpc,ir=ir))
+                        logger.parse("Adding suffix record %s",str(pa[-1]))
                         pa.extend(sxx)
                 logger.parse("apply_suffix final count pa  %d sxx %d",len(pa),len(sxx))
 
@@ -890,11 +917,13 @@ class WordPackageService:
 
         self.ssa = []
         for z in range(min(18, len(input_word)) + 1):
-            if z < len(self.sa) and self.sa[z]:
+            if z < len(self.sa) and self.sa[z] is not None:
                 logger.debug("prune_stems sa  %s %d",self.sa[z],z)
                 self.ssa.append(self.sa[z])
 
+        logger.parse("prune_stems call to search_ditionaries %s",dev_params.get_mdev_flag(MdevType.Do_Only_Fixes))
         if not dev_params.get_mdev_flag(MdevType.Do_Only_Fixes):
+            logger.parse("prune_stems call to search_ditionaries %d",len(self.ssa))
             self.search_dictionaries(self.ssa)
 
         logger.debug("prune_stems %d %d %d",len(pa),len(sx),len(sxx))
@@ -904,10 +933,13 @@ class WordPackageService:
         if ((pa_last == 0 and pdl_index == 0) or dev_params.get_mdev_flag(MdevType.Do_Fixes_Anyway)) and word_params.get_flag("Do_Fixes"):
             logger.debug("prune_stems applying fixes")
             if not sxx:
+                logger.debug("prune_stems call to apply_prefix")
                 self.apply_prefix(self.ssa, None, sx, sxx, pa)
             if not sxx:
+                logger.debug("prune_stems call to apply_suffix")
                 self.apply_suffix(self.ssa, sx, sxx, pa)
             if not sxx:
+                logger.debug("prune_stems call to apply_prefix after apply_suffix")
                 self.apply_prefix(self.ssa, None, sx, sxx, pa)
         else:
             self.reduce_stem_list(sx, sxx, None, None)
@@ -915,9 +947,11 @@ class WordPackageService:
                 if word_params.get_flag("Do_Fixes") :
                     self.apply_suffix(self.ssa, sx, sxx, pa)
                     if not sxx:
+                        logger.parse("prune_stems:  sxx is empty call apply_prefix")
                         self.apply_prefix(self.ssa, None, sx, sxx, pa)
 
     def process_packons(self, input_word: str, pa: List[ParseRecord]):
+        logger.parse("processing packons")
         packons = getattr(self.addons, 'packons', [])
         
         for packon in packons:
@@ -926,6 +960,7 @@ class WordPackageService:
             # Using endswith for precise suffix targeting instead of global replace
             if not input_word.endswith(tack):
                 continue
+            logger.parse("processing packons potential match %s %s",tack,input_word)
                 
             word = input_word[:-len(tack)] 
             packon_length = len(tack)
@@ -935,6 +970,7 @@ class WordPackageService:
                 packon_first_hit = True
                 
                 # Replicating Ada dam -> m/n kludge
+                # Takes care of the m - > n shift with dam
                 if tack[:3] == "dam" and word.endswith('n'):
                     word = word[:-1] + 'm'
                     
@@ -954,9 +990,11 @@ class WordPackageService:
                             continue
                             
                         suf = getattr(getattr(item, 'ending', None), 'suf', '').strip()
+                        logger.parse("process_packons item %d [%s] [%s] [%s]",z,suf,word,str(item))
                         
                         if len(suf) == z and suf[-1:] == word[-1:]:
                             if self.equ_str(suf[:z].lower(), word[-z:].lower()):
+                                logger.parse("process_packon match");
                                 
                                 # Crucial ADA logic: Inflect agrees with PACKON.BASE
                                 item_decl = getattr(item.qual.pron, 'declension', 0)
@@ -972,6 +1010,7 @@ class WordPackageService:
                                             ir=item,
                                             d_k=DictionaryKind.General
                                         ))
+                                        logger.parse("process_packons, append to sl %s",str(sl[-1]))
                                         # Accurately isolate the stripped stem for dictionary search
                                         ssa_single = [stem_val]
 
@@ -988,7 +1027,9 @@ class WordPackageService:
                         mean_str = getattr(de, 'mean', "").strip()
                         
                         # Does attached PACKON agree with dictionary meaning rules?
+                        logger.parse("process_packons, mean_str %s",mean_str)
                         if mean_str[:4] == "(w/-" and mean_str[4:4+packon_length] == tack:
+                            logger.parse("process_packons, pdl item %s",str(pdl_item))
                             
                             pdl_decl = getattr(pdl_item.ds.part.pack, 'declension', 0)
                             sl_decl = getattr(stem_rec.ir.qual.pron, 'declension', 0)
@@ -996,12 +1037,16 @@ class WordPackageService:
                             if pdl_decl == sl_decl:
                                 if packon_first_hit:
                                     # Create the base packon parse record
+                                    qr = QualityRecord(Pofs=PartOfSpeechType.TACKON)
+                                    ir = InflectionRecord(qual=qr)
                                     pa.append(ParseRecord(
                                         stem=tack, 
                                         # Use proper internal structuring for Tackons/Packons per your object model
+                                        ir=ir,
                                         d_k=DictionaryKind.Addons, 
                                         mnpc=getattr(packon, 'mnpc', 0)
                                     ))
+                                    logger.parse("process_packons base PR %s %d",str(pa[-1]),len(pa))
                                     packon_first_hit = False
                                 
                                 pa.append(ParseRecord(
@@ -1010,6 +1055,7 @@ class WordPackageService:
                                     d_k=pdl_item.d_k, 
                                     mnpc=getattr(pdl_item.ds, 'mnpc', 0)
                                 ))
+                                logger.parse("process_packons added PR %s %s %d ",str(pa[-1]),str(stem_rec),len(pa))
     '''
     def process_packons(self, input_word: str, pa: List[ParseRecord]):
         packons = getattr(self.addons, 'packons', [])
@@ -1072,6 +1118,7 @@ class WordPackageService:
             self.inflections._read_binary_section(self.inflections_file, 4, self.inflections.lel)
             
         # Optimization for qu-pronouns: max length of 4
+        # optimum for qu-pronouns
         max_z = min(4, len_word)
         
         for z in range(max_z, 0, -1):
@@ -1100,6 +1147,7 @@ class WordPackageService:
                                 ir=item,
                                 d_k=DictionaryKind.General
                             )
+                            logger.parse("process_qu_pronoun:  Adding %s",str(pr))
                             sl.append(pr)
                             
                             # Overwrite SSA array with the latest stem candidate
@@ -1125,6 +1173,7 @@ class WordPackageService:
                         d_k=pdl_item.d_k,
                         mnpc=getattr(pdl_item.ds, 'mnpc', 0)
                     ))
+                    logger.parse("process_qu_pronouns found match, adding to pa %s",str(pa[-1]))
 
     def try_tackons(self, input_word: str, pa: List[ParseRecord]):
         entering_pa_count = len(pa)
@@ -1132,9 +1181,8 @@ class WordPackageService:
         TACKONS = getattr(self.addons, 'tackons', [])
         
         for i in range(4, len(TACKONS)): 
-            logger.parse("Trying tackon [%s] [%s]",TACKONS[i].tack,getattr(TACKONS[i], 'tack',""))
+            #  4 enclitics     --  Hard number  !!!!!!!!!!!!!!!
             less = input_word.replace(getattr(TACKONS[i], 'tack', "").strip(), "")
-            logger.parse("Trying tackon call to new word %s",less)
             if less != input_word:
                 logger.parse("Trying calling word for new word %s",less)
                 self.word(less, pa)
@@ -1171,6 +1219,13 @@ class WordPackageService:
     def order_stems(self, sx: List[ParseRecord]):
         if not sx: return
         
+        #  Bubble sort since this list should usually be very small (1-5)
+        #  Need to remove duplicates in ARRAY_STEMS
+        #  This sort is very sloppy
+        #  One problem is that it can mix up some of the order of
+        #  PREFIX, XXX, LOC; I ought to do this for every set of
+        #  results from different approaches not just in one fell
+        #  swoop at the end !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         def compare(l: ParseRecord, r: ParseRecord) -> bool:
             if r.mnpc < l.mnpc: return True
             if r.mnpc == l.mnpc and getattr(r.ir.ending, 'size', 0) < getattr(l.ir.ending, 'size', 0): return True
@@ -1202,28 +1257,76 @@ class WordPackageService:
     def word(self, raw_word: str, pa: List[ParseRecord]) -> int:
         input_word = raw_word.strip().lower()
         if not input_word: return len(pa)
+        logger.parse("Call to Word: input_word is %s",input_word)
         
         pa_save = len(pa)
         
         try:
-            logger.debug("word: run_uniques")
             self.run_uniques(input_word, pa, pa_save)
-            logger.debug("word: finished run_uniques %d", len(pa))
-            
             pa_qstart = len(pa)
             TICKONS = getattr(self.addons, 'tickons', [])
             
+            # Loop through Tickons (Prefixes), with one extra iteration for the base word
             for i in range(len(TICKONS) + 1):
-                q_word = input_word 
-                if len(q_word) >= 3 and q_word[:2] in ("qu", "cu"):
-                    if len(pa) <= pa_qstart:
-                        self.process_qu_pronouns(q_word, 1 if q_word[:2] == 'qu' else 2, pa) 
-                        if len(pa) <= pa_qstart:
+                # Reset Parse Array to the state before this loop iteration
+                del pa[pa_qstart:]
+                
+                is_last_iteration = (i == len(TICKONS))
+                q_word = input_word
+                
+                if not is_last_iteration:
+                    # Attempt to strip the Tickon
+                    tack_str = TICKONS[i].fix.strip()
+                    if input_word.startswith(tack_str):
+                        q_word = input_word[len(tack_str):].strip()
+                        
+                        # Add the Tickon to the Parse Array
+                        qr = QualityRecord(Pofs=PartOfSpeechType.PREFIX)
+                        ir = InflectionRecord(qual=qr)
+                        pa.append(ParseRecord(
+                            stem=TICKONS[i].fix, 
+                            ir=ir, 
+                            d_k=DictionaryKind.Addons, 
+                            mnpc=TICKONS[i].mnpc
+                        ))
+                        logger.parse("word:  added tickon %s [%s] [%s]",TICKONS[i].fix,q_word,str(pa[-1]))
+                
+                # Only proceed if we are on the last iteration or we successfully stripped a Tickon
+                if is_last_iteration or q_word != input_word:
+                    expected_pa_len = pa_qstart + (1 if not is_last_iteration else 0)
+                    
+                    # 1. Standard qu/cu check on the stripped q_word
+                    logger.parse("word:  tackons %s %d %d",q_word,len(pa),expected_pa_len)
+                    if len(q_word) >= 3 and q_word[:2] in ("qu", "cu"):
+                        logger.parse("word:  tackons %s %d %d",q_word,len(pa),expected_pa_len)
+                        qkey = 1 if q_word[:2] == 'qu' else 2
+                        self.process_qu_pronouns(q_word, qkey, pa)
+                        for i in pa :
+                            logger.parse("word: after process_qu_pronouns packons PA %s",str(i))
+                        logger.parse("word:  tackons after process_qu %s  %d %d",q_word,len(pa),expected_pa_len)
+                        
+                        if len(pa) <= expected_pa_len:
                             self.process_packons(q_word, pa)
-                    else:
-                        break
+                            for i in pa :
+                                logger.parse("word: after process_packons PA %s",str(i))
+                            
+                        if len(pa) > expected_pa_len:
+                            break # Successfully resolved, exit the loop
+                            
+                    # 2. Hardcoded aliqu/alicu kludge checking the raw input_word
+                    elif len(input_word) >= 6:
+                        if input_word.startswith("aliqu"):
+                            self.process_qu_pronouns(input_word, 1, pa)
+                        elif input_word.startswith("alicu"):
+                            self.process_qu_pronouns(input_word, 2, pa)
+                            
+                    # Check if anything was actually found (beyond just the Tickon)
+                    if len(pa) > expected_pa_len:
+                        break # Successfully resolved, exit the loop
 
-            logger.debug("word: run_inflections from word %s %d %d",input_word,len(pa),pa_save)
+            for i in pa :
+                logger.parse("word: after tackons PA %s",str(i))
+            logger.parse("word: run_inflections from word %s %d %d",input_word,len(pa),pa_save)
             ss: List[ParseRecord] = []
             self.run_inflections(input_word, ss)
             for i in ss :
@@ -1249,7 +1352,7 @@ class WordPackageService:
                 self.unknowns_file.write(f"{raw_word:<20}========   STORAGE_ERROR  \n")
             del pa[pa_save:]
         except Exception as e:
-            print(f"exception in WORD while processing =>{raw_word} {e}")
+            logger.error(f"exception in WORD while processing =>{raw_word} {e}")
             traceback.print_exc()
             if word_params.get_flag("Write_Unknowns_To_File") and self.unknowns_file:
                 self.unknowns_file.write(f"{raw_word:<20}========   ERROR: {e}  \n")

@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from typing import Final, List, Optional, Tuple, Dict, BinaryIO, TextIO
 from pydantic import BaseModel, ConfigDict
@@ -180,7 +218,6 @@ class MakeinflService:
 
     def _write_section(self, file_handle: BinaryIO, section_index: int, records: List[InflectionRecord]) -> None:
         """Pads the block to MAX_LEL_ENTRIES and writes it at the correct Direct_IO offset."""
-        print("HERE about to write ",section_index," ",len(records))
         if len(records) > self.MAX_LEL_ENTRIES:
             for ir in records:
                 print("Too many entries In section",section_index,InflectionRecordIOService.put_to_string(ir))
@@ -189,10 +226,8 @@ class MakeinflService:
         # 1-based index calculation for file offset
         offset = (section_index - 1) * (self.MAX_LEL_ENTRIES * self.RECORD_SIZE_BYTES)
         file_handle.seek(offset)
-        print("FIle Offset: ",offset)
         
         for ir in records:
-            print("HERE In section",section_index,InflectionRecordIOService.put_to_string(ir),len(InflectionRecordIOService.to_bytes(ir)),file_handle.tell())
             file_handle.write(InflectionRecordIOService.to_bytes(ir))
             
         # Pad the remainder of the block with Null records #[cite: 2624]

@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 
 from __future__ import annotations
 from enum import Enum, auto
@@ -86,15 +124,12 @@ class DictionaryEntryIOService:
             stem3,last =  StemTypeIOService.get_from_string(source[DictionaryEntryIOService.START_STEM_3 : DictionaryEntryIOService.START_STEM_3 + MAX_STEM_SIZE])
             stem4,last =   StemTypeIOService.get_from_string(source[DictionaryEntryIOService.START_STEM_4 : DictionaryEntryIOService.START_STEM_4 ++MAX_STEM_SIZE])
             stems = [ stem1,stem2,stem3,stem4 ]
-            logger.debug4("DictionaryEntryIOService.get_from_string",source)
 
-            logger.debug4("DictionaryEntryIOService.get_from_string Getting PartEntry from ",source[DictionaryEntryIOService.START_PART:]);
             (part,last) = PartEntryIOService.get_from_string(source[DictionaryEntryIOService.START_PART:])
 
             low += DictionaryEntryIOService.START_PART + last +  1 # Skip spacer 
 
             # 3. Parse TranslationRecord [cite: 521]
-            logger.debug4("DictionaryEntryIOService.get_from_string Getting TranslationRecord from ",source[low:],low,last)
             tran_instance, delta = TranslationRecordIOService.get_from_string(source[low:])
             low += delta + 1 # Skip spacer 
 
@@ -125,16 +160,12 @@ class DictionaryEntryIOService:
         Constructs a fixed-width record with precise alignment for dictionary files.
         """
         buffer: List[str] = []
-        logger.debug4("Putting Stems to String");
-
-        # 1. Put Stems with spacers [cite: 526-527]
         # Logic: Fixed-width Max_Stem_Size + space
         for stem in item.stems[:4]:
             #buffer.append(f"{stem:<{MAX_STEM_SIZE}} ")
             buffer.append(StemTypeIOService.put_to_string(stem))
             buffer.append(" ")
 
-        logger.debug4("Stems added to string")
         # 2. Put PartEntry [cite: 528-529]
         # Uses the default width established in Part_Entry_IO
         buffer.append(PartEntryIOService.put_to_string(item.part))
@@ -147,7 +178,6 @@ class DictionaryEntryIOService:
         # 4. Put Meaning_Type 
         # Logic: Left-aligned, padded to Max_Meaning_Size
         buffer.append(f"{item.mean:<{MAX_MEANING_SIZE}}")
-        logger.debug4("Added entry to string")
         return "".join(buffer)
 
     @staticmethod
@@ -201,7 +231,6 @@ class DictionaryEntryIOService:
         mean_encoded = item.mean.encode('ascii', errors='ignore')
         mean_padded = mean_encoded.ljust(MAX_MEANING_SIZE, b' ')[:MAX_MEANING_SIZE]
         buffer.extend(mean_padded)
-        logger.debug4("DictionaryEntryIOService.to_bytes %d",len(buffer))
         return bytes(buffer)
 # --- Public API Stub (.pyi equivalent) ---
 

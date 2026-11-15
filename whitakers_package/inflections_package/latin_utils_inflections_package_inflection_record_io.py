@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
@@ -52,7 +90,6 @@ class InflectionRecordIOService:
         
         # 1. Parse Quality Record (Composite)
         qual_record, low = QualityRecordIOService.get_from_string(source)
-        logger.debug4("HErE ir qual record is  ",qual_record)
         
         # 2. Skip Spacer and Parse Stem Key (Integer 1..4)
         parts = get_parts_from_string(source,1,low)
@@ -70,12 +107,10 @@ class InflectionRecordIOService:
 
         parts = get_parts_from_string(source,2,low)
         if ( len(parts) < 2 ) :
-            logger.debug4("Failed to get all parts",len(parts),source[low:],parts)
             return (InflectionRecord(),0)
         
         # 4. Skip Spacer and Parse Age
         low += 1
-        logger.debug4("HERE",source,"Low is",low,"string is",source[low:],parts)
         age_segment = parts[0][0]
         age = WhitEnumIOService.from_string(AgeType,age_segment) 
         
@@ -137,9 +172,7 @@ class InflectionRecordIOService:
         # Delegate to sub-component serializers
         qual_bytes = QualityRecordIOService.to_bytes(item.qual)
         key_val = struct.pack("<B", item.key)
-        logger.debug4( "InflectionRecordIOService.to_bytes Encoding",item.key,key_val,len(qual_bytes))
         ending_bytes = EndingRecordIOService.to_bytes(item.ending)
-        logger.debug4("InflectionRecordIOService.to_bytes Ending Record has ",len(ending_bytes),"QR has ",len(qual_bytes),ending_bytes.hex(" "))
         
         # Pack the primitive enum/integer types (assuming 1 byte each)
         # Format: < B B B (Key, Age, Freq)
@@ -157,17 +190,12 @@ class InflectionRecordIOService:
         """
         QUAL_SIZE = 20
         ENDING_SIZE = 14
-        logger.debug4("InflectionRecordIOService.from_bytes",raw_bytes.hex(" "))
         qual_record,c = QualityRecordIOService.from_bytes(raw_bytes)
-        logger.debug4("InflectionRecordIOService.from_bytes Got QR from IR Bytes",qual_record,c)
         
         # Unpack primitive 1
-        logger.debug4("InflectionRecordIOService.from_bytes Decoding from ",raw_bytes[c:c+1].hex(" "))
         key_val = struct.unpack_from("<B", raw_bytes[c:c+1] )[0]
-        logger.debug4("InflectionRecordIOService.from_bytes Got key_val  from IR Bytes",key_val,"c is ",c)
         
         ending_offset = c + 1
-        logger.debug4("ending_offset is ",ending_offset,"Bytes is ",raw_bytes[ending_offset:ending_offset + ENDING_SIZE].hex(" "))
         ending_record,_ = EndingRecordIOService.from_bytes(raw_bytes[ending_offset : ending_offset + ENDING_SIZE])
         
         # Unpack primitives 2 and 3
@@ -175,7 +203,6 @@ class InflectionRecordIOService:
         age_val = raw_bytes[prim_offset : prim_offset + 1]
         freq_val = raw_bytes[prim_offset + 1 : prim_offset + 2]
         
-        logger.debug4("InflectionRecordIOService.from_bytes size is ",prim_offset+2)
         return InflectionRecord(
             qual=qual_record,
             key=key_val,

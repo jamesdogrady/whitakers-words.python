@@ -1,11 +1,63 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from typing import List, Optional, TYPE_CHECKING
 from pydantic import BaseModel
+import logging
+logger=logging.getLogger(__name__)
 
 # --- Dependencies (Simulated from Project Context) ---
 if TYPE_CHECKING:
     from .latin_utils.inflections_package import Explanations
     from .latin_utils.dictionary_package import ParseRecord 
+
+from ..inflections_package.latin_utils_inflections_package import (
+    PartOfSpeechType, CaseType, NumberType, GenderType, NumeralSortType,
+    AgeType, FrequencyType, MAX_STEM_SIZE, MAX_MEANING_SIZE
+)
+from ..inflections_package.latin_utils_inflections_package_decn_record_io import DecnRecord
+from ..inflections_package.latin_utils_inflections_package_numeral_record_io import NumeralRecord
+from ..inflections_package.latin_utils_inflections_package_quality_record_io import QualityRecord
+from ..inflections_package.latin_utils_inflections_package_ending_record_io import EndingRecord
+from ..inflections_package.latin_utils_inflections_package_inflection_record_io import InflectionRecord
+from ..dictionary_package.latin_utils_dictionary_package import DictionaryKind
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import ParseRecord
 
 # --- Custom Exceptions ---
 class RomanNumeralsError(Exception):
@@ -50,6 +102,7 @@ class RomanNumeralsService:
         Determines and returns the value of a Roman numeral, or 0 if invalid#cite: 23].
         Enforces strict classical constraints.
         """
+        logger.parse("roman_number %s",st)
         s = st.upper()
         if not self.only_roman_digits(s):
             return 0
@@ -191,21 +244,47 @@ class RomanNumeralsService:
     def roman_numerals(self, input_word: str, pa: List[ParseRecord], 
                        pa_last: int, xp: Explanations) -> int:
         """
-        Populates the Parse_Array if the word is a valid strict Roman numeral#cite: 94, 95].
+        Populates the Parse_Array if the word is a valid strict Roman numeral.
         """
-        w = input_word.strip() #cite: 94]
-        roman_number_w = self.roman_number(w) #cite: 95]
+        w = input_word.strip()
+        roman_number_w = self.roman_number(w)
 
-        # Strict parity: Ada does not fallback to bad_roman_number here.
-        if self.only_roman_digits(w) and roman_number_w != 0: #cite: 95]
-            pa_last += 1 #cite: 95]
+        if self.only_roman_digits(w) and roman_number_w != 0:
+            # Advance the parse array counter
+            pa_last += 1
             
-            # Simulated record injection matching Ada #cite: 96, 97, 98]
-            # In actual implementation, construct the Pydantic ParseRecord model:
-            # new_record = ParseRecord(stem=w[:Max_Stem_Size], ...)
-            # pa.insert(pa_last, new_record)
+            # Construct the comprehensive ParseRecord matching Ada's literal initialization
+            new_record = ParseRecord(
+                stem=w.ljust(MAX_STEM_SIZE)[:MAX_STEM_SIZE],  # Replicates Ada's Head() function
+                ir=InflectionRecord(
+                    qual=QualityRecord(
+                        Pofs=PartOfSpeechType.NUM,
+                        num=NumeralRecord(
+                            decl=DecnRecord(which=2, var=0),
+                            of_case=CaseType.X,
+                            number=NumberType.X,
+                            gender=GenderType.X,
+                            sort=NumeralSortType.Card
+                        )
+                    ),
+                    key=0,
+                    ending=EndingRecord(),  # Represents Null_Ending_Record
+                    age=AgeType.X,
+                    freq=FrequencyType.A
+                ),
+                d_k=DictionaryKind.Rrr,
+                mnpc=0  # Represents Null_MNPC
+            )
             
-            # Format meaning string #cite: 99]
-            xp.rrr_meaning = f"{roman_number_w} as a ROMAN NUMERAL;"[:255] # Max_Meaning_Size constraint
+            # Assuming 'pa' is handled as a dynamic list in the Python port
+            # If your 'pa' array is pre-allocated with null records (like Ada), use: pa[pa_last] = new_record
+            if pa_last < len(pa):
+                pa[pa_last] = new_record
+            else:
+                pa.insert(pa_last, new_record)
             
-        return pa_last #cite: 102]
+            # Format meaning string matching Ada's Integer'Image leading space and double spaces
+            meaning_str = f" {roman_number_w}  as a ROMAN NUMERAL;"
+            xp.rrr_meaning = meaning_str[:MAX_MEANING_SIZE]
+            
+        return pa_last

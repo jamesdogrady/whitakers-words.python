@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from typing import Final, List, Optional, TextIO, Tuple, TYPE_CHECKING
 from pydantic import BaseModel, Field, ConfigDict, field_validator
@@ -19,7 +57,7 @@ from .weed_all import WeedService as WeedAllService
 from ..support_utils import get_dictionary_form
 
 from ..words_engine import (
-    EWORD_SIZE, AUX_WORD_SIZE, EwdsRecord, EnglishSupportService, NULL_EWDS_RECORD
+    EWORD_SIZE, AUX_WORD_SIZE, EwdsRecord, EwdsRecordIOService, EnglishSupportService, NULL_EWDS_RECORD
 )
 from ..latin_utils import StringsPackage
 from ..support_utils.initialize_logging import initialize_logging
@@ -49,10 +87,9 @@ class MakeewdsService:
 
     def add_hyphenated(self, s: str) -> str:
         """
-        Supplements meanings with versions of hyphenated words joined by slashes #[cite: 151-152].
-        Example: 'counting-board' -> 'counting-board/countingboard'#[cite: 153].
+        Supplements meanings with versions of hyphenated words joined by slashes[cite: 1].
         """
-        result = []
+        t = []
         i = 0
         word_start = 0
         hyphenated = False
@@ -60,90 +97,233 @@ class MakeewdsService:
         while i < len(s):
             char = s[i]
             
-            # Handle non-word boundaries and nested structures [cite: 158-167]
+            # Skip continuation |'s and "'S[cite: 1]
             if char in ('|', '"'):
-                result.append(char)
                 word_start = i + 1
-            elif char == '(':
-                # Skip parentheses content [cite: 163-164]
-                start = i
+                t.append(char)
+                i += 1
+                continue
+                
+            # Skip parentheses content ( .. .)[cite: 1]
+            if char == '(':
+                t.append(char)
+                i += 1
                 while i < len(s) and s[i] != ')':
+                    t.append(s[i])
                     i += 1
-                result.append(s[start:i+1])
+                if i < len(s):
+                    t.append(s[i]) # append the ')'
                 word_start = i + 1
-            elif char == '[':
-                # Skip bracketed structures [cite: 167-170]
-                start = i
+                i += 1
+                continue
+                
+            # Skip bracketed structures [ => ][cite: 1]
+            if char == '[':
+                t.append(char)
+                i += 1
                 while i < len(s) - 1 and s[i:i+2] != "=>":
+                    t.append(s[i])
                     i += 1
-                i += 1 # move past '>'
-                result.append(s[start:i+1])
                 word_start = i + 1
-            elif char == '-':
+                i += 1
+                continue
+                
+            if char == '-':
+                word_end = i - 1
                 hyphenated = True
-                result.append(char)
-            elif char in (' ', '/', ',', ';', '!', '?', '+', '*'):
-                # Process word end [cite: 176-180]
-                word_end = i
-                result.append(char)
+
+            # Process word terminators[cite: 1]
+            if char in (' ', '/', ',', ';', '!', '?', '+', '*', '"', '('):
+                word_end = i - 1
                 if hyphenated:
-                    # Append combined version without hyphens [cite: 180-182]
-                    combined = "/ " + s[word_start:word_end].replace("-", "")
-                    result.append(combined)
+                    t.append('/')
+                    for k in range(word_start, word_end + 1):
+                        if s[k] != '-':
+                            t.append(s[k])
                     hyphenated = False
+
+            if char in (' ', '/'):
                 word_start = i + 1
-            else:
-                result.append(char)
+                
+            t.append(char)
             i += 1
-        
-        return "".join(result)
+            
+        return "".join(t)
 
     def extract_words(self, s: str, pofs: PartOfSpeechType) -> Tuple[int, List[EwdsRecord]]:
         """
-        Parses a meaning string into an array of English word records[cite: 188].
-        Splits by semicolons (Semi) and commas[cite: 208, 246].
+        Parses a meaning string into an array of English word records using exact ADA rules[cite: 1].
         """
         ewa: List[EwdsRecord] = []
+        l = 0
+        k = 0 # SEMI - Division in line
+        n = 0 # Word number
         
-        # Split by semicolon segments (Semi) [cite: 208]
-        semis = s.split(';')
-        for k, semi_str in enumerate(semis, start=1):
-            semi_str = semi_str.strip()
-            if not semi_str:
+        # Slightly disparage extension[cite: 1]
+        if s and s[0] == '|':
+            k = 3
+            
+        while l < len(s):
+            if s[l] == ' ': 
+                l += 1
                 continue
-
-            # Split segments by commas [cite: 246]
-            commas = semi_str.split(',')
-            for comma_str in commas:
-                comma_str = comma_str.strip()
-                if not comma_str:
-                    continue
                 
-                # Weed out non-word elements [cite: 275]
-                WeedAllService.weed_all(comma_str,pofs)
-                # Note: Pure logic simplified for Pythonic string handling [cite: 254-259]
-                is_pure = ' ' not in comma_str
-                if not is_pure:
-                    WeedService.weed(comma_str, pofs)
-
-                # Generate word entries [cite: 279-306]
-                # In Whitaker's logic, some symbols or spaces act as word terminators
-                words_in_comma = [w for w in comma_str.replace('/', ' ').split(' ') if w]
+            semi_chars = []
+            
+            # Extract_Semi[cite: 1]
+            while l < len(s):
+                if s[l] == '|':
+                    pass # Ignore continuation flag | as word
+                elif s[l].isdigit():
+                    pass # Ignore numbers
+                elif s[l] == ';': 
+                    k += 1
+                    l += 1 # Clear ;
+                    break
+                elif s[l] == '(': 
+                    while l < len(s) and s[l] != ')':
+                        l += 1
+                    if l < len(s) and s[l] == ';':
+                        break
+                else:
+                    semi_chars.append(s[l])
+                l += 1
                 
-                for word in words_in_comma:
-                    record = EwdsRecord(
-                        w=word[:EWORD_SIZE],
-                        pofs=pofs,
-                        semi=k,
-                        kind=15 if (is_pure and k == 1) else (10 if is_pure else 0) #[cite: 292-294, 300-302]
-                    )
-                    ewa.append(record)
+            semi_str = "".join(semi_chars).strip()
+            
+            if semi_str:
+                im = 0
+                
+                # Loop_Over_Semi[cite: 1]
+                while im < len(semi_str):
+                    comma_chars = []
+                    
+                    # Find_Comma[cite: 1]
+                    while im < len(semi_str):
+                        if semi_str[im] == '(':
+                            while im < len(semi_str) and semi_str[im] != ')':
+                                im += 1
+                            im += 1
+                            if im >= len(semi_str):
+                                break
+                            if semi_str[im] in (';', ','):
+                                im += 1
+                                break
+                            elif semi_str[im] == ' ':
+                                im += 1
+                        
+                        if im < len(semi_str) and semi_str[im] == '[':
+                            while im < len(semi_str) and semi_str[im] != '>':
+                                if semi_str[im] == ']':
+                                    break
+                                im += 1
+                            im += 1
+                            if im < len(semi_str) and semi_str[im] == ';':
+                                im += 1
+                                break
+                            elif im < len(semi_str) and semi_str[im] == ' ':
+                                im += 1
+                                
+                        if im >= len(semi_str):
+                            break
+                            
+                        if semi_str[im] == ',':
+                            im += 1
+                            break
+                        else:
+                            comma_chars.append(semi_str[im])
+                        im += 1
+                        
+                    cs = "".join(comma_chars).strip()
+                    
+                    if cs:
+                        # Process_Comma[cite: 1]
+                        cs_list = list(cs)
+                        is_pure = ' ' not in cs
+                        
+                        # Weed logic
+                        w_start = 0
+                        w_end = 0
+                        for iw, char in enumerate(cs):
+                            if char in ('(', '['):
+                                w_start = iw + 1
+                            elif char in (' ', '_', '-', "'", '!', '/', ':', '.', ')', ']') or iw == len(cs) - 1:
+                                if iw == len(cs) - 1:
+                                    w_end = iw
+                                else:
+                                    w_end = iw - 1
+                                    
+                                # KLUDGE for quotes
+                                if w_start < len(cs) and cs[w_start] == '"':
+                                    w_start += 1
+                                if w_end >= 0 and cs[w_end] == '"':
+                                    w_end -= 1
+                                    
+                                if w_start <= w_end:
+                                    word_slice = "".join(cs_list[w_start:w_end+1])
+                                    
+                                    # Call the weed services and capture the returned modified string
+                                    word_slice = WeedAllService.weed_all(word_slice,pofs)
+                                    if not is_pure:
+                                        word_slice = WeedService.weed(word_slice, pofs)
+                                        
+                                    # Replace the slice in our mutable list with the modified characters
+                                    cs_list[w_start:w_end+1] = list(word_slice)
+                                w_start = iw + 1
 
-        # Drop duplicates [cite: 312-313]
+                        # Main process of COMMA characters[cite: 1]
+                        cs = "".join(cs_list)
+                        ic = 0
+                        current_word = []
+                        while ic < len(cs):
+                            char = cs[ic]
+                            
+                            # Characters strictly ignored per ADA source[cite: 1]
+                            if char in ('"', '(', '?', '~', '*', '%', '.', '\\') or char.isdigit():
+                                ic += 1
+                            else:
+                                # Characters acting as word terminators[cite: 1]
+                                if char in ('/', ' ', "'", '-', '+', '_', '=', '>', ')', ']', '!', ':', '['):
+                                    if current_word:
+                                        kind_val = 15 if (is_pure and k == 1) else (10 if is_pure else 0)
+                                        ewa.append(EwdsRecord(
+                                            w="".join(current_word)[:EWORD_SIZE], 
+                                            pofs=pofs, 
+                                            semi=k if k > 0 else 1, 
+                                            kind=kind_val
+                                        ))
+                                        current_word = []
+                                        n += 1
+                                    ic += 1
+                                elif ic == len(cs) - 1:
+                                    # End of string terminator[cite: 1]
+                                    current_word.append(char)
+                                    kind_val = 15 if (is_pure and k == 1) else (10 if is_pure else 0)
+                                    ewa.append(EwdsRecord(
+                                        w="".join(current_word)[:EWORD_SIZE], 
+                                        pofs=pofs, 
+                                        semi=k if k > 0 else 1, 
+                                        kind=kind_val
+                                    ))
+                                    current_word = []
+                                    n += 1
+                                    break
+                                else:
+                                    current_word.append(char)
+                                    ic += 1
+
+            if l < len(s) and s[l] == ';':
+                l += 1
+                
+            # Clear remaining trailing spaces[cite: 1]
+            while l < len(s) and s[l] == ' ':
+                l += 1
+
+        # DROP_DUPES[cite: 1]
         seen = set()
         unique_ewa = []
         for rec in ewa:
-            if rec.w not in seen and rec != NULL_EWDS_RECORD :
+            if rec.w not in seen and rec.w.strip():
                 unique_ewa.append(rec)
                 seen.add(rec.w)
 
@@ -185,23 +365,23 @@ class MakeewdsService:
                         # Core extraction logic [cite: 339]
                         meaning = self.add_hyphenated(de.mean.strip())
                         count, words = self.extract_words(meaning, de.part.pofs)
-
                         for rec in words:
-                            # Calculate Rank per Whitaker's formula [cite: 350-351]
                             # Rank = 80 - (Freq * 10) + Kind + (Semi - 1) * -3
-                            print("freq = ",de.tran.freq)
+                            rank = 80 - (de.tran.freq.pos * 10) + rec.kind + (rec.semi - 1) * -3
                             if de.tran.freq == FrequencyType.N:
                                 rank += 25
-                            else:
-                                rank = 80 - (de.tran.freq.pos * 10) + rec.kind + (rec.semi - 1) * -3
                             
+                            rec.n = self.line_number
+                            rec.rank = rank
+                            rec.freq = de.tran.freq
+
                             # Final Record Population [cite: 348-352]
                             rec.n = self.line_number
                             rec.rank = rank
                             rec.freq = de.tran.freq
 
                             # Write to output [cite: 352]
-                            f_out.write(EnglishSupportService.put_to_string(rec) + "\n")
+                            f_out.write(EwdsRecordIOService.put_to_string(rec) + "\n")
 
                             if f_check:
                                 # Write human-readable check file [cite: 353-361]

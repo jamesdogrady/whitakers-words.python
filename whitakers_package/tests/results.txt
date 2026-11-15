@@ -15,7 +15,6 @@ amen  ADV   [DEXBS]    Late
 amen; (from Hebrew); truly/verily/so be it; true/faithful; truth/faithfulness;
 "rem"
 REQUIRED
-"rem"
 r.em                 N      5 1 ACC S F                 
 res, rei  N (5th) F   [XXXAX]  
 thing; event/affair/business; fact; cause; property; [~ familiaris => property]
@@ -500,7 +499,7 @@ admoneo, admonere, admonui, admonitus  V (2nd) TRANS   [XXXAO]
 admonish, remind, prompt; suggest, advise, raise; persuade, urge; warn, caution
 
 "admorunt"
-OPTIONAL
+FAILED
 Slur ad/a~           
 An initial 'ad' may be rendered by a~
 Syncope   r => v.r   
@@ -1164,7 +1163,7 @@ alius, alia, aliud  ADJ   [XXXAQ]
 other, another; different, changed; [alii...alii => some...others]; (A+G);
 
 "aliquis"
-OPTIONAL
+FAILED
 aliqu.is             PRON   1 0 DAT P X                 
 aliqu.is             PRON   1 0 ABL P X                 
  [XXXAO]  
@@ -1343,7 +1342,7 @@ altus, alta -um, altior -or -us, altissimus -a -um  ADJ   [XXXAO]
 high; deep/profound; shrill; lofty/noble; deep rooted; far-fetched; grown great
 *
 "altum"
-OPTIONAL
+FAILED
 alt.um               VPAR   3 1 NOM S N PERF PASSIVE PPL
 alt.um               VPAR   3 1 VOC S N PERF PASSIVE PPL
 alt.um               VPAR   3 1 ACC S M PERF PASSIVE PPL
@@ -1364,7 +1363,7 @@ alt.um               ADJ    1 1 VOC S N POS
 alt.um               ADJ    1 1 ACC S M POS             
 alt.um               ADJ    1 1 ACC S N POS             
 altus, alta -um, altior -or -us, altissimus -a -um  ADJ   [XXXAO]  
-high; deep/profound; shrill; lofty/noble; deep rooted; far-fetched; grown grea;t
+high; deep/profound; shrill; lofty/noble; deep rooted; far-fetched; grown great
 altum                ADV    POS                         
 altum  ADV   [XXXCS]  
 deeply, deep; high, on high, from above;
@@ -1463,7 +1462,7 @@ amo, amare, amavi, amatus  V (1st)   [XXXAO]
 love, like; fall in love with; be fond of; have a tendency to;
 
 "ambas"
-OPTIONAL
+FAILED
 amb.as               NUM    1 2 ACC P F CARD            
 amb  NUM   [XXXBO]  
 both; two of pair; two considered together, both parties; each of two;
@@ -1621,7 +1620,7 @@ double; w/two meanings; uncertain; dangerous/perilous; ambiguous; unsettled;
 doubtful/undecided/wavering; untrustworthy/unreliable/unpredictable;
 
 "anchisae"
-OPTIONAL
+FAILED
 Word mod h/          
 An internal 'h' might be rendered by ''
 ancis.ae             ADJ    1 1 GEN S F POS             
@@ -1742,7 +1741,7 @@ anno, annare, annavi, annatus  V (1st) INTRANS   [XXXCO]
 swim to/towards, approach by swimming; sail to/towards; brought by sea (goods);
 
 "annam"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (an+nam) If not obvious, probably incorrect
 an                   CONJ                               
@@ -2315,7 +2314,7 @@ OPTIONAL
 ascanione                        ========   UNKNOWN    
 
 "ascanium"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (as+canium) If not obvious, probably incorrect
 as                   N      3 3 NOM S M                 
@@ -4881,7 +4880,7 @@ cordus, corda, cordum  ADJ   [XAXCO]
 late-born/produced out of/late in the season; second (crop of hay), aftermath;
 
 "corde"
-OPTIONAL
+FAILED
 cord.e               N      3 2 LOC S N                 
 cord.e               N      3 2 DAT S N                   Early   
 cord.e               N      3 2 ABL S N                 
@@ -5198,7 +5197,7 @@ any; anyone/anything, any such; unspecified some; (after si/sin/sive/ne);
 who?, which?, what?; what kind of?;
 
 "cuique"
-OPTIONAL
+FAILED
 que                  TACKON                             
 PACKON w/qui => whoever it be; whatever; each, each one; everyone, everything;
 cu.i                 PRON   1 0 DAT S X                 
@@ -5574,7 +5573,7 @@ pass/pronounce judgment, find guilty; deliver/condemn/sentence; harm/damn/doom;
 discredit; seek/secure condemnation of; find fault; bind/oblige under a will;
 
 "danais"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (da+nais) If not obvious, probably incorrect
 d.a                  V      1 1 PRES ACTIVE  IMP 2 S    
@@ -6010,7 +6009,7 @@ delubrum, delubri  N (2nd) N   [XXXDX]    lesser
 shrine; temple; sanctuary (L+S);
 
 "delum"
-OPTIONAL
+FAILED
 Word mod d/t         
 An internal 'd' might be rendered by 't'
 tel.um               N      2 2 NOM S N                 
@@ -6414,7 +6413,7 @@ right hand; weapon/greeting/shaking hand; right side; soldier;
 pledge/contract; metal model of hand as token of agreement;
 
 "di"
-OPTIONAL
+FAILED
 di                   N      2 1 NOM P M                 
 di  X   [XEXCX]  
 di                   N      2 1 VOC P M                 
@@ -6510,7 +6509,7 @@ dictate (for writing/speaking); compose; draw up; order/prescribe; fix (survey)
 say/declare/assert repeatedly/habitually/often/frequently; reiterate; recite;
 
 "dictaeos;"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (dicta+eos) If not obvious, probably incorrect
 dict.a               VPAR   3 1 NOM S F PERF PASSIVE PPL
@@ -6609,7 +6608,7 @@ Dido, Didonis  N (3rd) F   [XXXEO]    uncommon
 Dido; (queen and founder of Carthage); (lover of Aeneas);
 
 "die"
-OPTIONAL
+FAILED
 di.e                 N      2 1 VOC S M                 
 dius, dii  N (2nd) M   [DEXFS]    Late  veryrare
 god;
@@ -7481,7 +7480,7 @@ eiect.um             SUPINE 3 1 ACC S N
 cast/throw/fling/drive out/up, extract, expel, discharge, vomit; out (tongue);
 *
 "elissae"
-OPTIONAL
+FAILED
 Word mod ae/e        
 An internal 'ae' might be rendered by 'e'
 Syncope s/x => +is   
@@ -7651,7 +7650,7 @@ OPTIONAL
 erebi                            ========   UNKNOWN    
 
 "erebumque"
-OPTIONAL
+FAILED
 que                  TACKON                             
 -que = and (enclitic, translated before attached word); completes plerus/uter;
 Two words            
@@ -10617,7 +10616,7 @@ halitus, halitus  N (4th) M   [XXXDX]    lesser
 breath, steam, vapor;
 
 "hammone"
-OPTIONAL
+FAILED
 Word mod ham/am      
 An initial 'ham' may have replaced usual 'am'
 ammon.e              V      2 1 PRES ACTIVE  IMP 2 S    
@@ -10689,7 +10688,7 @@ haurio, haurire, hausi, haustus  V (4th)   [XXXBX]
 draw up/out; drink, swallow, drain, exhaust;
 
 "hausurum"
-OPTIONAL
+FAILED
 Word mod h/          
 An internal 'h' might be rendered by ''
 aus.urum             VPAR   2 1 NOM S N FUT  ACTIVE  PPL
@@ -10700,7 +10699,7 @@ audeo, audere, ausus sum  V (2nd) SEMIDEP   [XXXAO]
 intend, be prepared; dare/have courage (to go/do), act boldly, venture, risk;
 
 "hecate"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (he+cate) If not obvious, probably incorrect
 cat.e                N      2 1 VOC S M                 
@@ -10779,7 +10778,7 @@ hesperius, hesperia, hesperium  ADJ   [XXXDX]    lesser
 western;
 
 "hesperidum"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (hesperi+dum) If not obvious, probably incorrect
 dum                  CONJ                               
@@ -10886,7 +10885,7 @@ homo, hominis  N (3rd) M   [XXXAX]
 man, human being, person, fellow; [novus homo => nouveau riche];
 
 "honore"
-OPTIONAL
+FAILED
 honor.e              N      3 1 LOC S M                 
 honor.e              N      3 1 DAT S M                   Early   
 honor.e              N      3 1 ABL S M                 
@@ -11101,7 +11100,7 @@ OPTIONAL
 hyrcanaeque                      ========   UNKNOWN    
 
 "i"
-OPTIONAL
+FAILED
 i                    V      6 1 PRES ACTIVE  IMP 2 S    
 eo, ire, ivi(ii), itus  V   [XXXAX]  
 go, walk; march, advance; pass; flow; pass (time); ride; sail;
@@ -11150,7 +11149,7 @@ OPTIONAL
 iarban                           ========   UNKNOWN    
 
 "iarbas"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (iar+bas) If not obvious, probably incorrect
 bas                  N      3 9 NOM S F                 
@@ -11159,7 +11158,7 @@ bas, baseos/is  N F   [XXXBO]
 pedestal; base, point of attachment; foundation, support; chord (of an arc);
 *
 "iarbas?"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (iar+bas) If not obvious, probably incorrect
 bas                  N      3 9 NOM S F                 
@@ -11624,7 +11623,7 @@ imprimo, imprimere, impressi, impressus  V (3rd)   [XXXDX]    lesser
 impress, imprint; press upon; stamp;
 
 "improbe"
-OPTIONAL
+FAILED
 improb.e             ADJ    1 1 VOC S M POS             
 improbus, improba, improbum  ADJ   [XXXAO]  
 wicked/flagrant; morally unsound; greedy/rude; immoderate; disloyal; shameless;
@@ -12261,7 +12260,7 @@ injurio, injuriare, injuriavi, injuriatus  V (1st) TRANS   [FXXEM]    Medieval  
 injure; do injury; wrong, do wrong;
 *
 "inluserit"
-OPTIONAL
+FAILED
 Slur in/i~           
 An initial 'in' may be rendered by i~
 illus.erit           V      3 1 PERF ACTIVE  SUB 3 S    
@@ -12295,7 +12294,7 @@ inrideo, inridere, inrisi, inrisus  V (2nd)   [XXXDX]    lesser
 laugh at, ridicule;
 
 "inritata"
-OPTIONAL
+FAILED
 Slur in/i~           
 An initial 'in' may be rendered by i~
 irritat.a            VPAR   1 1 NOM S F PERF PASSIVE PPL
@@ -13131,13 +13130,13 @@ labefio, labeferi, labefactus sum  V SEMIDEP   [DXXDX]    Late  lesser
 be made unsteady; be loosened/shaken; be subverted; (labefacio PASS);
 
 "labente"
-OPTIONAL
+FAILED
 lab.ente             VPAR   3 1 ABL S X PRES         PPL
 labor, labi, lapsus sum  V (3rd) DEP   [XXXBX]  
 slip, slip and fall; slide, glide, drop; perish, go wrong;
 
 "labentis"
-OPTIONAL
+FAILED
 lab.entis            VPAR   3 1 GEN S X PRES         PPL
 labor, labi, lapsus sum  V (3rd) DEP   [XXXBX]  
 slip, slip and fall; slide, glide, drop; perish, go wrong;
@@ -13559,7 +13558,7 @@ legifer, legifera, legiferum  ADJ   [XXXDX]    lesser
 law-giving;
 
 "lenaeum"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (lena+eum) If not obvious, probably incorrect
 e.um                 PRON   4 1 ACC S M                 
@@ -13990,7 +13989,7 @@ lux, lucis  N (3rd) F   [XXXAX]
 light, daylight, light of day; life; world; day; [prima luce => at daybreak];
 
 "luctantem"
-OPTIONAL
+FAILED
 luct.antem           VPAR   1 1 ACC S C PRES         PPL
 luctor, luctari, luctatus sum  V (1st) DEP   [XXXDX]    lesser
 wrestle; struggle; fight (against);
@@ -15651,7 +15650,7 @@ moror, morari, moratus sum  V (1st) DEP   [XXXAX]
 delay; stay, stay behind; devote attention to;
 
 "morantem"
-OPTIONAL
+FAILED
 mor.antem            VPAR   1 1 ACC S C PRES         PPL
 moror, morari, moratus sum  V (1st) DEP   [XXXAX]  
 delay; stay, stay behind; devote attention to;
@@ -15788,7 +15787,7 @@ become obsolete (word), fall into disuse; be forgotten; faint, languish;
 become void/moot (lawsuit); be extinguished (fire/light), go out;
 
 "moriens?"
-OPTIONAL
+FAILED
 mori.ens             VPAR   3 4 NOM S X PRES         PPL
 mori.ens             VPAR   3 4 VOC S X PRES         PPL
 mori.ens             VPAR   3 4 ACC S N PRES         PPL
@@ -15804,7 +15803,7 @@ become obsolete (word), fall into disuse; be forgotten; faint, languish;
 become void/moot (lawsuit); be extinguished (fire/light), go out;
 
 "morientem"
-OPTIONAL
+FAILED
 mori.entem           VPAR   3 4 ACC S C PRES         PPL
 morior, moriri, moritus sum  V (4th) DEP   [BXXCO]    Early
 die; expire, pass/die/wither away/out; decay; (FUT ACT PPL only, moriturus);
@@ -15816,7 +15815,7 @@ become obsolete (word), fall into disuse; be forgotten; faint, languish;
 become void/moot (lawsuit); be extinguished (fire/light), go out;
 
 "morientis"
-OPTIONAL
+FAILED
 mori.entis           VPAR   3 4 GEN S X PRES         PPL
 morior, moriri, moritus sum  V (4th) DEP   [BXXCO]    Early
 die; expire, pass/die/wither away/out; decay; (FUT ACT PPL only, moriturus);
@@ -15828,7 +15827,7 @@ become obsolete (word), fall into disuse; be forgotten; faint, languish;
 become void/moot (lawsuit); be extinguished (fire/light), go out;
 
 "moritura"
-OPTIONAL
+FAILED
 morit.ura            VPAR   3 4 NOM S F FUT          PPL
 morit.ura            VPAR   3 4 VOC S F FUT          PPL
 morit.ura            VPAR   3 4 ABL S F FUT          PPL
@@ -15839,7 +15838,7 @@ morior, moriri, moritus sum  V (4th) DEP   [BXXCO]    Early
 die; expire, pass/die/wither away/out; decay; (FUT ACT PPL only, moriturus);
 
 "moritura?"
-OPTIONAL
+FAILED
 morit.ura            VPAR   3 4 NOM S F FUT          PPL
 morit.ura            VPAR   3 4 VOC S F FUT          PPL
 morit.ura            VPAR   3 4 ABL S F FUT          PPL
@@ -16121,7 +16120,7 @@ narro, narrare, narravi, narratus  V (1st)   [XXXAX]
 tell, tell about, relate, narrate, recount, describe;
 
 "nascentis"
-OPTIONAL
+FAILED
 nasc.entis           VPAR   3 1 GEN S X PRES         PPL
 nascor, nasci, natus sum  V (3rd) DEP   [XXXAO]  
 be produced spontaneously, come into existence/being; spring forth, grow; live;
@@ -16134,7 +16133,7 @@ nato, natare, natavi, natatus  V (1st)   [XXXBX]
 swim; float;
 
 "nate"
-OPTIONAL
+FAILED
 n.ate                V      1 1 PRES ACTIVE  IMP 2 P    
 no, nare, navi, -  V (1st)   [XXXBX]  
 swim, float;
@@ -16378,9 +16377,9 @@ ne  CONJ   [XXXAX]
 that not, lest; (for negative of IMP);
 
 "nequiquam"
-OPTIONAL
+FAILED
 ne                   PREFIX                             
-not (introducing negative clause, w/qui); verily, truely  (affirmative particle)
+not (introducing negative clause, w/qui); verily, truely  (affirmative particle
 quam                 TACKON                             
 PACKON w/quis =>  any; any man/person, anybody/anyone, any whatever, anything;
 nequiquam            ADV    POS                         
@@ -16487,7 +16486,7 @@ nimium  ADV   [XXXDX]    lesser
 too, too much; very, very much, beyond measure, excessive, too great;
 
 "nitens"
-OPTIONAL
+FAILED
 nit.ens              VPAR   2 1 NOM S X PRES ACTIVE  PPL
 nit.ens              VPAR   2 1 VOC S X PRES ACTIVE  PPL
 nit.ens              VPAR   2 1 ACC S N PRES ACTIVE  PPL
@@ -17093,7 +17092,7 @@ nymphe, nymphes  N F   [XYHCO]
 nymph; (semi-divine female nature/water spirit); water; bride; young maiden;
 
 "o"
-OPTIONAL
+FAILED
 o                    INTERJ                             
 o  INTERJ   [XXXAX]  
 Oh!;
@@ -17141,7 +17140,7 @@ obliviscor, oblivisci, oblitus sum  V (3rd) DEP   [XXXAX]
 forget; (with GEN);
 
 "oblite"
-OPTIONAL
+FAILED
 oblit.e              ADJ    1 1 VOC S M POS             
 oblitus, oblita, oblitum  ADJ   [XXXDX]    lesser
 forgetful (with gen.);
@@ -17744,7 +17743,7 @@ orgium, orgi(i)  N (2nd) N   [XXXDX]    lesser
 secret rites (of Bacchus) (pl.), mysteries; orgies;
 
 "orion"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (or+ion) If not obvious, probably incorrect
 ion                  N      9 9 X   X F                 
@@ -18679,7 +18678,7 @@ perficio, perficere, perfeci, perfectus  V (3rd)   [XXXAX]
 complete, finish; execute; bring about, accomplish; do thoroughly;
 *
 "perfide"
-OPTIONAL
+FAILED
 perfid.e             ADJ    1 1 VOC S M POS             
 perfidus, perfida, perfidum  ADJ   [XXXBX]  
 faithless, treacherous, false, deceitful;
@@ -18690,7 +18689,7 @@ perfidus, perfida, perfidum  ADJ   [XXXBX]
 faithless, treacherous, false, deceitful;
 
 "perfide;"
-OPTIONAL
+FAILED
 perfid.e             ADJ    1 1 VOC S M POS             
 perfidus, perfida, perfidum  ADJ   [XXXBX]  
 faithless, treacherous, false, deceitful;
@@ -18707,7 +18706,7 @@ perfidus, perfida, perfidum  ADJ   [XXXBX]
 faithless, treacherous, false, deceitful;
 
 "pergama"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (perg+ama) If not obvious, probably incorrect
 am.a                 N      1 1 NOM S F                 
@@ -18796,7 +18795,7 @@ per  PREP  ACC   [XXXAX]
 through (space); during (time); by, by means of;
 
 "persensit"
-OPTIONAL
+FAILED
 per                  PREFIX                             
 - through, thoroughly, completely, very; adds to the force of the verb;
 sens.it              V      4 1 PERF ACTIVE  IND 3 S    
@@ -18804,7 +18803,7 @@ sentio, sentire, sensi, sensus  V (4th)   [XXXAX]
 perceive, feel, experience; think, realize, see, understand;
 
 "persentit"
-OPTIONAL
+FAILED
 per                  PREFIX                             
 - through, thoroughly, completely, very; adds to the force of the verb;
 sent.it              V      4 1 PRES ACTIVE  IND 3 S    
@@ -19786,7 +19785,7 @@ OPTIONAL
 priami                           ========   UNKNOWN    
 
 "prima"
-OPTIONAL
+FAILED
 prim.a               ADJ    1 1 NOM S F POS             
 prim.a               ADJ    1 1 VOC S F POS             
 prim.a               ADJ    1 1 ABL S F POS             
@@ -19805,7 +19804,7 @@ unus -a -um, primus -a -um, singuli -ae -a, semel  NUM   [XXXAX]
  1th - (ORD, 'in series'); (a/the) 1th (part) (fract w/pars?);                  
 
 "primi"
-OPTIONAL
+FAILED
 prim.i               N      2 1 GEN S M                 
 prim.i               N      2 1 LOC S M                 
 prim.i               N      2 1 NOM P M                 
@@ -19826,7 +19825,7 @@ unus -a -um, primus -a -um, singuli -ae -a, semel  NUM   [XXXAX]
  1th - (ORD, 'in series'); (a/the) 1th (part) (fract w/pars?);                  
 
 "primo"
-OPTIONAL
+FAILED
 prim.o               N      2 1 DAT S M                 
 prim.o               N      2 1 ABL S M                 
 primus, primi  N (2nd) M   [XXXDX]    lesser
@@ -19848,7 +19847,7 @@ unus -a -um, primus -a -um, singuli -ae -a, semel  NUM   [XXXAX]
  1th - (ORD, 'in series'); (a/the) 1th (part) (fract w/pars?);                  
 
 "primos"
-OPTIONAL
+FAILED
 prim.os              N      2 1 ACC P M                 
 primus, primi  N (2nd) M   [XXXDX]    lesser
 chiefs (pl.), nobles;
@@ -19860,7 +19859,7 @@ unus -a -um, primus -a -um, singuli -ae -a, semel  NUM   [XXXAX]
  1th - (ORD, 'in series'); (a/the) 1th (part) (fract w/pars?);                  
 *
 "primum"
-OPTIONAL
+FAILED
 prim.um              N      2 1 ACC S M                 
 primus, primi  N (2nd) M   [XXXDX]    lesser
 chiefs (pl.), nobles;
@@ -19881,7 +19880,7 @@ unus -a -um, primus -a -um, singuli -ae -a, semel  NUM   [XXXAX]
  1th - (ORD, 'in series'); (a/the) 1th (part) (fract w/pars?);                  
 *
 "primus"
-OPTIONAL
+FAILED
 prim.us              N      2 1 NOM S M                 
 primus, primi  N (2nd) M   [XXXDX]    lesser
 chiefs (pl.), nobles;
@@ -19893,7 +19892,7 @@ unus -a -um, primus -a -um, singuli -ae -a, semel  NUM   [XXXAX]
  1th - (ORD, 'in series'); (a/the) 1th (part) (fract w/pars?);                  
 
 "primusque"
-OPTIONAL
+FAILED
 que                  TACKON                             
 -que = and (enclitic, translated before attached word); completes plerus/uter;
 prim.us              N      2 1 NOM S M                 
@@ -20046,9 +20045,9 @@ profundo, profundere, profudi, profusus  V (3rd)   [XXXBX]
 pour, pour out; utter; squander;
 
 "progenuit"
-OPTIONAL
+FAILED
 pro                  PREFIX                             
-- forward; before; in front of; forth [pro-cedo => go forth, proceed, continue];
+- forward; before; in front of; forth [pro-cedo => go forth, proceed, continue]
 genu.it              V      3 1 PERF ACTIVE  IND 3 S    
 gigno, gignere, genui, genitus  V (3rd)   [XXXAX]  
 give birth to, bring forth, bear; beget; be born (PASSIVE);
@@ -20170,7 +20169,7 @@ propugnaculum, propugnaculi  N (2nd) N   [XXXDX]    lesser
 bulwark, rampart; defense;
 
 "proserpina"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (proserp+ina) If not obvious, probably incorrect
 in.a                 N      1 1 NOM S F                 
@@ -20377,7 +20376,7 @@ pyra, pyrae  N (1st) F   [XXXDX]    lesser
 funeral pile, pyre;
 
 "qua"
-OPTIONAL
+FAILED
 qu.a                 PRON   1 0 NOM S F                 
 qu.a                 PRON   1 0 ABL S F                 
  [XXXAO]  
@@ -20401,7 +20400,7 @@ qua  ADV   [XXXBX]
 where; by which route;
 
 "quae"
-OPTIONAL
+FAILED
 qu.ae                PRON   1 0 NOM P F                 
  [XXXAO]  
 who; that; which, what; of which kind/degree; person/thing/time/point that;
@@ -20421,7 +20420,7 @@ anyone/anybody/anything; whoever you pick; something (or other); any (NOM S);
 any; anyone/anything, any such; unspecified some; (after si/sin/sive/ne);
 
 "quaeque"
-OPTIONAL
+FAILED
 que                  TACKON                             
 PACKON w/qui => whoever it be; whatever; each, each one; everyone, everything;
 qu.ae                PRON   1 0 NOM P F                 
@@ -20555,7 +20554,7 @@ quam  CONJ   [XXXDX]    lesser
 how, than;
 
 "quamquam"
-OPTIONAL
+FAILED
 quam                 TACKON                             
 PACKON w/quis =>  any; any man/person, anybody/anyone, any whatever, anything;
 qu.am                PRON   1 0 ACC S F                 
@@ -20709,7 +20708,7 @@ quia  CONJ   [XXXAX]
 because;
 
 "quibus"
-OPTIONAL
+FAILED
 qu.ibus              PRON   1 0 DAT P X                 
 qu.ibus              PRON   1 0 ABL P X                 
  [XXXAO]  
@@ -20727,7 +20726,7 @@ quicquam             PRON   1 0 ACC S N
 any; anything; anything whatsoever;
 
 "quid"
-OPTIONAL
+FAILED
 qu.id                PRON   1 0 NOM S N                 
 qu.id                PRON   1 0 ACC S N                 
  [XXXAO]  
@@ -20773,7 +20772,7 @@ quippe  ADV   [XXXAX]
 of course; as you see; obviously; naturally; by all means;
 
 "quis"
-OPTIONAL
+FAILED
 qu.is                PRON   1 0 DAT P X                 
 qu.is                PRON   1 0 ABL P X                 
  [XXXAO]  
@@ -20796,7 +20795,7 @@ quisquis  X   [XXXBX]
 whoever; every one who; whoever it be; everyone; each;
 
 "quo"
-OPTIONAL
+FAILED
 qu.o                 PRON   1 0 ABL S M                 
 qu.o                 PRON   1 0 ABL S N                 
  [XXXAO]  
@@ -20813,7 +20812,7 @@ quo  CONJ   [XXXDX]    lesser
 whither, in what place, where;
 
 "quocumque"
-OPTIONAL
+FAILED
 cumque               TACKON                             
 PACKON w/qui => whoever; whatever; everyone who, all that, anything that;
 qu.o                 PRON   1 0 ABL S M                 
@@ -20840,7 +20839,7 @@ qu  PACK   [XXXAX]
 (w/-cumque) who/whatever, no matter who/what, in any time/way, however small;
 
 "quod"
-OPTIONAL
+FAILED
 qu.od                PRON   1 0 NOM S N                 
 qu.od                PRON   1 0 ACC S N                 
  [XXXAO]  
@@ -20868,7 +20867,7 @@ quoniam  CONJ   [XXXAX]
 because, since, seeing that;
 
 "quorum"
-OPTIONAL
+FAILED
 qu.orum              PRON   1 0 GEN P M                 
 qu.orum              PRON   1 0 GEN P N                 
  [XXXAO]  
@@ -22089,7 +22088,7 @@ sano, sanare, sanavi, sanatus  V (1st)   [XXXDX]    lesser
 cure, heal; correct; quiet;
 
 "sancte"
-OPTIONAL
+FAILED
 sanct.e              VPAR   3 4 VOC S M PERF PASSIVE PPL
 sancio, sancire, sanxi, sanctus  V (4th) TRANS   [XXXAO]  
 confirm, ratify; sanction; fulfill (prophesy); enact (law); ordain; dedicate;
@@ -22270,7 +22269,7 @@ secum, seci  N (2nd) N   [XXXDS]    lesser
 suet; tallow; hard animal fat; (sebum);
 
 "secunda"
-OPTIONAL
+FAILED
 secund.a             NUM    1 2 NOM S F ORD             
 secund.a             NUM    1 2 VOC S F ORD             
 secund.a             NUM    1 2 ABL S F ORD             
@@ -22313,7 +22312,7 @@ next, following; second; substituted; secondary/inferior; subordinate;
 favorable, fair (wind/current); fortunate, propitious; smooth, w/the grain;
 
 "secundos?"
-OPTIONAL
+FAILED
 secund.os            NUM    1 2 ACC P M ORD             
 duo -ae o, secundus -a -um, bini -ae -a, bis  NUM   [XXXAX]  
  2th - (ORD, 'in series'); (a/the) 2th (part) (fract w/pars?);                  
@@ -22445,7 +22444,7 @@ semper  ADV   [XXXAX]
 always;
 
 "senis"
-OPTIONAL
+FAILED
 sen.is               ADJ    1 1 DAT P X POS             
 sen.is               ADJ    1 1 ABL P X POS             
 senus, sena, senum  ADJ   [XXXDX]    lesser
@@ -22630,7 +22629,7 @@ sereno, serenare, serenavi, serenatus  V (1st)   [XXXDX]    lesser
 clear up, brighten; lighten;
 
 "serestum"
-OPTIONAL
+FAILED
 Two words            
 May be 2 words combined (se+restum) If not obvious, probably incorrect
 rest.um              N      3 3 GEN P F                 
@@ -22642,7 +22641,7 @@ s.e                  PRON   5 4 ACC X C
 him/her/it/ones-self; him/her/it; them (selves) (pl.); each other, one another;
 *
 "sergestumque"
-OPTIONAL
+FAILED
 que                  TACKON                             
 -que = and (enclitic, translated before attached word); completes plerus/uter;
 Two words            

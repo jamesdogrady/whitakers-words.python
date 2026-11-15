@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 import asyncio
 import sys
 from pathlib import Path
@@ -6,7 +44,7 @@ from typing import Final, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .english_support_package import EwdsRecord, EnglishSupportService
+from .english_support_package import EwdsRecord, EnglishSupportService,EwdsRecordIOService
 from .latin_utils_config import LatinUtilsConfig
 from ..support_utils.initialize_logging import initialize_logging
 
@@ -46,11 +84,10 @@ class MakeEFileService:
             
             # Open files: Input text list and Output binary direct-access file #[cite: 46]
             async with self.support_service.open_ewds_list(input_path) as ewds_list, \
-                       open(self.output_name,"w") as ewds_file:
+                       open(self.output_name,"wb") as ewds_file:
                 
                 # Main iteration loop #[cite: 47]
                 async for new_ewds in ewds_list.stream_records():
-                    print("Here:",new_ewds)
                     # Initial record handling
                     if ewds is None:
                         ewds = new_ewds
@@ -74,7 +111,7 @@ class MakeEFileService:
                         # #[cite: 53]
                     else:
                         # Write the unique/winning record to binary file #[cite: 53]
-                        await ewds_file.write(ewds)
+                        await ewds_file.write(EwdsRecordIOService.to_bytes(ewds))
                         self.number_of_ewords += 1  # #[cite: 54]
                         ewds = new_ewds
                 

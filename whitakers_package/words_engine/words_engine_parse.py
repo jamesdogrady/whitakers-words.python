@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from typing import List, Optional, Tuple, Final, Dict, Any
 from pydantic import BaseModel, Field
@@ -60,7 +98,7 @@ class WordsEngineParse:
     def __init__(self):
         self.state = ParseState()
         self.tricks_service = TricksService(word_package)
-        self.search_english_service = SearchEnglishService()
+        self.search_english_service = SearchEnglishService(word_package.ewds_file)
         self.roman_numerals_service = RomanNumeralsService()
         self.list_service = ListPackageService()
 
@@ -236,7 +274,7 @@ class WordsEngineParse:
                 
                 pa.append(ParseRecord(
                     stem="SUPINE + iri"[:MAX_STEM_SIZE],
-                    ir=QualityRecord(pofs=PartOfSpeechType.V, verb=(supine_info.con, (TenseType.Fut, VoiceType.Passive, MoodType.Inf), 0, X)),
+                    ir=QualityRecord(Pofs=PartOfSpeechType.V, verb=(supine_info.con, (TenseType.Fut, VoiceType.Passive, MoodType.Inf), 0, X)),
                     d_k=DictionaryKind.Ppp
                 ))
                 xp.ppp_meaning = "SUPINE + iri => FUT PASSIVE INF"[:MAX_MEANING_SIZE]
@@ -250,6 +288,7 @@ class WordsEngineParse:
     def perform_syncope(self, input_word: str, pa: List[ParseRecord], xp: Explanations):
         sypa: List[ParseRecord] = []
         if dev_params.get_mdev_flag(MdevType.Do_Syncope) and not self.state.no_syncope:
+            logger.parse("Performing syncope")
             self.tricks_service.syncope(input_word, sypa, 0,xp)
             pa.extend(sypa) # Mirroring concatenation avoiding PA_LAST = 0 edgecase
         self.state.no_syncope = False
@@ -260,15 +299,18 @@ class WordsEngineParse:
 
         word_params.set_flag("Do_Fixes", False)
         self.roman_numerals_service.roman_numerals(input_word, pa,len(pa), xp)
+        logger.info("perform_pass calling word");
         word_package.word(input_word, pa)
 
         if not pa:
+            logger.info("perform_pass word found no match, call try_slury")
             self.tricks_service.try_slury(input_word, pa, 0, self.state.line_number, self.state.word_number, xp)
 
         for rec in pa:
-            if rec.ir.qual.pofs == PartOfSpeechType.V and rec.ir.qual.verb.con == (5, 1):
+            if rec.ir.qual.pofs == PartOfSpeechType.V and rec.ir.qual.verb.con == DecnRecord(which=5, var=1):
                 self.state.no_syncope = True
 
+        logger.info("perform_pass word trying syncope")
         self.perform_syncope(input_word, pa, xp)
         
         have_done_enclitic = False
@@ -278,12 +320,13 @@ class WordsEngineParse:
 
         if not pa and word_params.get_flag("Do_Fixes"):
             dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,True)
-            logger.parse("perform_pass retry words with Do_Only_Fixes")
+            logger.info("perform_pass no results, try fixes")
             word_package.word(input_word, pa)
             self.perform_syncope(input_word, pa, xp)
             self.enclitic(input_word, pa, have_done_enclitic, xp)
             dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,save_do_only_fixes)
-        logger.parse("perform_pass %d %s",len(pa),str(xp))
+        for rec in pa:
+            logger.parse("perform_pass return pa is %s",str(rec))
         
 
     def enclitic(self, input_word: str, pa: List[ParseRecord], have_done_enclitic: bool, xp: Explanations):
@@ -314,6 +357,10 @@ class WordsEngineParse:
                         break
 
                 self.perform_syncope(input_word, pa, xp)
+                save_do_only_fixes = dev_params.get_mdev_flag(MdevType.Do_Only_Fixes)
+                dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,True)
+                word_package.word(input_word, pa)
+                dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,save_do_only_fixes)
                 if len(pa) > entering_pa_count:
                     qr=QualityRecord(Pofs=PartOfSpeechType.TACKON)
                     ir=InflectionRecord(qual=qr)
@@ -323,7 +370,7 @@ class WordsEngineParse:
                         d_k=DictionaryKind.Addons,
                             mnpc=TACKONS[i].mnpc
                     )
-                    logger.parse("enclitic adding %s %s",str(tackon_record),TACKONS[i].tack)
+                    logger.parse("enclitic adding %s %s %d",str(tackon_record),TACKONS[i].tack,entering_pa_count)
                     pa.insert(entering_pa_count, tackon_record)
                     have_done_enclitic = True
                 # note that we'll match at most one tackon, so quit when we find one.  No need to do all.
@@ -345,7 +392,7 @@ class WordsEngineParse:
                 
                 # If trick parses were added, insert the enclitic record at the start of the new block
                 if len(trpa) > entering_trpa_last:
-                    qr=QualityRecord(pofs=PartOfSpeechType.TACKON)
+                    qr=QualityRecord(Pofs=PartOfSpeechType.TACKON)
                     ir=InflectionRecord(qual=qr)
                     tackon_record = ParseRecord(
                         stem=TACKONS[i].tack,
@@ -372,7 +419,7 @@ class WordsEngineParse:
                 ppl_on, compound_tvm, ppl_info = self.do_clear_pas_nom_ppl(sum_info, pa, xp)
                 pa.append(ParseRecord(
                     stem=("PPL+" + next_word)[:MAX_STEM_SIZE],
-                    ir=QualityRecord(pofs=PartOfSpeechType.V, verb=(ppl_info.con, compound_tvm, sum_info.person, sum_info.number))
+                    ir=QualityRecord(Pofs=PartOfSpeechType.V, verb=(ppl_info.con, compound_tvm, sum_info.person, sum_info.number))
                 ))
 
         elif self.is_esse(next_word) or self.is_fuisse(next_word):
@@ -386,7 +433,7 @@ class WordsEngineParse:
                  ppl_on, compound_tvm, ppl_info = self.do_clear_pas_ppl(next_word, pa, xp)
                  pa.append(ParseRecord(
                      stem=("PPL+" + next_word)[:MAX_STEM_SIZE],
-                     ir=QualityRecord(pofs=PartOfSpeechType.V, verb=(ppl_info.con, compound_tvm, 0, X))
+                     ir=QualityRecord(Pofs=PartOfSpeechType.V, verb=(ppl_info.con, compound_tvm, 0, X))
                  ))
 
         elif self.is_iri(next_word):
@@ -407,10 +454,12 @@ class WordsEngineParse:
         
         self.state.word_number += 1
         used_next_word = False
+        logger.info("called:  parse_latin_word %s",input_word)
 
         self.perform_pass(input_word, pa, xp)
 
         if not pa and not (word_params.words_mode.flags[ModeKind.IGNORE_UNKNOWN_NAMES] and self.state.capitalized):
+            logger.info("No results after pass, trying tricks");
             if word_params.get_flag("Do_Tricks") :
                 word_params.set_flag("Do_Tricks",False)
                 self.tricks_service.try_tricks(input_word, trpa, 0,self.state.line_number, self.state.word_number, xp)
@@ -436,7 +485,7 @@ class WordsEngineParse:
         self.search_english_service.search_english(input_word, PartOfSpeechType.X)
 
     def report_unknown_error(self, input_line: str):
-        print(f"Exception in PARSE_LINE processing {input_line}")
+        logger.error(f"Exception in PARSE_LINE processing {input_line}")
         if word_params.get_flag("Write_Unknowns_To_File"):
             # Fixed column alignments mimicking Ada Integer_Text_IO and Set_Col
             padding = max(0, 30 - len(input_line))
@@ -463,6 +512,7 @@ class WordsEngineParse:
     def analyse_line(self, configuration: int, input_line: str) -> List[WordAnalysis]:
         self.state.word_number = 0
         undashed = input_line.split("--")[0] if "--" in input_line else input_line
+        logger.info("Called : analyse_line")
         
         chars = []
         for c in undashed:

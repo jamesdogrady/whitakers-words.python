@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 import asyncio
 import sys
 from typing import List, NoReturn
@@ -10,7 +48,7 @@ from ..latin_utils.latin_utils_config import ConfigurationType,MethodType
 from ..latin_utils import PrefaceService
 from .banner import BannerService
 from .process_input import ProcessInputService
-from ..words_engine import WordsEngineParse
+from ..words_engine import WordsEngineParse, word_package
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntryIOService
 #from ..words_engine import ListPackageService, WordService 
 from ..words_engine.words_engine_list_package import ListPackageService, WordAnalysis
@@ -76,6 +114,7 @@ class WordsMainService:
                 config.set_method(method)
                 self.suppress_preface = False
                 InitializationService.initialize_engine()
+                logger.info("WordsMainService:  calling process_input -- Interactive mode")
                 self.processor.process_input(configuration=configuration)
 
             else:
@@ -90,6 +129,7 @@ class WordsMainService:
                             method = MethodType.Command_Line_Files
                             config.set_method(method)
                             sys.stdin = in_file  # Redirect input
+                            logger.info("WordsMainService:  calling process_input -- input file")
                             self.processor.process_input(configuration=configuration)
                             sys.stdin = sys.__stdin__ # Restore
                     except FileNotFoundError:
@@ -103,7 +143,7 @@ class WordsMainService:
 
                     if input_name.startswith(word_params.change_language_character):
                         if len(input_name) > 1:
-                            self.word_params.change_language(input_name[1])
+                            word_package.change_language(input_name[1])
                             arguments_start = 1
                             method = MethodType.Command_Line_Input
                             config.set_method(method)
@@ -121,6 +161,7 @@ class WordsMainService:
                             self.suppress_preface = True
                             self.word_params.output_screen_size = sys.maxsize
 
+                            logger.info("WordsMainService:  calling process_input -- input and output file")
                             self.processor.process_input(configuration=configuration)
 
                             # Clean up
@@ -136,9 +177,9 @@ class WordsMainService:
 
                 elif arg_count == 3:
                     arg1 = self.args[0].strip()
-                    if arg1.startswith(self.CHANGE_LANGUAGE_CHARACTER):
+                    if arg1.startswith(word_params.change_language_character):
                         if len(arg1) > 1:
-                            self.word_params.change_language(arg1[1])
+                            word_package.change_language(arg1[1])
                             arguments_start = 1
                             method = MethodType.Command_Line_Input
                             config.set_method(method)
@@ -157,7 +198,6 @@ class WordsMainService:
                     # Assemble Input words, truncated to 250 chars as per Ada spec
                     assembled_args = " ".join([arg.strip() for arg in self.args[arguments_start:]])
                     input_line = assembled_args[:250]
-                    print("Executring from command line[",input_line,"]",self.args,arguments_start,assembled_args)
                     self.processor.process_input(configuration=configuration, command_line=input_line)
 
         except Exception as e:

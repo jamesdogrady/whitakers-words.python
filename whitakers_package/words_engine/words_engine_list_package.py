@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from typing import Final, List, Optional, Tuple, TextIO, Dict as PyDict, Any
 from pydantic import BaseModel, Field, ConfigDict
@@ -11,12 +49,12 @@ import sys
 from ..inflections_package import (
     StemType, InflectionRecord, InflectionRecordIOService,
     PartOfSpeechType, FrequencyType, AgeType, NullStemType, 
-    NullInflectionRecord,  ComparisonType,
+    NullInflectionRecord,  ComparisonType,MAX_ENDING_SIZE,
     MAX_MEANING_SIZE, DecnRecord, CaseType, NumberType, GenderType,NumeralSortType,
     TenseType, VoiceType, MoodType, QualityRecord,QualityRecordIOService,VerbKindType
 )
 from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
-from ..dictionary_package import ParseRecord,DictionaryKind
+from ..dictionary_package import ParseRecord,DictionaryKind,Null_MNPC
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry,NullDictionaryEntry,DictionaryEntryIOService
 from ..latin_utils import StringsPackage
 from ..support_utils import CharUtils
@@ -233,7 +271,7 @@ class ListPackageService:
 
         match sr.ir.qual.num.sort:
             case NumeralSortType.Card: return StringsPackage.head(f"{n} - (CARD answers 'how many');", MAX_MEANING_SIZE)
-            case NumeralSortType.Ord:  return StringsPackage.head(f"{n}th - (ORD, 'in series'); (a/the){n}th (part) (fract w/pars?);", MAX_MEANING_SIZE)
+            case NumeralSortType.Ord:  return StringsPackage.head(f"{n}th - (ORD, 'in series'); (a/the) {n}th (part) (fract w/pars?);", MAX_MEANING_SIZE)
             case NumeralSortType.Dist: return StringsPackage.head(f"{n} each/apiece/times/fold/together/at a time - 'how many each'; by {n}s; ", MAX_MEANING_SIZE)
             case NumeralSortType.Adverb: return StringsPackage.head(f"{n} times, on {n} occasions - (ADVERB answers 'how often');", MAX_MEANING_SIZE)
             case _: return ""
@@ -327,10 +365,8 @@ class ListPackageService:
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
                                 dma[j_idx] = DictionaryMNPCRecord(d_k=curr.d_k, mnpc=curr.mnpc, de=dea)
                                 odm = dma[j_idx]
-                                logger.debug3("cycle_over_pa %d %d %d", j_idx, k_idx, len(sraa[j_idx]))
                             else:
                                 k_idx += 1
-                                logger.debug3("cycle_over_pa %d %d %d", j_idx, k_idx, len(sraa[j_idx]))
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
 
                         else:
@@ -346,7 +382,6 @@ class ListPackageService:
                                 k_idx = 0
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
                                 dma[j_idx] = DictionaryMNPCRecord(d_k=curr.d_k, mnpc=curr.mnpc, de=dea)
-                                logger.debug3("cycle_over_pa %d %d %d", j_idx, k_idx, len(sraa[j_idx]))
                                 odm = dma[j_idx]
                             
                             i_idx += 1
@@ -403,7 +438,8 @@ class ListPackageService:
                     logger.parse("Blanking PPL %s?",qual_str_list)
                     qual_str_list.clear()
                     nqs = qs.replace("PASSIVE","       ")
-                    qual_str_list.append(nqs)
+                    tqs = nqs.replace("ACTIVE","       ")
+                    qual_str_list.append(tqs)
             
             sys.stdout.write("".join(qual_str_list))
 
@@ -423,8 +459,6 @@ class ListPackageService:
         mm = self.get_max_meaning_size()
         osra = [StemInflectionRecord() for _ in range(STEM_INFLECTION_ARRAY_SIZE)]
         used_meanings = [False] * 40
-        #print("put parse_details",str(wa))
-        logger.parse("put parse details %s",str(wa))
 
         for j in range(DICTIONARY_MNPC_ARRAY_SIZE):
             dm = wa.dict_array[j]
@@ -494,7 +528,8 @@ class ListPackageService:
         return pa, pa_last, xp
     '''
     def fix_adverb(self, pa: List[ParseRecord], pa_last: int, xp: Explanations) -> Tuple[List[ParseRecord], int, Explanations]:
-        j1 = j2 = j = 0
+        j1 =  j = 0
+        j2=-1
     
         for i in range(pa_last - 1, -1, -1):
             qual = pa[i].ir.qual
@@ -538,7 +573,9 @@ class ListPackageService:
 
                     # Safely copy the identified prefix sequence and the stem to the end 
                     # (Fixing ADA's off-by-one overwrite bug by cleanly iterating j1+1 to j2+1)
-                    for j_idx in range(j1 + 1, j2 + 2):
+                    # this was ported as j2+2 but j1 and j2 can be zero.
+                    for j_idx in range(j1 + 1, j2  + 1):
+                        logger.parse("fix_adverb %d %d %d %d %d",j_idx,j1,j2, pa_last, len(pa))
                         if pa_last < len(pa):
                             pa[pa_last] = pa[j_idx]
                         else:
@@ -547,7 +584,7 @@ class ListPackageService:
                 
                     # Full parity generation of the PPP ParseRecord
                     ppp_ir = InflectionRecord(
-                        qual=QualityRecord(pofs=PartOfSpeechType.SUFFIX),
+                        qual=QualityRecord(Pofs=PartOfSpeechType.SUFFIX),
                         key=0,
                         ending=EndingRecord(),
                         age=AgeType.X,
@@ -580,7 +617,7 @@ class ListPackageService:
 
                     adv_ir = InflectionRecord(
                         qual=QualityRecord(
-                            pofs=PartOfSpeechType.ADV,
+                            Pofs=PartOfSpeechType.ADV,
                             adv=AdverbRecord(comparison=adv_comp)
                         ),
                         key=0,

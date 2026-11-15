@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from enum import Enum, auto
 from typing import Final, List, Optional, Tuple, TextIO, Any
@@ -57,18 +95,13 @@ class QualityRecord(BaseModel):
     suffix: Optional[SuffixRecord] = None
 
     def __lt__(self, other: "QualityRecord") -> bool:
-        logger.parse("Call to QR LT %s",type(other))
         if not isinstance(other, QualityRecord):
-            logger.parse("Call to QR Bad instance");
             return NotImplemented
 
         # If primary POFS tags differ, compare them directly.
         # Note: If PartOfSpeechType is a standard Enum, use .value. If it's an IntEnum, you can omit .value.
-        logger.parse("Call to QR %s %s %s",self.pofs,other.pofs,self.pofs.name.upper());
         if self.pofs != other.pofs:
             return self.pofs.value < other.pofs.value
-        if self.pofs == PartOfSpeechType.ADJ :
-            logger.parse("QualityRecord.__lt__ %d %d %s", self.adj.case,other.adj.case,self.adj.case < other.adj.case)
             
         try:
             # Match the Part of Speech and compare variant fields using Python's native tuple comparison
@@ -151,7 +184,6 @@ class QualityRecordIOService:
         if ( len(parts) != 1 ) :
             return(QualityRecord(),0)
         pofs = WhitEnumIOService.from_string(PartOfSpeechType,parts[0][0]) 
-        logger.debug4("POFS is",pofs,type(pofs))
         last = parts[0][1]
         
         # 2. Dispatch based on POFS [cite: 670-686]
@@ -221,39 +253,39 @@ class QualityRecordIOService:
         # 2. Dispatch [cite: 588-604]
         match pofs:
             case PartOfSpeechType.N:
-                return QualityRecord(pofs=pofs, noun=NounRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, noun=NounRecordIOService.get_from_file(file))
             case PartOfSpeechType.PRON:
-                return QualityRecord(pofs=pofs, pron=PronounRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, pron=PronounRecordIOService.get_from_file(file))
             case PartOfSpeechType.PACK:
-                return QualityRecord(pofs=pofs, pack=PropackRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, pack=PropackRecordIOService.get_from_file(file))
             case PartOfSpeechType.ADJ:
-                return QualityRecord(pofs=pofs, adj=AdjectiveRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, adj=AdjectiveRecordIOService.get_from_file(file))
             case PartOfSpeechType.NUM:
-                return QualityRecord(pofs=pofs, num=NumeralRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, num=NumeralRecordIOService.get_from_file(file))
             case PartOfSpeechType.ADV:
-                return QualityRecord(pofs=pofs, adv=AdverbRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, adv=AdverbRecordIOService.get_from_file(file))
             case PartOfSpeechType.V:
-                return QualityRecord(pofs=pofs, verb=VerbRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, verb=VerbRecordIOService.get_from_file(file))
             case PartOfSpeechType.VPAR:
-                return QualityRecord(pofs=pofs, vpar=VparRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, vpar=VparRecordIOService.get_from_file(file))
             case PartOfSpeechType.SUPINE:
-                return QualityRecord(pofs=pofs, supine=SupineRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, supine=SupineRecordIOService.get_from_file(file))
             case PartOfSpeechType.PREP:
-                return QualityRecord(pofs=pofs, prep=PrepositionRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, prep=PrepositionRecordIOService.get_from_file(file))
             case PartOfSpeechType.CONJ:
-                return QualityRecord(pofs=pofs, conj=ConjunctionRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, conj=ConjunctionRecordIOService.get_from_file(file))
             case PartOfSpeechType.INTERJ:
-                return QualityRecord(pofs=pofs, interj=InterjectionRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, interj=InterjectionRecordIOService.get_from_file(file))
             case PartOfSpeechType.TACKON:
-                return QualityRecord(pofs=pofs, tackon=TackonRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, tackon=TackonRecordIOService.get_from_file(file))
             case PartOfSpeechType.PREFIX:
-                return QualityRecord(pofs=pofs, prefix=PrefixRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, prefix=PrefixRecordIOService.get_from_file(file))
             case PartOfSpeechType.SUFFIX:
-                return QualityRecord(pofs=pofs, suffix=SuffixRecordIOService.get_from_file(file))
+                return QualityRecord(Pofs=pofs, suffix=SuffixRecordIOService.get_from_file(file))
             case PartOfSpeechType.X:
-                return QualityRecord(pofs=PartOfSpeechType.X)
+                return QualityRecord(Pofs=PartOfSpeechType.X)
             case _:
-                return QualityRecord(pofs=pofs)
+                return QualityRecord(Pofs=pofs)
 
     @staticmethod
     def put_to_string(item: QualityRecord) -> str:
@@ -337,9 +369,7 @@ class QualityRecordIOService:
         return res.ljust(QualityRecordIOService.DEFAULT_WIDTH, b' ')
     @staticmethod
     def from_bytes(data: bytes) -> Tuple[QualityRecord,int]:
-        logger.debug4("QualityRecordIOServie.from_bytes getting POS")
         pofs, _ = WhitEnumIOService.from_bytes(PartOfSpeechType,data[:1])
-        logger.debug4("QualityRecordIOServie.from_bytes got POS",PartOfSpeechType(pofs),data[:1],len(data))
         remaining_data = data[1:]
         match pofs:
             case PartOfSpeechType.N:

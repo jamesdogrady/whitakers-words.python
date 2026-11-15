@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 import struct
 from enum import IntEnum
@@ -65,7 +103,6 @@ class DictionaryStemIOService:
         stem_bytes = StemTypeIOService.to_bytes(item.stem)
         part_bytes = PartEntryIOService.to_bytes(item.part)
         val_bytes = struct.pack("<ii", item.key, item.mnpc)
-        logger.debug3("DictionaryStemIOService.to_bytes: %s, %d,%d,%d,%d",item.stem,len(stem_bytes),len(part_bytes),len(val_bytes), len(stem_bytes) + len(part_bytes) + len(val_bytes))
         return stem_bytes + part_bytes + val_bytes
 
     @staticmethod
@@ -145,6 +182,7 @@ class WordSupportPackage:
             return NumeralSortType.Ord
         elif key == 3:
             logger.parse("num_sort_from_key %s", NumeralSortType.Dist)
+            return NumeralSortType.Dist
         elif key == 4:
             return NumeralSortType.Adverb
         else:
@@ -281,6 +319,7 @@ class WordSupportPackage:
                                 k += 1
                                 if k < len(self.bdl):
                                     self.bdl[k] = ds
+                                    logger.info("Load_bdl:  %d %s",k,DictionaryStemIOService.to_string(ds))
                 except Exception:
                     Preface.put_line(
                         f"LOADING BDL FROM DISK had ERROR on {gen_path}"
@@ -320,7 +359,7 @@ class WordSupportPackage:
                                     k += 1
                                     if k < len(self.bdl):
                                         self.bdl[k] = ds
-                                        print("Load_bdl: ",k,DictionaryStemIOService.to_string(ds))
+                                        logger.info("Load_bdl:  %d %s",k,DictionaryStemIOService.to_string(ds))
             except Exception:
                 logger.parse("Exception in load_bld_from_disk")
                 traceback.print_exc()

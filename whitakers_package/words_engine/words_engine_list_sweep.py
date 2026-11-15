@@ -1,3 +1,41 @@
+#ORIGINAL ADA CODE
+# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# --
+# -- Copyright William A. Whitaker (1936-2010)
+# --
+# -- This is a free program, which means it is proper to copy it and pass
+# -- it on to your friends. Consider it a developmental item for which
+# -- there is no charge. However, just for form, it is Copyrighted
+# -- (c). Permission is hereby freely given for any and all use of program
+# -- and data. You can sell it as your own, but at least tell me.
+# --
+# -- This version is distributed without obligation, but the developer
+# -- would appreciate comments and suggestions.
+# --
+# -- All parts of the WORDS system, source code and data files, are made freely
+# -- available to anyone who wishes to use them, for whatever purpose.
+# PYTHON PORT:
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 from __future__ import annotations
 from typing import Final, List, Optional, Tuple
 from pydantic import BaseModel, Field, ConfigDict
@@ -60,7 +98,6 @@ class ListSweepService:
         # the port uses getattr because it doesn't trust object types.  
         # this leads to in my view overly complex code.
         if not isinstance(pr.ir.qual,QualityRecord) :
-            print("Bad Type of QR ",type(pr.ir.qual))
             return False;
         pofs = pr.ir.qual.pofs
 
@@ -205,6 +242,8 @@ class ListSweepService:
                         r_size = getattr(r.ir.ending, 'size', 0)
                         l_size = getattr(l.ir.ending, 'size', 0)
                         if r_size < l_size: return True
+                        else:
+                            return r_qual_val < l_qual_val
             return False
 
         # Bubble Sort
@@ -251,9 +290,13 @@ class ListSweepService:
             i = start_idx + sl_last - 1
             while i >= start_idx:
                 pr = pa[i]
-                logger.parse("order_parse_Array Age %s %s",pr.ir.age,pr.ir.freq)
+                logger.parse("order_parse_Array Age %s %s %d %d %d",pr.ir.age,pr.ir.freq, start_idx, i, sl_last)
                 remove = False
-                
+                logger.parse("order_parse_Array ParseRecord %s",ParseRecord())
+                if  pr == ParseRecord() :
+                    ListSweepService.set_trimmed(True)
+                    remove = True
+
                 if not cls.allowed_stem(pr, dict_service):
                     ListSweepService.set_trimmed(True)
                     remove = True
@@ -279,6 +322,10 @@ class ListSweepService:
                     pa.pop(i)
                     sl_last -= 1
                 i -= 1
+
+        if len(pa) > 0 :
+            for i in pa :
+                logger.parse("order_parse_array: return    pa is %s",str(i))
 
         return sl_last_initial - sl_last
 
