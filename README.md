@@ -2,10 +2,17 @@ This is a port of Whitakers-words from ada to python.
 The initial ada is taken from https://github.com/mk270/whitakers-words
 around March 15, 2026
 
-The initial py code is create by google gemini.
+The initial py code was created by google gemini.
 
-None of this is tested, but I wanted to the base to from the AI.
+The program creates binary files that are not bit-wise compable with what
+the ADA program produces.  
+Whitespace in output is not the same as in the ADA program.
 
-There are supporting data files which are not added to the repository yet.
 
-Needless to say, this likely doesn't work
+run make
+then create  the python package.
+
+The main program is 
+word.
+
+

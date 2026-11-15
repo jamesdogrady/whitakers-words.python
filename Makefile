@@ -9,7 +9,7 @@ all: data install
 # perfect, but at least Make
 # * updates the output data if the input data changes
 # * builds the generator if it does not exist yet
-PYTHON_DATA_DIR="whitakers_package"/data
+PYTHON_DATA_DIR="src/whitakers_package"/data
 
 DICTFILE.GEN: DICTLINE.GEN 
 	echo g | bin/wakedict $<

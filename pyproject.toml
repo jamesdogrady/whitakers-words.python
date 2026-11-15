@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "whitakers_package"
+version = "0.1.0"
+description = "python port of whitakers words"
+authors = [ 
+	{name = "Jim O'Grady" }
+]
+license = {text = "MIT"}
+readme = "README.md"
+requires-python = ">=3.6"
+
+[tool.setuptools.package-data]
+# Tells the builder to include all .GEN files in data
+"whitakers_package.data" = ["*.GEN"]
+[tool.setuptools.packages.find]
+where = ["src"]
+[project.scripts]
+# Left side: The command the user types in their terminal
+# Right side: The Python module path : The function to execute inside that module
+words = "whitakers_package.commands.words_main:main"
+makedict = "whitakers_package.commands.makedict_main:main"

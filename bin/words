@@ -1,2 +1,4 @@
 #!/bin/bash
+export PYTHONPATH=$(pwd)/src
+echo $PYTHONPATH
 python3 -m whitakers_package.commands.words_main $@

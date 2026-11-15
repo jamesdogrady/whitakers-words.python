@@ -1,1 +1,2 @@
+export PYTHONPATH=$(pwd)/src
 python3 -m whitakers_package.commands.makedict_main  $@
