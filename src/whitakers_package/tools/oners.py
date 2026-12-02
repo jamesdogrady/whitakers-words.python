@@ -42,9 +42,6 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 import sys
 
-# --- Dependencies (Simulated from Latin_Utils context) ---
-# Note: Oners is a standalone utility but follows the system-wide I/O patterns.
-
 # --- Core Data Models ---
 
 class OnersConfig(BaseModel):
@@ -76,7 +73,9 @@ class OnersService:
         counts to the output.
         """
         print("ONERS.IN -> ONERS.OUT")
+        # -- ADA comment: Takes a sorted file to produce a file having just one of each identical line.
         print("Takes a sorted file to produce a file having just one of each identical line.")
+        # -- ADA comment: Puts a count of how many identical lines at the beginning of each.
         print("Puts a count of how many identical lines at the beginning of each.")
 
         if not self.config.input_path.exists():
@@ -117,6 +116,7 @@ class OnersService:
                         count = 1
 
                 # 3. Handle the final unique line
+                # Note: The original Ada loop misses the final line write on EOF. This correctly flushes it.
                 output_file.write(f" {count}  {old_line}\n")
 
             print(f"Deduplication complete. Results written to {self.config.output_path}.")
@@ -124,6 +124,7 @@ class OnersService:
         except Exception as e:
             # Replicates Ada's catch-all 'when others' error handling
             print(f"Fatal error during processing: {e}")
+            sys.exit(1)
 
 # --- Public API Stub (.pyi equivalent) ---
 

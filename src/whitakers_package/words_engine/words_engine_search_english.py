@@ -40,6 +40,9 @@ from __future__ import annotations
 from typing import Final, List, Optional, TextIO, Tuple, TYPE_CHECKING
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
+import logging
+import os
+logger = logging.getLogger(__name__)
 
 # --- Dependencies (Simulated from Project Context) ---
 if TYPE_CHECKING:
@@ -47,7 +50,7 @@ if TYPE_CHECKING:
     from ..dictionary_package import DictionaryEntry, DictionaryKind
     from ..english_support_package import EwdsRecord
 
-from ..inflections_package import PartOfSpeechType, FrequencyType, AgeType
+from ..inflections_package import PartOfSpeechType, FrequencyType, AgeType,VerbKindType
 from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
 from ..latin_utils import StringsPackage
 from .words_engine_english_support_package import EWORD_SIZE, EwdsRecord, NULL_EWDS_RECORD, EnglishSupportService
@@ -94,6 +97,8 @@ class SearchEnglishService:
         #  Bubble sort [Ada equivalence]
         relevant_hits = self.output_array[:self.number_of_hits]
         
+# --  Order by RANK, FREQ, SEMI
+# --                  --PUT_LINE ("HITS    " & INTEGER'IMAGE (HITS));
         # Inner_Loop :    --  Order by RANK, FREQ, SEMI
         # Note: Using Python's sorted() with a key for performance while maintaining logic parity
         relevant_hits.sort(key=lambda x: (-x.rank, x.freq.value, x.semi))
@@ -120,7 +125,15 @@ class SearchEnglishService:
             else:
                 number_to_show = self.number_of_hits
 
-            for i in range(number_to_show):
+            show_rank=False;
+            # output which is within the ranks we can show but not in the first N.
+            # this output can be valid as well for comparision.
+            if "WORDS_TEST" in os.environ and os.environ['WORDS_TEST'] == "YES" :
+                show_rank=True
+            more_to_show=True;
+            i=0;
+            last_ranks = None;
+            while ( more_to_show ) :
                 output.write("\n")
                 
                 # Do_Pause :
@@ -131,6 +144,7 @@ class SearchEnglishService:
                     # Read Latin entry corresponding to English word mapping
                     de = word_package.read_dictionary_entry(DictionaryKind.General, ewds.n)
                 except Exception:
+# --         --  If N not in DICT_FILE
                     continue  #  If N not in DICT_FILE
 
                 # Display Dictionary Form
@@ -145,11 +159,13 @@ class SearchEnglishService:
                 if de.part.pofs == PartOfSpeechType.V:
                     output.write("  ")
                     output.write(f"{de.part.v.con.to_string()}")
-                if de.part.pofs == PartOfSpeechType.V and de.part.v.kind.value >= 1: # Equivalent to Gen..Perfdef
-                    output.write(f"  {de.part.v.kind.name}  ")
+                if de.part.pofs == PartOfSpeechType.V and de.part.v.kind.value >= 3: # Equivalent to Gen..Perfdef
+                    kind_str = WhitEnumIOService.to_string(VerbKindType, de.part.v.kind)
+                    output.write(f"  {kind_str}  ")
 
                 # technical metadata brackets
                 if dev_params.state.words_mdev.get("Show_Dictionary_Codes", False):
+# --               -- FIXME: Why noy Translation_Record_IO.Put ?
                     # FIXME: Why noy Translation_Record_IO.Put ?
                     age_code = WhitEnumIOService.to_string(AgeType, de.tran.age)
                     freq_code = WhitEnumIOService.to_string(FrequencyType, de.tran.freq)
@@ -163,15 +179,32 @@ class SearchEnglishService:
                 if dev_params.state.words_mdev.get("Show_Dictionary_Line", False):
                     output.write(f"({str(ewds.n).strip()})")
 
+                if show_rank:
+                    output.write("RANKS " + str(ewds.rank) + " " + str(ewds.freq) + " " + str(ewds.semi))
                 output.write("\n")
 
                 # TEXT_IO.PUT_LINE ("DUMP_OUTPUT MEAN");
 
                 output.write(f"{de.mean.strip()}\n")
+                i=i+1
+                if  i <number_to_show :
+                    continue;
+                if not show_rank :
+                    more_to_show = False;
+                    continue;
+                if last_ranks == None :
+                    last_ranks = ( ewds.rank, ewds.freq, ewds.semi)
+                ewds = self.output_array[i]
+                if  last_ranks==  (ewds.rank, ewds.freq, ewds.semi) :
+                    continue
+                more_to_show = False;
+
+                    
 
             # TEXT_IO.PUT_LINE ("DUMP_OUTPUT TRIMMED");
             if self.trimmed:
                 output.write("*\n")
+# --      --  On HITS = 0
 
     def search_english(self, input_english_word: str, pofs: PartOfSpeechType = PartOfSpeechType.X, output: Optional[TextIO] = None) -> None:
         """
@@ -180,6 +213,7 @@ class SearchEnglishService:
         input_word = StringsPackage.head(input_english_word.lower(), EWORD_SIZE).lower()
         self.number_of_hits = 0
         
+# --   --  For the moment
         # D_K : constant Dictionary_Kind := General;    --  For the moment
         file_size = self.english_support.get_file_size()
         
@@ -202,9 +236,11 @@ class SearchEnglishService:
                 else:
                     break # exit Binary_Search;
 
+# --      --  Should D_K
             #  Should D_K
             ewds = self.english_support.read_record(j)
             
+# --         --  Not LTU, not u=v
             # String comparison (Direct binary search, not Latin-aware)
             if ewds.w.lower() < input_word:  #  Not LTU, not u=v
                 j1 = j
@@ -216,6 +252,7 @@ class SearchEnglishService:
                 # Range scan for multiple hits
                 # Backward scan
                 for i in range(j, j1 - 1, -1):
+# --            --  Reads and advances index!!
                     rec = self.english_support.read_record(i) #  Reads and advances index!!
                     if rec.w.lower() == input_word:
                         self.load_output_array(rec, pofs)

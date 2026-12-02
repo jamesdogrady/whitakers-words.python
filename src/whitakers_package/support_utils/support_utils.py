@@ -38,6 +38,10 @@
 
 from __future__ import annotations
 
+#   ---------------------------------------------------------------------------
+#   -- Main package of library-like utilities used all over the WORDS.
+#   ---------------------------------------------------------------------------
+
 # --- Migration Service ---
 
 class SupportUtils:

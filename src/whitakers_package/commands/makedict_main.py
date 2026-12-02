@@ -36,7 +36,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-import asyncio
 import sys
 from typing import NoReturn
 
@@ -48,7 +47,7 @@ from ..latin_utils.latin_utils_all_config import config
 from ..support_utils.initialize_logging import initialize_logging
 
 
-async def main() -> NoReturn:
+def main() -> NoReturn:
     """
     Main entry point for the MAKEDICT utility.
     Maps to 'procedure MAKEDICT_MAIN'.
@@ -79,4 +78,4 @@ async def main() -> NoReturn:
 
 if __name__ == "__main__":
     # Standard entry point for the standalone utility
-    asyncio.run(main())
+    main()

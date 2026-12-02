@@ -36,75 +36,154 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-import asyncio
 from typing import Final, Set
 from enum import Enum
 from  ..inflections_package import PartOfSpeechType
 # --- Dependencies (Imported from previously migrated inflections_package) ---
 
-# --- Migration Service ---
-
 class WeedService:
     """
     Expert migration of Ada WEED to Python 3.12+.
-    Filters common English "noise" words (pronouns, supporting verbs) by marking 
-    them with placeholders to assist in dictionary indexing and secondary parsing.
+    Filters common English "noise" words according to exact Ada logic,
+    maintaining fixed-width character parity via backslash replacement.
     """
 
-    # Using Sets for O(1) lookup efficiency, replacing the Ada 'or' chains.
-    # Includes articles, pronouns, and supporting/compounding verbs found in the source.
-    STOP_WORDS: Final[Set[str]] = {
-        # Articles & Common Indicators
-        "a", "an", "the", "The", "no",
-        
-        # Pronouns
-        "she", "her", "hers", "he", "him", "his", "it", "its",
-        "they", "them", "their", "theirs", "we", "us", "our", "ours",
-        "you", "your", "yours", "I", "me", "my", "mine",
-        "who", "whose", "whom", "which", "what", "that", "those",
-        "this", "these", "some", "any", "all", "every", "each",
-        
-        # Numbers (Active in source)
-        "one", "two", "three", "four", "five", "six",
-        
-        # Compounding & Supporting Verbs
-        "have", "has", "had", "was", "be", "become", 
-        "can", "do", "may", "must", "let", "is", "been", "begin"
+    # --  Conjunctions
+    _CONJUNCTIONS: Final[Set[str]] = {
+        "and", "or", "but", "if"
+    }
+
+    # --  Prepositions
+    _PREPOSITIONS: Final[Set[str]] = {
+        "of", "to", "in", "into", "with", "w", "without", "for", "per",
+        "on", "upon", "by", "from", "between", "at", "towards", "under",
+        "before", "against", "around", "through", "after", "like",
+        "similar", "than", "as"
+    }
+
+    # --  General nouns
+    _NOUNS_1: Final[Set[str]] = {
+        "person", "man", "men", "woman", "member", "species", "instrument",
+        "word", "words", "parts", "title", "office", "thing", "day", "land",
+        "plant", "plants", "tree", "fish", "stone", "stones", "gem",
+        "vessel", "pieces", "animal", "bird", "measure", "inhabitant",
+        "place", "tribe", "group", "official", "things", "something", "law"
+    }
+
+    # --  Common nouns (Note: No Pofs check in original Ada logic)
+    _NOUNS_2: Final[Set[str]] = {
+        "something", "quality", "heap", "amount", "money", "part", "front",
+        "preparation", "purpose", "bit", "way", "maker", "material",
+        "action", "act", "form", "point", "right", "order", "area", "rest",
+        "cover", "Rome", "rome", "praenomen", "gens", "offering", "note",
+        "water", "ear", "end", "ritual", "rite", "hair", "time",
+        "charactistic", "building", "sea", "ship"
+    }
+
+    # -- Adjectives
+    _ADJECTIVES_1: Final[Set[str]] = {
+        "some", "several", "another", "male", "legal", "female", "official",
+        "no", "wild", "dark", "sacred", "Roman", "roman", "precious",
+        "short", "long", "low", "young", "old", "large", "light", "round",
+        "high", "near", "little", "small"
+    }
+
+    # -- More Adjectives (includes: --  great-great uncle)
+    _ADJECTIVES_2: Final[Set[str]] = {
+        "more", "military", "many", "suitable", "hot", "used", "joint",
+        "proper", "great", "full", "sexual", "public", "white", "secret",
+        "hard", "good", "fine", "common"
+    }
+
+    # -- Adverbs (pure)
+    _ADVERBS: Final[Set[str]] = {
+        "up", "out", "over", "down", "back", "forth", "foward", "about",
+        "together", "off", "much", "throughly", "closly", "well", "very",
+        "not", "too", "also", "when", "where", "then", "there", "so"
+    }
+
+    # --  Pronouns and indefinites
+    _PRONOUNS: Final[Set[str]] = {
+        "one", "ones", "he", "any", "anyone", "anything", "each", "every",
+        "other", "you", "who", "whatever", "oneself", "self", "all", "it",
+        "this", "she", "such", "what", "which", "that", "same"
+    }
+
+    # --  Posessives (Note: No Pofs check in original Ada logic)
+    _POSSESSIVES: Final[Set[str]] = {
+        "kind", "manner", "variety", "its", "own", "his", "ones", "one's",
+        "pertaining", "belonging", "containing", "consisting", "relating",
+        "resembling", "abounding", "concerned", "producing", "connected",
+        "made", "used", "having"
+    }
+
+    # --  Verbs (includes: --      !!)
+    _VERBS: Final[Set[str]] = {
+        "take", "make", "go", "bring", "cut", "Put", "set", "grow", "give",
+        "cause", "turn", "fall", "hold", "keep", "construct", "throw",
+        "lay", "remove", "produce", "use", "order", "provide", "being",
+        "making", "lacking"
+    }
+
+    # --  Compounding verbs / Supporting verbs
+    _AUX_VERBS: Final[Set[str]] = {
+        "have", "has", "had", "was", "be", "become", "can", "do", "may",
+        "must", "let", "is", "been", "begin"
     }
 
     @staticmethod
-    def weed( word: str, pofs: PartOfSpeechType) -> str:
-        """
-        Implementation of procedure WEED.
-        If a word matches the "noise" criteria, it is replaced by backslashes 
-        to maintain string length and record alignment.
+    def weed(word: str, pofs: PartOfSpeechType) -> str:
+        # --  In contrast to the Latin phase where the prioritization takes
+        # --  is at runtime for the English most of the work is done
+        # --  beforehand both the setting of a priority class for each
+        # --  entry in the scan of DICTLINE and the WEEDing/TRIMming done
+        # --  herein
         
-        Args:
-            word: The English word to evaluate.
-            pofs: The part of speech context (currently preserved for logic parity).
-            
-        Returns:
-            The original word or a backslash placeholder of the same length.
-        """
-        #
-        w = word.strip()
+        # --  There may not be much reason to WEED
+        # --  If there are a hundred "the", does it matter. No one should
+        # --  Input "the". But it is a matter of logic and secondary effects
+        # --  (special on "the")
         kill = False
 
-        if w in WeedService.STOP_WORDS:
+        if pofs != PartOfSpeechType.CONJ and \
+           word in WeedService._CONJUNCTIONS:
             kill = True
-        
-        # Logic: if KILL then for I in W'RANGE loop W(I) := '\'; end loop;
-        # Pythonic implementation preserves character count for fixed-width records.
+
+        if pofs != PartOfSpeechType.PREP and \
+           word in WeedService._PREPOSITIONS:
+            kill = True
+
+        if pofs != PartOfSpeechType.N and word in WeedService._NOUNS_1:
+            kill = True
+
+        if word in WeedService._NOUNS_2:
+            kill = True
+
+        if pofs != PartOfSpeechType.ADJ and \
+           word in WeedService._ADJECTIVES_1:
+            kill = True
+
+        if pofs != PartOfSpeechType.ADJ and \
+           word in WeedService._ADJECTIVES_2:
+            kill = True
+
+        if pofs != PartOfSpeechType.ADV and word in WeedService._ADVERBS:
+            kill = True
+
+        if pofs not in (PartOfSpeechType.PRON, PartOfSpeechType.PACK) and \
+           word in WeedService._PRONOUNS:
+            kill = True
+
+        if word in WeedService._POSSESSIVES:
+            kill = True
+
+        if pofs != PartOfSpeechType.V and word in WeedService._VERBS:
+            kill = True
+
+        if word in WeedService._AUX_VERBS:
+            kill = True
+
         if kill:
             return "\\" * len(word)
-        
+
         return word
-
-# --- Public API Stubs (.pyi equivalent) ---
-
-"""
-from .inflections_package import PartOfSpeechType
-
-class WeedService:
-    def weed( word: str, pofs: PartOfSpeechType) -> str: ...
-"""

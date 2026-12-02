@@ -37,16 +37,20 @@
 # THE SOFTWARE.
 
 from __future__ import annotations
-from enum import Enum, auto
 from typing import Final, Optional, TextIO, BinaryIO
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
+import sys
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.strings_package import StringsPackage
-from .latin_utils.inflections_package import DictionaryEntry, NullDictionaryEntry
-from .latin_utils.latin_file_names import Dict_File_Name, Dict_Line_Name
-from .latin_utils.dictionary_package import DictionaryEntryIOService
+from ..latin_utils.latin_utils_latin_file_name import LATIN_FILE_NAMES
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import (
+    DictionaryEntry, NullDictionaryEntry, DictionaryEntryIOService
+)
+from ..dictionary_package.latin_utils_dictionary_package import (
+    DictionaryKind, DictionaryPackageService
+)
+from ..words_engine.words_engine_word_package import WordPackageService
 
 # --- Exceptions ---
 
@@ -57,20 +61,6 @@ class LinefileError(Exception):
 class InvalidDictionaryKindError(LinefileError):
     """Raised when the user provides an unsupported dictionary identifier."""
     pass
-
-# --- Core Data Models ---
-
-class DictionaryKind(Enum):
-    """
-    Expert migration of Dictionary_Kind.
-    Defines the types of dictionary files processed by Whitaker's engine.
-    """
-    GENERAL = auto()
-    SPECIAL = auto()
-
-    def extension(self) -> str:
-        """Parity with the legacy Ext(D_K) function."""
-        return "GEN" if self == DictionaryKind.General else "SPE"
 
 # --- Migration Service ---
 
@@ -89,7 +79,9 @@ class LinefileService:
         Implementation of the interactive dictionary selection logic.
         """
         print("Takes a DICTFILE.D_K and produces a DICTLINE.D_K")
-        prompt = "What dictionary to convert, GENERAL or SPECIAL (Reply G or S) => "
+        
+        # -- ADA comment: Put ("What dictionary to convert, GENERAL or SPECIAL  (Reply G or S) =>");
+        prompt = "What dictionary to convert, GENERAL or SPECIAL  (Reply G or S) => "
         
         try:
             line = input(prompt).strip().upper()
@@ -103,7 +95,7 @@ class LinefileService:
                     return DictionaryKind.Special
                 case _:
                     print("No such dictionary")
-                    # Replicates 'raise Text_IO.Data_Error'
+                    # -- ADA comment: raise Text_IO.Data_Error;
                     raise InvalidDictionaryKindError("User entered invalid dictionary identifier")
         except EOFError:
             raise LinefileError("Input stream closed unexpectedly")
@@ -119,10 +111,13 @@ class LinefileService:
             return
 
         # 2. File Path Resolution
-        # ADA: Dict_File_Name & '.' & Ext (D_K)
-        input_filename = f"{Dict_File_Name}.{self.d_k.extension()}"
-        # ADA: Dict_Line_Name & '.' & Ext (D_K)
-        output_filename = f"{Dict_Line_Name}.{self.d_k.extension()}"
+        ext = DictionaryPackageService.EXTENSIONS[self.d_k].strip()
+        
+        # -- ADA comment: Open (Dictfile, In_File, Dict_File_Name & '.' & Ext (D_K));
+        input_filename = f"{LATIN_FILE_NAMES.dict_file_name}.{ext}"
+        
+        # -- ADA comment: Create (Output, Out_File, "DICT_NEW." & Ext (D_K));
+        output_filename = f"DICT_NEW.{ext}"
 
         try:
             # 3. Stream Processing Loop
@@ -130,14 +125,17 @@ class LinefileService:
             with open(input_filename, "rb") as dictfile, open(output_filename, "w", encoding="ascii") as output:
                 while True:
                     # Logic: Read binary Dictionary_Entry record using Direct_IO parity
-                    self.de = DictionaryEntryIOService.read_entry(dictfile)
-                    if self.de is None:  # Replicates 'while not End_Of_File'
+                    # -- ADA comment: Read (Dictfile, De);
+                    raw_bytes = dictfile.read(WordPackageService.DICT_RECORD_SIZE)
+                    if not raw_bytes:  # Replicates 'while not End_Of_File'
                         break
                     
+                    self.de, _ = DictionaryEntryIOService.from_bytes(raw_bytes)
+                    
                     # Logic: Format and Put to DICTLINE (Text Output)
-                    DictionaryEntryIOService.put_to_file(output, self.de)
-                    # Replicates 'New_Line (Output)'
-                    output.write("\n")
+                    # -- ADA comment: Put (Output, De);
+                    # -- ADA comment: Text_IO.New_Line (Output);
+                    output.write(DictionaryEntryIOService.put_to_string(self.de) + "\n")
                     
             print(f"Conversion complete: {output_filename}")
 

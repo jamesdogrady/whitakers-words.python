@@ -175,13 +175,10 @@ class WordSupportPackage:
     @staticmethod
     def num_sort_from_key(key: StemKeyType) -> NumeralSortType:
         if key == 1:
-            logger.parse("num_sort_from_key returns %s", NumeralSortType.Card)
             return NumeralSortType.Card
         elif key == 2:
-            logger.parse("num_sort_from_key returns %s", NumeralSortType.Ord)
             return NumeralSortType.Ord
         elif key == 3:
-            logger.parse("num_sort_from_key %s", NumeralSortType.Dist)
             return NumeralSortType.Dist
         elif key == 4:
             return NumeralSortType.Adverb
@@ -194,11 +191,13 @@ class WordSupportPackage:
         d_k: DictionaryKind = DictionaryKind.General,
     ) -> int:
         wd = input_word.strip()
+#  --  String may not start at 1
         if not wd:
             return 0
         if d_k == DictionaryKind.Local:
             return self.ddlf.get((wd[0], "a", d_k), 0)
         elif len(wd) < 2:
+#  --  BDLF (WD (WD'FIRST), ' ', D_K);
             return 0
         else:
             return self.ddlf.get((wd[0], wd[1], d_k), 0)
@@ -209,11 +208,13 @@ class WordSupportPackage:
         d_k: DictionaryKind = DictionaryKind.General,
     ) -> int:
         wd = input_word.strip()
+#  --  remember the String may not start at 1
         if not wd:
             return 0
         if d_k == DictionaryKind.Local:
             return self.ddll.get((wd[0], "a", d_k), 0)
         elif len(wd) < 2:
+#  --  BDLL (WD (WD'FIRST), ' ', D_K);
             return 0
         else:
             return self.ddll.get((wd[0], wd[1], d_k), 0)
@@ -226,6 +227,7 @@ class WordSupportPackage:
         }
         ext = ext_map.get(d_k, "GEN")
         file_path = config.path(f"INDXFILE.{ext}")
+#  --"INDXFILE." & EXT (D_K)); --  $$$$$$$$$$$$
 
         Preface.put_line(f"{d_k.name} Dictionary loading")
 
@@ -286,6 +288,7 @@ class WordSupportPackage:
             Preface.put_line("--  ")
             if not getattr(config, "suppress_preface", False):
                 Preface.put_line(f"{number_of_non_blank_stems:6d}")
+#  --  Kludge for when TEXT_IO.COUNT too small
             Preface.put_line(" stems")
             Preface.set_col(55)
             Preface.put_line("--  Loaded correctly")
@@ -298,6 +301,7 @@ class WordSupportPackage:
         record_size = DictionaryStemIOService.DICT_STEM_BINARY_WIDTH
 
         # 1. Load blank stems from General dictionary
+#  --  The blanks are on the GENERAL dictionary
         d_k_gen = DictionaryKind.General
         gen_path = config.path("STEMFILE.GEN")
         logger.info("load_bld_from_disk:  Reading %s",gen_path)
@@ -319,7 +323,6 @@ class WordSupportPackage:
                                 k += 1
                                 if k < len(self.bdl):
                                     self.bdl[k] = ds
-                                    logger.info("Load_bdl:  %d %s",k,DictionaryStemIOService.to_string(ds))
                 except Exception:
                     Preface.put_line(
                         f"LOADING BDL FROM DISK had ERROR on {gen_path}"
@@ -327,6 +330,7 @@ class WordSupportPackage:
                     Preface.put_line("There will be no blank stems loaded")
 
         # 2. Load single letter stems ('a' .. 'z') across available dictionary files
+#  --  Now load the stems of just one letter
         ext_map = {
             DictionaryKind.General: "GEN",
             DictionaryKind.Special: "SPE",
@@ -359,7 +363,6 @@ class WordSupportPackage:
                                     k += 1
                                     if k < len(self.bdl):
                                         self.bdl[k] = ds
-                                        logger.info("Load_bdl:  %d %s",k,DictionaryStemIOService.to_string(ds))
             except Exception:
                 logger.parse("Exception in load_bld_from_disk")
                 traceback.print_exc()

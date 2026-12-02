@@ -44,12 +44,15 @@ from dataclasses import dataclass
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from ..inflections_package import (
-    DictionaryEntry,
     MAX_STEM_SIZE,
     MAX_MEANING_SIZE,
-    NullDictionaryEntry
 )
-from ..support_utils import LineStuffService
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import (
+    DictionaryEntry,
+    DictionaryEntryIOService,
+    NullDictionaryEntry,
+)
+from ..support_utils.support_utils_line_stuff import LineStuffService
 
 # --- Core Data Models ---
 
@@ -73,6 +76,11 @@ class DiffDictService:
     alphabetically sorted DICTLINE files to identify changes in stems, 
     parts, flags, and meanings.
     """
+    # -- ADA comment: Two DICTLINEs can then be compared and corrections made
+    # -- ADA comment: A second run with the corrections gives a benchmark
+    # -- ADA comment: Another exercise some time later produces another difference file
+    # -- ADA comment: The two difference files are then DIFFed giving the changes
+    # -- ADA comment: made over time
 
     def __init__(self, output_path: str = "DIFFDICT.OUT"):
         self.output_path = Path(output_path)
@@ -83,6 +91,7 @@ class DiffDictService:
         Performs field-by-field comparison of two entries.
         Checks STEMS, PART, FLAGS, and MEAN.
         """
+        # -- ADA comment: Compared for STEMS, PART, FLAGs, (||), MEAN
         diffs = []
 
         # 1. Compare Stems
@@ -104,21 +113,49 @@ class DiffDictService:
 
         return diffs
 
+    def _parse_line_to_entry(self, s: str) -> DictionaryEntry:
+        """
+        Internal helper mimicking the 'Form_De' local procedure.
+        Extracts stems and metadata using Whitaker's fixed-width column logic.
+        """
+        de, _ = DictionaryEntryIOService.get_from_string(s)
+        return de
+
+    def _load_entries(self, file_path: str) -> List[DictionaryEntry]:
+        """
+        Reads a DICTLINE file and parses each non-blank line into a DictionaryEntry.
+        """
+        path = Path(file_path)
+        if not path.exists():
+            raise FileNotFoundError(f"Error: {path} not found.")
+
+        entries: List[DictionaryEntry] = []
+        with open(path, "r") as input_file:
+            for line_idx, line in enumerate(input_file, 1):
+                if not line.strip():
+                    continue
+                raw_line = line.rstrip('\n').ljust(400)
+                try:
+                    de = self._parse_line_to_entry(raw_line)
+                    entries.append(de)
+                except Exception as e:
+                    print("Exception")
+                    print(raw_line.strip())
+                    print(line_idx)
+                    print(f"{e}")
+        return entries
+
     def generate_diff(self, file1_path: str, file2_path: str) -> None:
         """
         Implementation of the main Diffdict logic.
         Reads two sorted DICTLINEs into memory and generates a change report.
         """
-        # Note: Ada logic assumes sorted files for parallel iteration.
-        
-        # Using memory arrays as specified: "Read into memory arrays".
-        entries1: List[DictionaryEntry] = []
-        entries2: List[DictionaryEntry] = []
-
-        # Simulated loading logic based on previously migrated line_stuff
-        # In a real run, these would be populated via LineStuffService.load_dictionary
-        
+        # -- ADA comment: Two DICTLINEs, sorted the same way
+        # -- ADA comment: Read into memory arrays (because we have so much memory)
         try:
+            entries1: List[DictionaryEntry] = self._load_entries(file1_path)
+            entries2: List[DictionaryEntry] = self._load_entries(file2_path)
+
             with open(self.output_path, "w") as out:
                 out.write(f"DIFFDICT REPORT: {file1_path} vs {file2_path}\n")
                 out.write("=" * 60 + "\n\n")
@@ -132,6 +169,8 @@ class DiffDictService:
                     e2 = entries2[i] if i < len(entries2) else NullDictionaryEntry
 
                     if e1 != e2:
+                        # -- ADA comment: The difference generated and written to output file
+                        # -- ADA comment: Color coded, if possible
                         differences = self.compare_entries(e1, e2, line_num)
                         
                         # Writing differences to output file
@@ -145,14 +184,14 @@ class DiffDictService:
         except Exception as e:
             print(f"Fatal error during dictionary comparison: {e}")
 
-# --- Public API Stub (.pyi equivalent) ---
+# --- Execution ---
 
-"""
-from typing import List
-from .inflections_package import DictionaryEntry
-
-class DiffDictService:
-    def __init__(self, output_path: str = "DIFFDICT.OUT"): ...
-    def compare_entries(self, e1: DictionaryEntry, e2: DictionaryEntry, line: int) -> List[EntryDifference]: ...
-    def generate_diff(self, file1_path: str, file2_path: str) -> None: ...
-"""
+if __name__ == "__main__":
+    import sys
+    
+    # Simple CLI argument handling for the executable
+    if len(sys.argv) < 3:
+        print("Usage: python diffdict.py <file1_path> <file2_path>")
+    else:
+        service = DiffDictService()
+        service.generate_diff(sys.argv[1], sys.argv[2])

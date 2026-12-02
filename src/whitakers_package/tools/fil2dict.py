@@ -43,9 +43,11 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils  import StringsPackage
-from .latin_utils import Dict_File_Name, Dict_Line_Name
-ffrom ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import NullDictionaryEntry ,DictionaryEntry,DictionaryEntryIOService
+# --- Dependencies (Imported from previously migrated modules) ---
+from ..latin_utils.latin_utils_latin_file_name import LATIN_FILE_NAMES
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import NullDictionaryEntry, DictionaryEntry, DictionaryEntryIOService
+from ..dictionary_package.latin_utils_dictionary_package import DictionaryKind, DictionaryPackageService
+from ..words_engine.words_engine_word_package import WordPackageService
 
 # --- Exceptions ---
 
@@ -57,27 +59,12 @@ class InvalidDictionaryKindError(Fil2DictError):
     """Raised when the user provides an unsupported dictionary identifier."""
     pass
 
-# --- Core Data Models ---
-
-class DictionaryKind(Enum):
-    """
-    Expert migration of Dictionary_Kind.
-    Defines the types of dictionary files processed by Whitaker's engine #[cite: 5313-5314, 5318-5319].
-    """
-    XXX = auto()
-    GENERAL = auto()
-    SPECIAL = auto()
-
-    def extension(self) -> str:
-        """Parity with the legacy Ext(D_K) function."""
-        return "GEN" if self == DictionaryKind.General else "SPE"
-
 # --- Migration Service ---
 
 class Fil2DictService:
     """
     Expert migration of the Fil2dict Ada procedure to Python 3.12+.
-    Reconstructs a DICTLINE (text format) from a binary DICTFILE #[cite: 5314-5323].
+    Reconstructs a DICTLINE (text format) from a binary DICTFILE.
     """
 
     def __init__(self):
@@ -86,10 +73,12 @@ class Fil2DictService:
 
     def get_user_choice(self) -> DictionaryKind:
         """
-        Implementation of the interactive dictionary selection logic #[cite: 5317-5320].
+        Implementation of the interactive dictionary selection logic.
         """
         print("Takes a DICTFILE.D_K and reconstructs the DICTLINE.D_K it came from")
-        prompt = "What dictionary to list, GENERAL or SPECIAL (Reply G or S) => "
+        
+        # -- ADA comment: Put ("What dictionary to list, GENERAL or SPECIAL  (Reply G or S) =>");
+        prompt = "What dictionary to list, GENERAL or SPECIAL  (Reply G or S) =>"
         
         try:
             line = input(prompt).strip().upper()
@@ -109,7 +98,7 @@ class Fil2DictService:
 
     def run(self) -> None:
         """
-        Main execution loop for binary-to-text reconstruction #[cite: 5321-5322].
+        Main execution loop for binary-to-text reconstruction.
         """
         # 1. Selection logic
         self.d_k = self.get_user_choice()
@@ -117,10 +106,13 @@ class Fil2DictService:
             return
 
         # 2. File Path Resolution 
-        # ADA: Dict_File_Name & '.' & Ext (D_K)
-        input_filename = f"{Dict_File_Name}.{self.d_k.extension()}"
-        # ADA: Dict_Line_Name & ".NEW"
-        output_filename = f"{Dict_Line_Name}.NEW"
+        ext = DictionaryPackageService.EXTENSIONS[self.d_k].strip()
+        
+        # -- ADA comment: Dict_IO.Open (Dictfile, In_File, Dict_File_Name & '.' & Ext (D_K));
+        input_filename = f"{LATIN_FILE_NAMES.dict_file_name}.{ext}"
+        
+        # -- ADA comment: Create (Dictline, Out_File, Dict_Line_Name & ".NEW");
+        output_filename = f"{LATIN_FILE_NAMES.dict_line_name}.NEW"
 
         try:
             # 3. Stream Processing Loop 
@@ -128,12 +120,15 @@ class Fil2DictService:
             with open(input_filename, "rb") as dictfile, open(output_filename, "w", encoding="ascii") as dictline:
                 while True:
                     # Logic: Read binary Dictionary_Entry record 
-                    self.de = DictionaryEntryIOService.read_entry(dictfile)
-                    if self.de is None:  # Replicates 'while not End_Of_File'
+                    # Assuming DICT_RECORD_SIZE is the fixed binary width of a DictionaryEntry
+                    raw_bytes = dictfile.read(WordPackageService.DICT_RECORD_SIZE)
+                    if not raw_bytes:  # Replicates 'while not End_Of_File (Dictfile)'
                         break
                     
+                    self.de, _ = DictionaryEntryIOService.from_bytes(raw_bytes)
+                    
                     # Logic: Format and Put to DICTLINE (Text Output) 
-                    DictionaryEntryIOService.put_to_file(dictline, self.de)
+                    dictline.write(DictionaryEntryIOService.put_to_string(self.de) + "\n")
                     
             print(f"Reconstruction complete: {output_filename}")
 
@@ -141,14 +136,6 @@ class Fil2DictService:
             raise Fil2DictError(f"Required file {input_filename} not found in path")
         except Exception as e:
             raise Fil2DictError(f"Fatal error during dictionary reconstruction: {e}")
-
-# --- Public API Stub (.pyi equivalent) ---
-
-"""
-class Fil2DictService:
-    def get_user_choice(self) -> DictionaryKind: ...
-    def run(self) -> None: ...
-"""
 
 # --- Execution Entry Point ---
 

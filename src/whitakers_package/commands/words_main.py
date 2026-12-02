@@ -36,7 +36,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-import asyncio
 import sys
 from typing import List, NoReturn
 import logging
@@ -210,14 +209,13 @@ class WordsMainService:
 
 # --- Public API / Entry Point ---
 
-async def main():
+def main():
     """Execution entry point for the standalone WORDS application."""
     initialize_logging()
     service = WordsMainService(sys.argv)
-    logger.parse("HELLO")
     
     # Default to USER_VERSION as per original procedure spec
-    await service.run(ConfigurationType.User_Version)
+    service.run(ConfigurationType.User_Version)
 
 def tracefunc(frame, event, arg, indent=[0]):
     if event == "call":
@@ -231,7 +229,7 @@ def tracefunc(frame, event, arg, indent=[0]):
 if __name__ == "__main__":
 #    sys.setprofile(tracefunc)
     try:
-        asyncio.run(main())
+        main()
     except KeyboardInterrupt:
         # Graceful exit for interactive users
         sys.exit(0)

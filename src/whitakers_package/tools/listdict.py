@@ -51,6 +51,39 @@ from ..dictionary_package import (
             AreaType,GeoType,SourceType,PartEntry
 )
 from ..latin_utils import StringsPackage
+# PYTHON PORT:
+# WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# Copyright William A. Whitaker (1936-2010)
+#
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+
+from __future__ import annotations
+from typing import Final, Tuple
+from pathlib import Path
+import sys
+
+# --- Dependencies (Imported from previously migrated modules) ---
+from ..inflections_package.latin_utils_inflections_package import (
+    AgeType, FrequencyType, MAX_STEM_SIZE, MAX_MEANING_SIZE
+)
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import (
+    DictionaryEntry
+)
+from ..dictionary_package.latin_utils_dictionary_package import (
+    AreaType, GeoType, SourceType
+)
+from ..latin_utils.latin_utils_strings_package import StringsPackage
 
 # --- Constants ---
 
@@ -85,8 +118,9 @@ class ListDictService:
             print(f"Error: {self.input_path} not found.")
             return
 
-        print("LISTDICT.IN -> LISTDICT.OUT")
-        print("Producing human-readable 3-line dictionary list...")
+        # Restoring exact Ada console feedback
+        print("LISTDICT takes a WORDS LISTDICT.IN in LIN (WORDS DICTLINE) form and ")
+        print("    produces LISTDICT.OUT in ED (3 line) form")
 
         try:
             with open(self.input_path, "r", encoding="ascii") as input_file, \
@@ -95,9 +129,9 @@ class ListDictService:
                 for line in input_file:
                     self.line_count += 1
                     
-                    # Logic: Rejecting blank lines
                     if not line.strip():
                         continue
+                    # -- ADA comment: Rejecting blank lines
 
                     # Pad line for stable indexing
                     s = line.rstrip('\n').ljust(400)
@@ -108,17 +142,19 @@ class ListDictService:
 
                         # 2. Write Output - Line 1: Stems
                         # Replicates: Put_Line (Output, S (Start_Stem_1 .. Start_Part - 1));
-                        output_file.write(f"{s[START_STEM_1:START_PART].strip()}\n")
+                        # (Does not strip, preserving spacing to match Ada exactly)
+                        output_file.write(f"{s[START_STEM_1:START_PART]}\n")
 
                         # 3. Write Output - Line 2: Part and Metadata Flags
                         # Replicates: Put (Output, S (Start_Part .. Start_Tran - 1)); Put (Output, "      ");
                         output_file.write(f"{s[START_PART:START_TRAN]}      ")
                         
-                        # Replicates flag serialization
+                        # Replicates: Put (Output, De.Tran.Age); Put (Output, " "); ...
+                        # Employs .name to retrieve the string value matching Ada's Enumeration image
                         tran = de.tran
                         output_file.write(
-                            f"{tran.age.value} {tran.area.value} {tran.geo.value} "
-                            f"{tran.freq.value} {tran.source.value}\n"
+                            f"{tran.age.name} {tran.area.name} {tran.geo.name} "
+                            f"{tran.freq.name} {tran.source.name}\n"
                         )
 
                         # 4. Write Output - Line 3: Meaning
@@ -126,16 +162,21 @@ class ListDictService:
                         output_file.write(f"{de.mean.strip()}\n")
 
                     except Exception as e:
-                        # Replicates 'exception when others' in Form_De block
-                        print(f"Exception on line {self.line_count}")
-                        output_file.write(f"Exception on line {self.line_count}: {e}\n")
-                        output_file.write(f"{s[:100].strip()}\n")
-            #  --  Rejecting blank lines
+                        # -- ADA comment: when others => Put_Line ("Exception"); Put_Line (S (1 .. Last));
+                        # -- ADA comment: Ada.Integer_Text_IO.Put (Integer (J)); New_Line; Put (De); New_Line; raise;
+                        print("Exception")
+                        print(s.strip())
+                        print(self.line_count)
+                        raise
 
-            print(f"Processing complete: {self.line_count} lines analyzed.")
+                    # -- ADA comment: Rejecting blank lines
 
         except Exception as e:
-            print(f"Fatal error during dictionary listing: {e}")
+            # -- ADA comment: when Text_IO.Data_Error  => null;
+            # -- ADA comment: when others => Put_Line (S (1 .. Last)); Ada.Integer_Text_IO.Put (Integer (J)); New_Line; Close (Output);
+            if 's' in locals():
+                print(s.strip())
+            print(self.line_count)
 
     def _parse_line_to_entry(self, s: str) -> Tuple[DictionaryEntry, int]:
         """
@@ -143,41 +184,9 @@ class ListDictService:
         Extracts entry components using Whitaker's fixed-width logic.
         """
         de = DictionaryEntry()
+        de,c = DictionaryEntryIOService.get_from_string(str)
 
-        # Extract 4 stems
-        de.stems[0] = s[START_STEM_1 : START_STEM_1 + MAX_STEM_SIZE]
-        de.stems[1] = s[START_STEM_2 : START_STEM_2 + MAX_STEM_SIZE]
-        de.stems[2] = s[START_STEM_3 : START_STEM_3 + MAX_STEM_SIZE]
-        de.stems[3] = s[START_STEM_4 : START_STEM_4 + MAX_STEM_SIZE]
-
-        # Extract Part, Age, Area, etc. using sequential offset tracking
-        # logic: Get (S (L + 1 .. Last), De.Tran.Age, L);
-        
-        # In this migration, we simulate the sequential IO by splitting 
-        # the remaining metadata string block.
-        remaining = s[START_PART:].strip()
-        parts = remaining.split()
-        
-        # Whitaker's metadata flags are typically single characters 
-        # grouped in the second block after the POS string
-        if len(parts) >= 2:
-            flags = parts[1]
-            if len(flags) >= 5:
-                de.tran.age = AgeType(flags[0])
-                de.tran.area = AreaType(flags[1])
-                de.tran.geo = GeoType(flags[2])
-                de.tran.freq = FrequencyType(flags[3])
-                de.tran.source = SourceType(flags[4])
-
-        # Meaning extraction
-        # Replicates: De.Mean := Head (S (L + 2 .. Last), Max_Meaning_Size);
-        # Typically meaning starts after the flags block (~col 111).
-        #  --  Note that this allows initial blanks
-        #  --  L+2 skips over the SPACER, required because this is STRING,
-        #  --    not ENUM
-        de.mean = StringsPackage.head(s[110:].strip(), MAX_MEANING_SIZE)
-
-        return de, 110
+        return de,c
 
 # --- Public API Stub (.pyi equivalent) ---
 
@@ -192,3 +201,4 @@ class ListDictService:
 if __name__ == "__main__":
     service = ListDictService()
     service.run()
+#[cite: 12]

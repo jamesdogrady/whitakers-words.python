@@ -36,7 +36,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-import asyncio
 import sys
 from pathlib import Path
 from typing import Final, Optional
@@ -71,7 +70,7 @@ class MakeEFileService:
         self.input_name: Final[str] = "EWDSLIST.GEN"  # #[cite: 46]
         self.output_name: Final[str] = "EWDSFILE.GEN"  # #[cite: 46]
 
-    async def run_conversion(self) -> None:
+    def run_conversion(self) -> None:
         """
         Main execution logic for the MAKEEFIL procedure.
         Implements the duplicate elimination and priority selection loop.
@@ -83,11 +82,11 @@ class MakeEFileService:
             input_path = self.config.get_path(self.input_name)  # #[cite: 46]
             
             # Open files: Input text list and Output binary direct-access file #[cite: 46]
-            async with self.support_service.open_ewds_list(input_path) as ewds_list, \
-                       open(self.output_name,"wb") as ewds_file:
+            with self.support_service.open_ewds_list(input_path) as ewds_list, \
+                 open(self.output_name,"wb") as ewds_file:
                 
                 # Main iteration loop #[cite: 47]
-                async for new_ewds in ewds_list.stream_records():
+                for new_ewds in ewds_list.stream_records():
                     # Initial record handling
                     if ewds is None:
                         ewds = new_ewds
@@ -111,13 +110,13 @@ class MakeEFileService:
                         # #[cite: 53]
                     else:
                         # Write the unique/winning record to binary file #[cite: 53]
-                        await ewds_file.write(EwdsRecordIOService.to_bytes(ewds))
+                        ewds_file.write(EwdsRecordIOService.to_bytes(ewds))
                         self.number_of_ewords += 1  # #[cite: 54]
                         ewds = new_ewds
                 
                 # Write final buffered record #[cite: 54]
                 if ewds:
-                    await ewds_file.write(ewds)
+                    ewds_file.write(EwdsRecordIOService.to_bytes(ewds))
                     self.number_of_ewords += 1
 
             print(f"\nNUMBER_OF_EWORDS = {self.number_of_ewords}")  # #[cite: 55]
@@ -130,10 +129,10 @@ class MakeEFileService:
 
 # --- Public API Stubs ---
 
-async def main():
+def main():
     initialize_logging()
     service = MakeEFileService()
-    await service.run_conversion()
+    service.run_conversion()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

@@ -40,7 +40,8 @@ import pytest
 import subprocess
 
 # Path to the executable you are testing
-EXECUTABLE = "bin/words"
+# we don't set the path here so we know we are using the officially installed executable which may vary by setup.
+EXECUTABLE = "words"
 
 # Test data: list of tuples containing (argument, expected_output_substring)
 TEST_CASES = [
@@ -59,8 +60,7 @@ TEST_CASES = [
 
 def generate_test_cases()  :
     test_cases =[]
-    #f1=open("whitakers_package/tests/latin_parse.txt","r")
-    f1=open("whitakers_package/tests/results.txt","r")
+    f1=open("tests/results.txt","r")
     in_output=False;
     out_lines=[]
     opt_line=""
@@ -153,7 +153,6 @@ def compare_output(request,word,expected,actual) :
         request.node.match_type="asterisk"
         ret_code=True;
 
-    print(results)
     assert ret_code
 
 

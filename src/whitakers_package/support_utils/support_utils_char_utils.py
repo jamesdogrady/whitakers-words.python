@@ -59,16 +59,21 @@ StemKeyType: TypeAlias = Annotated[int, Field(ge=0, le=9)] #[cite: 2349, 2602]
 class CharUtils:
     """Expert migration of Support_Utils.Char_Utils #[cite: 3453-3458, 3471-3476]."""
     
+#   ---------------------------------------------------------------------------
+#   -- Is C one of: " ,-;:.([{<)]}>"
     @staticmethod
     def is_punctuation(c: str) -> bool:
         """Checks if character is one of the defined punctuation marks #[cite: 3482-3484]."""
         return c in " ,-;:.([{<)]}>"
 
+#   -- Is C alphabetic, or '.' or '-' ?
     @staticmethod
     def is_alpha_etc(c: str) -> bool:
         """Checks if character is alphabetic or '.', '-' #[cite: 3485-3486]."""
         return c.isalpha() or c in "-."
 
+#   -- Converts V -> U, v -> u, J -> I, j -> i. Used in few select places.
+#   -- Doesn't change character when it is not V/v or J/j.
     @staticmethod
     def v_to_u_and_j_to_i(c: str) -> str:
         """Normalizes Latin orthography for dictionary lookups #[cite: 3487-3489]."""

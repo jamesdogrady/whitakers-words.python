@@ -42,7 +42,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Simulated from Latin_Utils) ---
-from .latin_utils.strings_package import StringsPackage
+from ..latin_utils import StringsPackage
 
 # --- Constants ---
 
@@ -69,13 +69,16 @@ class InvStemsService:
         If the stem is not blank, it reverses the characters and re-pads to 18 characters.
         """
         # Logic: If the first character is a space, Whitaker's code treats it as a blank stem
+        # -- ADA comment: if S (S'First) = ' ' then return Blank_Stem;
         if not s or s[0] == ' ':
             return BLANK_STEM
         
         # Logic: Reverse the entire 18-character block
+        # -- ADA comment: for I in S'Range loop T (I) := S (S'Last - I + 1);
         reversed_content = s[::-1]
         
         # Logic: Trim the reversed string and pad back to 18 (using Head)
+        # -- ADA comment: return Head (Trim (T), 18);
         trimmed = reversed_content.strip()
         return StringsPackage.head(trimmed, MAX_STEM_SIZE)
 
@@ -83,17 +86,22 @@ class InvStemsService:
         """
         Main execution loop: reads INVERT_S.IN and writes inverted stems to INVERT_S.OUT.
         """
-        print(f"Inverts the 4 stems of a DICTLINE form file {self.input_path} -> {self.output_path}")
+        # -- ADA comment: Put_Line ("Inverts the 4 stems of a DICTLINE form file " & "INVERT_S.IN -> INVERT_S.OUT");
+        print("Inverts the 4 stems of a DICTLINE form file INVERT_S.IN -> INVERT_S.OUT")
 
         if not self.input_path.exists():
             print(f"Error: {self.input_path} not found.")
             return
 
         try:
+            # -- ADA comment: Create (Output, Out_File, "INVERT_S.OUT");
+            # -- ADA comment: Open (Input, In_File, "INVERT_S.IN");
             with open(self.input_path, "r", encoding="ascii") as input_file, \
                  open(self.output_path, "w", encoding="ascii") as output_file:
                 
+                # -- ADA comment: while not End_Of_File (Input) loop
                 for line in input_file:
+                    # Capture exact line length minus newline to replicate Ada 'Ll' tracking
                     raw_line = line.rstrip('\n')
                     if not raw_line:
                         output_file.write("\n")
@@ -115,24 +123,25 @@ class InvStemsService:
                     ]
                     
                     # 2. Invert each stem
+                    # -- ADA comment: for I in 1 .. 4 loop Sts (I) := Invert (Sts (I));
                     inverted_stems = [self.invert_stem(st) for st in stems]
                     
                     # 3. Reconstruct the line
-                    # Logic: Replaces original stems but preserves the rest of the line (metadata, meaning)
-                    # Note the single space delimiters at indices 18, 37, and 56
+                    # Logic: Replaces original stems but preserves the rest of the line exactly as read.
+                    # Note the single space delimiters at indices 18, 37, and 56 to match Ada slice replacement.
                     new_line = (
                         f"{inverted_stems[0]} {inverted_stems[1]} "
                         f"{inverted_stems[2]} {inverted_stems[3]} "
-                        f"{line_buf[75:].rstrip()}"
+                        f"{line_buf[75:len(raw_line)]}"  # Preserve exact tail characters matching Ada 'Ll' limit
                     )
                     
+                    # -- ADA comment: Put_Line (Output, Line (1 .. Ll));
                     output_file.write(new_line + "\n")
 
-            print("Stem inversion complete.")
+            print("\nStem inversion complete.")
 
         except Exception as e:
-            # Replicates Ada's catch-all exception handling for robust file processing
-            print(f"Fatal error during stem inversion: {e}")
+            print(f"Fatal error during stem inversion: {e}")[cite: 9]
 
 # --- Public API Stub (.pyi equivalent) ---
 

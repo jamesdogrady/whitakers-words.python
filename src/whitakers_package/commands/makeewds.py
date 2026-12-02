@@ -53,7 +53,7 @@ from ..dictionary_package import   DictionaryKind
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import NullDictionaryEntry,DictionaryEntryIOService , DictionaryEntry 
 from ..inflections_package.latin_utils_inflections_package_stem_type_io import StemTypeIOService
 from .weed import WeedService
-from .weed_all import WeedService as WeedAllService
+from .weed_all import WeedAllService 
 from ..support_utils import get_dictionary_form
 
 from ..words_engine import (
@@ -130,7 +130,8 @@ class MakeewdsService:
                 
             if char == '-':
                 word_end = i - 1
-                hyphenated = True
+                # commented out in original ADA - is this correct?
+                #hyphenated = True
 
             # Process word terminators[cite: 1]
             if char in (' ', '/', ',', ';', '!', '?', '+', '*', '"', '('):
@@ -157,7 +158,6 @@ class MakeewdsService:
         ewa: List[EwdsRecord] = []
         l = 0
         k = 0 # SEMI - Division in line
-        n = 0 # Word number
         
         # Slightly disparage extension[cite: 1]
         if s and s[0] == '|':
@@ -238,10 +238,12 @@ class MakeewdsService:
                     
                     if cs:
                         # Process_Comma[cite: 1]
-                        cs_list = list(cs)
                         is_pure = ' ' not in cs
                         
-                        # Weed logic
+                        # Convert to a mutable list to mimic ADA's in-place string modification
+                        cs_list = list(cs)
+                        
+                        # Weed logic[cite: 1]
                         w_start = 0
                         w_end = 0
                         for iw, char in enumerate(cs):
@@ -253,26 +255,30 @@ class MakeewdsService:
                                 else:
                                     w_end = iw - 1
                                     
-                                # KLUDGE for quotes
+                                # KLUDGE for quotes[cite: 1]
                                 if w_start < len(cs) and cs[w_start] == '"':
                                     w_start += 1
                                 if w_end >= 0 and cs[w_end] == '"':
                                     w_end -= 1
                                     
                                 if w_start <= w_end:
+                                    # Extract slice, call Weed services, and replace in-place
                                     word_slice = "".join(cs_list[w_start:w_end+1])
-                                    
-                                    # Call the weed services and capture the returned modified string
-                                    word_slice = WeedAllService.weed_all(word_slice,pofs)
+                                    word_slice = WeedAllService.weed_all(word_slice)
                                     if not is_pure:
                                         word_slice = WeedService.weed(word_slice, pofs)
-                                        
-                                    # Replace the slice in our mutable list with the modified characters
-                                    cs_list[w_start:w_end+1] = list(word_slice)
+                                    if ( word_slice != "".join(cs_list[w_start:w_end+1])) :
+                                         print("Weeded ",word_slice);
+                                    # Pad or truncate if the return size differs to strictly match ADA bounds, 
+                                    # though ideally the Weed services return the exact same length string.
+                                    cs_list[w_start:w_end+1] = list(word_slice.ljust(w_end - w_start + 1)[:w_end - w_start + 1])
+                                    
                                 w_start = iw + 1
 
-                        # Main process of COMMA characters[cite: 1]
+                        # Re-join the weeded characters[cite: 1]
                         cs = "".join(cs_list)
+
+                        # Main process of COMMA characters[cite: 1]
                         ic = 0
                         current_word = []
                         while ic < len(cs):
@@ -282,7 +288,7 @@ class MakeewdsService:
                             if char in ('"', '(', '?', '~', '*', '%', '.', '\\') or char.isdigit():
                                 ic += 1
                             else:
-                                # Characters acting as word terminators[cite: 1]
+                                # Characters acting as word terminators (INCLUDING HYPHEN)[cite: 1]
                                 if char in ('/', ' ', "'", '-', '+', '_', '=', '>', ')', ']', '!', ':', '['):
                                     if current_word:
                                         kind_val = 15 if (is_pure and k == 1) else (10 if is_pure else 0)
@@ -293,7 +299,6 @@ class MakeewdsService:
                                             kind=kind_val
                                         ))
                                         current_word = []
-                                        n += 1
                                     ic += 1
                                 elif ic == len(cs) - 1:
                                     # End of string terminator[cite: 1]
@@ -306,7 +311,6 @@ class MakeewdsService:
                                         kind=kind_val
                                     ))
                                     current_word = []
-                                    n += 1
                                     break
                                 else:
                                     current_word.append(char)
@@ -328,7 +332,6 @@ class MakeewdsService:
                 seen.add(rec.w)
 
         return len(unique_ewa), unique_ewa
-
     def run(self, input_path: Path, output_path: Path, check_path: Path):
         """
         Main execution loop mimicking the procedure body[cite: 320].
@@ -364,8 +367,10 @@ class MakeewdsService:
 
                         # Core extraction logic [cite: 339]
                         meaning = self.add_hyphenated(de.mean.strip())
+                        print("meaning after hyphenated",meaning)
                         count, words = self.extract_words(meaning, de.part.pofs)
                         for rec in words:
+                            print("LINE ",self.line_number,rec.w);
                             # Rank = 80 - (Freq * 10) + Kind + (Semi - 1) * -3
                             rank = 80 - (de.tran.freq.pos * 10) + rec.kind + (rec.semi - 1) * -3
                             if de.tran.freq == FrequencyType.N:

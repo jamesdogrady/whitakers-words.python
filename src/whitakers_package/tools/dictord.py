@@ -35,19 +35,20 @@
 # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
-
 from __future__ import annotations
 from typing import Final, List, Optional, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.inflections_package import (
-    DictionaryEntry, PartEntry, AgeType, AreaType, 
-    MAX_STEM_SIZE, MAX_MEANING_SIZE, NullDictionaryEntry
+from ..inflections_package import (
+    AgeType,
+    MAX_STEM_SIZE, MAX_MEANING_SIZE
 )
-from .latin_utils.strings_package import StringsPackage
-from .support_utils.dictionary_form import dictionary_form
+from ..dictionary_package import PartEntry,AreaType
+from ..latin_utils import StringsPackage
+from ..support_utils import dictionary_form
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry,DictionaryEntryIOService,NullDictionaryEntry
 
 # --- Constants ---
 
@@ -67,7 +68,10 @@ class DictOrdService:
     and produces an ordered report for verification.
     """
 
-    def __init__(self, input_path: str = "DICTLINE.GEN", output_path: str = "DICTORD.OUT"):
+    def __init__(self, input_path: str = "DICTORD.IN", output_path: str = "DICTORD.OUT"):
+        # -- ADA comment: DICTORD.IN -> DICTORD.OUT
+        # -- ADA comment: Takes DICTLINE form, puts # and dictionary form at beginning,
+        # -- ADA comment: a file that can be sorted to produce word order of paper dictionary
         self.input_path = Path(input_path)
         self.output_path = Path(output_path)
 
@@ -75,11 +79,13 @@ class DictOrdService:
         """
         Main execution loop: reads the dictionary and writes the formatted report.
         """
+        print("DICTORD.IN -> DICTORD.OUT     For dictionary updates.")
+        print("Takes DICTLINE form, puts # and dictionary form at beginning,")
+        print("a file for sorting to produce word order of paper dictionary")
+
         if not self.input_path.exists():
             print(f"Error: {self.input_path} not found.")
             return
-
-        print(f"Processing {self.input_path} -> {self.output_path}...")
 
         try:
             with open(self.input_path, "r") as input_file, open(self.output_path, "w") as output_file:
@@ -87,6 +93,8 @@ class DictOrdService:
                     # 1. Skip comments and blank lines
                     if not line.strip() or line.startswith("--"):
                         continue
+                    
+                    # -- ADA comment: Rejecting blank lines
 
                     # Pad line to ensure slicing doesn't fail on short lines
                     raw_line = line.rstrip('\n').ljust(200)
@@ -110,13 +118,14 @@ class DictOrdService:
 
                     except Exception as e:
                         # Error recovery block
-                        print(f"Exception on line {line_idx}: {e}")
+                        print("Exception")
+                        print(f"{raw_line.strip()}")
+                        print(f"Line: {line_idx}")
+                        # In full parity, this would also output the partial 'De' record
                         output_file.write(f"ERROR on line {line_idx}: {raw_line.strip()}\n")
 
-            print("Dictionary ordering complete.")
-
         except Exception as e:
-            print(f"Fatal error during processing: {e}")
+            print(f"Fatal error during processing: {e}")[cite: 2]
 
     def _parse_line_to_entry(self, s: str, line_idx: int) -> DictionaryEntry:
         """
@@ -124,45 +133,17 @@ class DictOrdService:
         Extracts stems and metadata from fixed-width slices.
         """
         de = DictionaryEntry()
+        de,c =DictionaryEntryIOService.get_from_string(s);
+        return de;
 
-        # Extract 4 stems
-        de.stems[0] = s[START_STEM_1 : START_STEM_1 + MAX_STEM_SIZE]
-        de.stems[1] = s[START_STEM_2 : START_STEM_2 + MAX_STEM_SIZE]
-        de.stems[2] = s[START_STEM_3 : START_STEM_3 + MAX_STEM_SIZE]
-        de.stems[3] = s[START_STEM_4 : START_STEM_4 + MAX_STEM_SIZE]
-
-        # Extract Part, Age, and Area using the offset tracker 'L'
-        # In Ada, this uses IO.Get which updates the last position.
-        # We simulate this with slicing based on known widths.
-        
-        # Simulating Part_Entry_IO.Get
-        # part_str = s[START_PART:].strip().split()[0] 
-        # For this migration, we assume de.part is populated via a separate service
-        # but here we replicate the positional extraction logic.
-        
-        # Current offset L starts at START_PART
-        l_offset = START_PART
-        
-        # Simulating Metadata Flag extraction
-        # These are usually fixed-width characters after the Part of Speech.
-        # Logic: Get (S (L + 1 .. Last), De.Tran.Age, L);
-        try:
-            # metadata_segment = s[l_offset:].split()
-            # de.tran.age = AgeType(metadata_segment[1])
-            # de.tran.area = AreaType(metadata_segment[2])
-            
-            # Meaning extraction: Head (S (L + 2 .. Last), Max_Meaning_Size)
-            # Whitaker's format places meaning at the end after a spacer.
-            de.mean = StringsPackage.head(s[110:].strip(), MAX_MEANING_SIZE)
-        except (IndexError, ValueError):
-            pass
-
-        return de
 
 # --- Public API Stub (.pyi equivalent) ---
 
 """
 class DictOrdService:
-    def __init__(self, input_path: str = "DICTLINE.GEN", output_path: str = "DICTORD.OUT"): ...
+    def __init__(self, input_path: str = "DICTORD.IN", output_path: str = "DICTORD.OUT"): ...
     def run(self) -> None: ...
 """
+if __name__ == "__main__":
+    service = DictOrdService()
+    service.run()

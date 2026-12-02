@@ -37,7 +37,6 @@
 # THE SOFTWARE.
 
 from __future__ import annotations
-import asyncio
 from enum import Enum
 from typing import Optional, TextIO, Final, Any
 from pydantic import BaseModel, Field, ConfigDict
@@ -162,7 +161,7 @@ class KindEntryIOService:
         return output
 
     @staticmethod
-    async def put_to_file(file: TextIO, item: KindEntry) -> None:
+    def put_to_file(file: TextIO, item: KindEntry) -> None:
         """
         Implementation of procedure Put (File : File_Type; ...).
         Writes the formatted kind string to a file stream[cite: 3].

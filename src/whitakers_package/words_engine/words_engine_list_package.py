@@ -35,6 +35,16 @@
 # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
+#  --  SCROLL_LINE_NUMBER : INTEGER := 0;
+#  --  OUTPUT_SCROLL_COUNT : INTEGER := 0;
+#  --
+#  -- This file contains the key routine `List_Stems`; this currently uses too
+#  -- much state; ideally it should be a pure function, and making it so is
+#  -- an important step in simplifying WORDS and exposing its engine to other
+#  -- interfaces.
+#  --
+#  -- `List_Stems` contains a *lot* of duplicated code that could be factored
+#  -- out, to be marked with "FACTOR OUT".
 
 from __future__ import annotations
 from typing import Final, List, Optional, Tuple, TextIO, Dict as PyDict, Any
@@ -225,10 +235,10 @@ class ListPackageService:
         return hit
 
     def put_dictionary_form(self , d_k: DictionaryKind, mnpc: int, de: DictionaryEntry) -> None:
+#  --  Things on this line?
         chit = dhit = ehit = fhit = lhit = False
         dict_line_num = int(mnpc)
         if  de == NullDictionaryEntry  :
-            logger.parse("put_dictionary_form de is NULL")
             return
 
 
@@ -240,11 +250,9 @@ class ListPackageService:
             form = dictionary_form(de)
             if form:
                 sys.stdout.write(f"{form}  ")
-                logger.parse("putting dict form%s", form)
                 dhit = True
 
         if dev_params.state.get("Show_Dictionary_Codes", False) and de.part.pofs not in (PartOfSpeechType.TACKON, PartOfSpeechType.PREFIX, PartOfSpeechType.SUFFIX):
-            logger.parse("putting dict codes %s", str(de))
             sys.stdout.write(f" [{de.tran.age.name}{de.tran.area.name}{de.tran.geo.name}{de.tran.freq.name}{de.tran.source.name}]  ")
             chit = True
 
@@ -262,13 +270,16 @@ class ListPackageService:
             sys.stdout.write("\n")
 
     def constructed_meaning(self, sr: StemInflectionRecord, dm: DictionaryMNPCRecord) -> str:
+#  --  Constructs the meaning for NUM from NUM.SORT and NUM_VALUE
         if dm.de.part.pofs != PartOfSpeechType.NUM:
             return ""
         
         n = dm.de.part.num.value
         if sr.ir.qual.pofs != PartOfSpeechType.NUM:
+#  -- there is fix so POFS is not NUM
             return StringsPackage.head(f"Number {n}", MAX_MEANING_SIZE)
 
+#  --  Normal parse
         match sr.ir.qual.num.sort:
             case NumeralSortType.Card: return StringsPackage.head(f"{n} - (CARD answers 'how many');", MAX_MEANING_SIZE)
             case NumeralSortType.Ord:  return StringsPackage.head(f"{n}th - (ORD, 'in series'); (a/the) {n}th (part) (fract w/pars?);", MAX_MEANING_SIZE)
@@ -280,6 +291,8 @@ class ListPackageService:
                          mm: int, xp: Explanations, used_meanings: List[bool]) -> None:
         
         def _put_meaning(raw: str):
+#  --  Takes vertical bars from beginning of MEAN and TRIMs
+#  --  Handles the MM screen line limit and TRIM_BAR, then TRIMs
             clean = raw.replace('|', '').strip()
             sys.stdout.write(StringsPackage.head(clean, mm).strip() + "\n")
 
@@ -302,6 +315,7 @@ class ListPackageService:
             case _:
                 self.put_pearse_code(Symbol.GLOSS)
                 if dm.de.part.pofs == PartOfSpeechType.NUM and dm.de.part.num.value > 0:
+#  --  Constructed MEANING
                     sys.stdout.write(self.constructed_meaning(sr, dm) + "\n")
                 elif dm.d_k == DictionaryKind.Unique:
                     _put_meaning(word_package.uniques.uniques_de[dm.mnpc].mean)
@@ -309,6 +323,8 @@ class ListPackageService:
                     _put_meaning(dm.de.mean)
 
     def cycle_over_pa(self, pa: List[ParseRecord], pa_last: int, raw_word: str) -> Tuple[List[List[StemInflectionRecord]], List[DictionaryMNPCRecord], bool]:
+#  --  Convert from PARSE_RECORDs to DICTIONARY_MNPC_RECORD
+#  --    and STEM_INFLECTION_RECORD
         sraa = [[StemInflectionRecord() for _ in range(STEM_INFLECTION_ARRAY_SIZE)] for _ in range(STEM_INFLECTION_ARRAY_ARRAY_SIZE)]
         dma = [DictionaryMNPCRecord() for _ in range(DICTIONARY_MNPC_ARRAY_SIZE)]
         i_idx = 0
@@ -318,7 +334,7 @@ class ListPackageService:
 
         try:
             while i_idx < pa_last:
-                logger.parse("cycle_over_pa outer loop %d %d ",i_idx,j_idx)
+#  --  I cycles over full PA array
                 rec = pa[i_idx]
                 odm = DictionaryMNPCRecord()
 
@@ -332,11 +348,13 @@ class ListPackageService:
                     pofs = rec.ir.qual.pofs
                     while i_idx < pa_last and pa[i_idx].ir.qual.pofs == pofs:
                         curr = pa[i_idx]
-                        logger.parse("cycle_over_pa inner loop %s %d %d %d ",WhitEnumIOService.to_string(PartOfSpeechType,pofs),i_idx,j_idx,curr.mnpc)
                         
                         if pofs in (PartOfSpeechType.N, PartOfSpeechType.PRON, PartOfSpeechType.PACK, PartOfSpeechType.ADJ, PartOfSpeechType.NUM):
                             if pofs == PartOfSpeechType.NUM and curr.d_k == DictionaryKind.Rrr:
+#  -- Roman numeral
                                 dea = NullDictionaryEntry
+#  -- K indexes within the MNPCA array -- Initialise
+#  -- J indexes the number of MNPCA arrays - Next MNPCA
                                 j_idx += 1
                                 k_idx = 0
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
@@ -345,51 +363,71 @@ class ListPackageService:
                             elif curr.mnpc != odm.mnpc:
                                 # Mock Read
                                 dea = word_package.read_dictionary_entry(curr.d_k,curr.mnpc)
+#  -- K indexes within the MNPCA array -- Initialise
+#  -- J indexes the number of MNPCA arrays - Next MNPCA
                                 j_idx += 1
                                 k_idx = 0
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
                                 dma[j_idx] = DictionaryMNPCRecord(d_k=curr.d_k, mnpc=curr.mnpc, de=dea)
                                 odm = dma[j_idx]
                             else:
+#  -- K indexes within the MNPCA array -- Next MNPC
                                 k_idx += 1
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
 
                         elif pofs in (PartOfSpeechType.V, PartOfSpeechType.VPAR, PartOfSpeechType.SUPINE):
                             if curr.mnpc != odm.mnpc and curr.d_k != DictionaryKind.Ppp:
+#  --  Encountering new MNPC
                                 if curr.d_k != DictionaryKind.Ppp:
                                     dea = word_package.read_dictionary_entry(curr.d_k,curr.mnpc)
                                 else:
                                     dea = NullDictionaryEntry
+#  --  use previous DEA
+#  -- K indexes within the MNPCA array -- Initialise
+#  -- J indexes the number of MNPCA arrays - Next MNPCA
                                 j_idx += 1
                                 k_idx = 0
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
                                 dma[j_idx] = DictionaryMNPCRecord(d_k=curr.d_k, mnpc=curr.mnpc, de=dea)
                                 odm = dma[j_idx]
                             else:
+#  --  K indexes within the MNPCA array  - Next MNPC
                                 k_idx += 1
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
 
                         else:
+#  --TEXT_IO.PUT_LINE ("Others");
                             if odm.d_k != curr.d_k or odm.mnpc != curr.mnpc:
+#  --  Encountering new single (K only 1)
                                 if curr.mnpc != 0:
                                     if curr.d_k == DictionaryKind.Addons:
                                         dea = NullDictionaryEntry
+#  --  Fix for ADDONS in MEANS, not DICT_IO
                                     else:
                                         dea = word_package.read_dictionary_entry(curr.d_k,curr.mnpc)
                                 else:
+#  --  Has no dictionary to read
                                     dea = NullDictionaryEntry
+#  -- K indexes within the MNPCA array -- Initialise
+#  -- J indexes the number of MNPCA arrays - Next MNPCA
                                 j_idx += 1
                                 k_idx = 0
                                 sraa[j_idx][k_idx] = StemInflectionRecord(stem=curr.stem, ir=curr.ir)
                                 dma[j_idx] = DictionaryMNPCRecord(d_k=curr.d_k, mnpc=curr.mnpc, de=dea)
                                 odm = dma[j_idx]
+#  --else
+#  --  K := K + 1;
+#  --  K indexes within the MNPCA array  - Next MNPC
+#  --  SRAA (J)(K) := (PA (I).STEM, PA (I).IR);
                             
                             i_idx += 1
+#  --  I cycles over full PA array
+#  --  Since Other is only one, don't loop
                             break
 
                         i_idx += 1
+#  --  I cycles over full PA array
 
-            logger.parse("cycle_over_pa %d %d %d", len(sraa),len(dma),len(pa))
             return sraa, dma, i_idx == pa_last
         except Exception as e:
             PutStatService.put_stat(dev_params,f"EXCEPTION LS at {raw_word} - {e}")
@@ -397,7 +435,8 @@ class ListPackageService:
             raise
 
     def put_inflection(self, config: Any , sr: StemInflectionRecord, dm: DictionaryMNPCRecord) -> None:
-        logger.parse("put_inflection %s %s %s ", str(dm),InflectionRecordIOService.put_to_string(sr.ir),sr.stem.strip())
+#  --  Handles Putting ONLY_MEAN, PEARSE_CODES, CAPS, QUAL, V_KIND, FLAGS
+#  --TEXT_IO.PUT_LINE ("PUT_INFLECTION ");
         if word_params.get_flag("Do_Only_Meanings") or config == "ONLY_MEANINGS":
             return
 
@@ -416,7 +455,6 @@ class ListPackageService:
         sys.stdout.write(" " * max(1, col - len(sr.stem.strip()) - (sr.ir.ending.size + 1 if sr.ir.ending.size > 0 else 0)))
 
         if sr.ir != NullInflectionRecord:
-            logger.parse("put_inflection ir is Not NULL")
             qual_str_list = []
             qs = QualityRecordIOService.put_to_string(sr.ir.qual).ljust(35)
             qual_str_list.append(qs)
@@ -428,14 +466,12 @@ class ListPackageService:
             
             if dm.d_k in (DictionaryKind.General, DictionaryKind.Special, DictionaryKind.Local):
                 if sr.ir.qual.pofs == PartOfSpeechType.V and dm.de.part.v.kind == VerbKindType.Dep:
-                    logger.parse("Blanking PASSIVE")
                     qual_str_list.clear()
                     nqs = qs.replace("PASSIVE","       ")
                     qual_str_list.append(nqs)
                     # not sure what this is doing.  PASSIVE is removed below by the ADA not PPL
                 elif sr.ir.qual.pofs == PartOfSpeechType.VPAR and dm.de.part.v.kind == VerbKindType.Dep and sr.ir.qual.vpar.tense_voice_mood.mood == MoodType.Ppl:
                     svstr = qual_str_list
-                    logger.parse("Blanking PPL %s?",qual_str_list)
                     qual_str_list.clear()
                     nqs = qs.replace("PASSIVE","       ")
                     tqs = nqs.replace("ACTIVE","       ")
@@ -444,45 +480,56 @@ class ListPackageService:
             sys.stdout.write("".join(qual_str_list))
 
             if word_params.get_flag("Show_Age") or sr.ir.age != AgeType.X:
+#  --  Warn even if not to show AGE
                 sys.stdout.write(f"  {INFLECTION_AGE.get(sr.ir.age, '')}")
             if (word_params.get_flag("Show_Frequency") or sr.ir.freq.value >= FrequencyType.C.value):
+#  --  Warn regardless
                 sys.stdout.write(f"  {INFLECTION_FREQUENCY.get(sr.ir.freq, '')}")
             
             sys.stdout.write("\n")
+#  --  SPR:  This fixes exceptions on some UNIQUES (e.g., mavis)
+#  --        which do not have PART entries.
             if dm.de != NullDictionaryEntry:
                 PutExampleLineService.put_example_line(config,  sr.ir, dm.de)
+#  --  Only full when DO_EXAMPLES
         else:
-            logger.parse("put_inflection ir is  NULL")
             sys.stdout.write("\n")
 
     def put_parse_details(self, config: Any , wa: WordAnalysis) -> None:
+#  -- output the details of a word or group of words
+#  --
+#  -- this might handle a group of words, e.g., "factus est"
         mm = self.get_max_meaning_size()
         osra = [StemInflectionRecord() for _ in range(STEM_INFLECTION_ARRAY_SIZE)]
         used_meanings = [False] * 40
 
         for j in range(DICTIONARY_MNPC_ARRAY_SIZE):
             dm = wa.dict_array[j]
+#  -- hack to work around static/dynamic schizophrenia
             if dm.mnpc == 0 and dm.d_k == DictionaryKind.X:
                 return
 
             sra = wa.stem_iaa[j]
+#  --  Skips one identical SRA no matter what comes next
             if sra != osra:
                 for k in range(STEM_INFLECTION_ARRAY_SIZE):
                     if sra[k].stem == NullStemType and sra[k].ir == NullInflectionRecord:
                         break
-                    logger.parse("Call to put_inflection %d %d ", j,k);
                     self.put_inflection(config, sra[k], dm)
                     if sra[k].stem.startswith("PPL"):
                         sys.stdout.write(StringsPackage.head(wa.xp.ppp_meaning, mm) + "\n")
                 osra = sra
 
             if j == 0 or dictionary_form(dm.de) != dictionary_form(wa.dict_array[j-1].de):
-                logger.parse("Call to put dictionary_form %s %d [%s] [%s']", str(dm),j, dictionary_form(dm.de), dictionary_form(wa.dict_array[j-1].de))
+#  --  Handles PEARSE_CODES and DICTIONARY_FORM (which has FLAGS) and D_K
+#  --  The Pearse 02 is handled in PUT_DICTIONARY_FORM
+#  --  Put at first chance, skip duplicates
                 self.put_dictionary_form( dm.d_k, dm.mnpc, dm.de)
 
             if dm.d_k not in (DictionaryKind.General, DictionaryKind.Special, DictionaryKind.Unique) or \
                j + 1 >= DICTIONARY_MNPC_ARRAY_SIZE or dm.de.mean != wa.dict_array[j+1].de.mean:
-                logger.parse("Call to put meaning line")
+#  --  Handle simple multiple MEAN with same IR and FORM
+#  --  by anticipating duplicates and waiting until change
                 self.put_meaning_line( sra[0], dm, mm, wa.xp, used_meanings)
 
             if not wa.i_is_pa_last and self.scroll_line_number > self.output_screen_size:
@@ -558,16 +605,20 @@ class ListPackageService:
                     j = i
                 
                     # Back through other ADJ cases
+#  --Back through other ADJ cases
                     while j >= 0:
                         if pa[j].ir.qual.pofs != PartOfSpeechType.ADJ:
                             j2 = j
+#  --  J2 is first (reverse) that is not ADJ
                             break
                         j -= 1
                     
                     # Sweep up associated fixes (Prefixes/Tackons/Suffixes)
+#  --  Sweep up associated fixes
                     while j >= 0:
                         if pa[j].ir.qual.pofs not in (PartOfSpeechType.TACKON, PartOfSpeechType.PREFIX, PartOfSpeechType.SUFFIX):
                             j1 = j
+#  --  J1 is first (reverse) that is not XONS
                             break
                         j -= 1
 
@@ -575,7 +626,6 @@ class ListPackageService:
                     # (Fixing ADA's off-by-one overwrite bug by cleanly iterating j1+1 to j2+1)
                     # this was ported as j2+2 but j1 and j2 can be zero.
                     for j_idx in range(j1 + 1, j2  + 1):
-                        logger.parse("fix_adverb %d %d %d %d %d",j_idx,j1,j2, pa_last, len(pa))
                         if pa_last < len(pa):
                             pa[pa_last] = pa[j_idx]
                         else:
@@ -583,6 +633,7 @@ class ListPackageService:
                         pa_last += 1
                 
                     # Full parity generation of the PPP ParseRecord
+#  --PARSE_RECORD_IO.PUT (PA (PA_LAST)); TEXT_IO.NEW_LINE;
                     ppp_ir = InflectionRecord(
                         qual=QualityRecord(Pofs=PartOfSpeechType.SUFFIX),
                         key=0,
@@ -639,10 +690,13 @@ class ListPackageService:
                     pa_last += 1
 
                     xp.ppp_meaning = StringsPackage.head(caption, MAX_MEANING_SIZE)
+#  --  PA (I).IR.QUAL.POFS = ADJ
                     
         return pa, pa_last, xp
 
     def handle_adverb(self, pa: List[ParseRecord], pa_last: int, xp: Explanations) -> Tuple[List[ParseRecord], int, Explanations]:
+#  -------  The gimick of adding an ADV if there is only ADJ VOC  ----
+#  --TEXT_IO.PUT_LINE ("About to do the ADJ -> ADV kludge");
         has_adverb = any(rec.ir.qual.pofs == PartOfSpeechType.ADV for rec in pa[:pa_last])
         if not has_adverb and word_params.get_flag("Do_Fixes") :
             return self.fix_adverb(pa, pa_last, xp)
@@ -652,6 +706,8 @@ class ListPackageService:
         if not dev_params.state.get("Write_Statistics_File", False):
             return
             
+#  --  Omit rest of Output
+#  --  Just to PUT_STAT
         for i in range(pa_last):
             if pa[i].d_k == DictionaryKind.Addons:
                 pofs = pa[i].ir.qual.pofs
@@ -664,11 +720,13 @@ class ListPackageService:
                     PutStatService.put_stat(dev_params,f"ADDON {caption} at {self.line_number:08} {self.word_number:04}   {w[:20]}   {pa[i].stem}  {pa[i].mnpc}")
 
     def list_unknowns(self , input_line: str, raw_word: str) -> None:
+#  -- update local dictionary, and handling of caps, temporarily disabled
         if word_params.get_flag("Write_Output_To_File"):
             self.put_pearse_code(Symbol.UNKNOWNS_2)
             sys.stdout.write(f"{raw_word}".ljust(30))
             sys.stdout.write(f"{self.line_number:7}{self.word_number:7}    ========   UNKNOWN    \n")
         else:
+#  --  Just screen Output
             if dev_params.state.get("Do_Pearse_Codes", False):
                 sys.stdout.write("04 ")
             sys.stdout.write(f"{raw_word}".ljust(30))
@@ -692,6 +750,9 @@ class ListPackageService:
         index_on = unknown.lower()
         
         def first_two(w: str) -> str:
+#  --  'v' could be represented by 'u'
+#  --  like the new Oxford Latin Dictionary
+#  --  Fixes the first two letters of a word/stem which can be done right
             s = w.lower()
             chars = list(w)
             if len(s) == 1:
@@ -702,13 +763,16 @@ class ListPackageService:
             return "".join(chars)
             
         search_term = first_two(index_on)
+#  --######################
         # Mock binary search on legacy struct file returning MNPC index
         return 1
 
     def list_entry(self , d_k: DictionaryKind, mn: int, mm: int) -> None:
         de = DictionaryEntry() # Mock read
         sys.stdout.write("=>  ")
+#  --TEXT_IO.PUT_LINE (OUTPUT, DICTIONARY_FORM (DE));
         self.put_dictionary_form(d_k, mn, de)
+#  --  so it won't line wrap/Put CR
         sys.stdout.write(StringsPackage.head(de.mean, mm).strip() + "\n")
 
     def list_neighborhood(self , input_word: str) -> None:
@@ -721,6 +785,9 @@ class ListPackageService:
                 self.list_entry(output, DictionaryKind.General, mn, mm)
 
     def analyse_word(self, pa: List[ParseRecord], pa_last: int, raw_word: str, xp: Explanations) -> WordAnalysis:
+#  --  Since this procedure weeds out possible parses, if it weeds out all
+#  --  (or all of a class) it must fix up the rest of the parse array,
+#  --  e.g., it must clean out dangling prefixes and suffixes
         ListSweepService.set_trimmed(False)
         var_pa, var_pa_last, var_xp = self.handle_adverb(pa, pa_last, xp)
         new_pa = var_pa[:var_pa_last]
@@ -735,11 +802,26 @@ class ListPackageService:
         )
 
     def list_stems(self, config: Any , wa: WordAnalysis, input_line: str) -> None:
+#  --  This has involved STEMFILE and INFLECTS, no DICTFILE
+#  --  PARSE_RECORD is put through the LIST_SWEEP procedure that does TRIMing
+#  --  Then, for processing for Output, the data is converted to arrays of
+#  --  type STEM_INFLECTION_RECORD, defined above, and
+#  --  type DICTIONARY_MNPC_RECORD,
+#  --  containing the same data plus the DICTFILE data DICTIONARY_ENTRY
+#  --  but breaking it into two arrays allows different manipulation
+#  --  These are only within this routine, used to clean up the Output
+#  --  Sets + if capitalized
+#  --  Strangely enough, it may enter LIST_STEMS with PA_LAST /= 0
+#  --  but be weeded and end up with no parse after
+#  --                    LIST_SWEEP  -  PA_LAST = 0
         try:
             if wa.unknowns:
+#  --  WORD failed
                 self.list_unknowns( input_line, wa.the_word)
 
+#  --  Exit if UNKNOWNS ONLY (but had to do STATS above)
             if word_params.get_flag("Do_Unknowns_Only"):
+#  --  Omit rest of output
                 return
 
             self.put_parse_details(config, wa)

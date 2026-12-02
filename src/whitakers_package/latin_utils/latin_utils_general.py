@@ -36,7 +36,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-import asyncio
 from typing import Final
 from .dictionary_package import DictionaryKind
 
@@ -60,7 +59,7 @@ class GeneralService:
     """
 
     @staticmethod
-    async def load_dictionary() -> DictionaryKind:
+    def load_dictionary() -> DictionaryKind:
         """
         Implementation of procedure Load_Dictionary.
         Interactively prompts the user to select a dictionary kind (General or Special).
@@ -106,5 +105,5 @@ from .dictionary_package import DictionaryKind
 
 class GeneralService:
     @staticmethod
-    async def load_dictionary() -> DictionaryKind: ...
+    def load_dictionary() -> DictionaryKind: ...
 """

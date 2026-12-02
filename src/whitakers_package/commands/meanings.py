@@ -36,14 +36,13 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-import asyncio
 import sys
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from .words_main import WordsMainService
 from .latin_utils_config import ConfigurationMode
 
-async def main() -> None:
+def main() -> None:
     """
     Main entry point for the MEANINGS utility.
     Maps to 'procedure Meanings'.
@@ -57,7 +56,7 @@ async def main() -> None:
         
         # As noted in the source, language shifts in arguments must be handled at this stage 
         # because subsequent parsing ignores non-letter characters.
-        await words_service.run(ConfigurationMode.ONLY_MEANINGS) #
+        words_service.run(ConfigurationMode.ONLY_MEANINGS) #
 
     except Exception as e:
         print(f"MEANINGS utility terminated on exception: {e}", file=sys.stderr)
@@ -65,4 +64,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     # Standard entry point for the standalone MEANINGS utility
-    asyncio.run(main())
+    main()

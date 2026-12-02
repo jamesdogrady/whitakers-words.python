@@ -86,7 +86,7 @@ logging.Logger.debug4 = debug4
 def initialize_logging():
     debug_env = os.getenv("WORDS_DEBUG","");
     print("ENV is",debug_env)
-    level=logging.INFO
+    level=logging.WARNING
     if debug_env != "" :
         if debug_env == "PARSE" :
             level = logging.PARSE

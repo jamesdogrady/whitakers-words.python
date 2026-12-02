@@ -51,18 +51,23 @@ class Explanations(BaseModel):
     model_config = ConfigDict(validate_assignment=True)
 
     # Meaning text for orthographic 'tricks' (e.g., spelling variations)
+    # --  For TRICKS
     xxx_meaning: MeaningType = Field(default=NullMeaningType, alias="Xxx_Meaning")
     
     # Meaning text for syncopated perfect forms (contracted vowels)
+    # --  For SYNCOPE
     yyy_meaning: MeaningType = Field(default=NullMeaningType, alias="Yyy_Meaning")
     
     # Meaning text for unidentified or variant proper names
+    # --  For Names
     nnn_meaning: MeaningType = Field(default=NullMeaningType, alias="Nnn_Meaning")
     
     # Meaning text for Roman numerals found in text
+    # --  For Roman Numerals
     rrr_meaning: MeaningType = Field(default=NullMeaningType, alias="Rrr_Meaning")
     
     # Meaning text for compounded words (e.g., prepositions joined to nouns)
+    # --  For COMPOUNDED
     ppp_meaning: MeaningType = Field(default=NullMeaningType, alias="Ppp_Meaning")
 
 

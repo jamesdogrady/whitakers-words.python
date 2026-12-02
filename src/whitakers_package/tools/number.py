@@ -40,7 +40,6 @@ from __future__ import annotations
 from typing import Final, Optional
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
-
 # --- Core Data Models ---
 
 class NumberingConfig(BaseModel):
@@ -74,7 +73,7 @@ class NumberService:
         
         # 1. Get input filename from user
         try:
-            input_path_str = input("What file to NUMBER? ").strip()
+            input_path_str = input("What file to NUMBER?\n").strip()
             if not input_path_str:
                 print("No filename provided. Exiting.")
                 return
@@ -121,10 +120,9 @@ class NumberService:
                     
                     output_file.write(formatted_line)
 
-            print(f"Successfully created {self.config.output_filename} with {line_counter} lines.")
-
         except Exception as e:
             print(f"Fatal error during file processing: {e}")
+            sys.exit(1)
 
 # --- Public API Stub (.pyi equivalent) ---
 

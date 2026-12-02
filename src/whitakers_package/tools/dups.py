@@ -36,6 +36,23 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
+# PYTHON PORT:
+# WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
+# Copyright William A. Whitaker (1936-2010)
+#
+# Copyright (c) 2026 Jim O'Grady
+# This Python codebase is a derivative work ported from the original Ada source.
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notices and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+
 from __future__ import annotations
 from typing import Final, Optional, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
@@ -80,6 +97,7 @@ class DupsService:
         
         try:
             # Replicates sequential Get calls in Ada
+            # Ada simply waits for input without a prompt, but a prompt is added here for UX
             raw_input = input("Enter MX and NX: ").split()
             if len(raw_input) < 2:
                 raise ValueError("Expected two integer values for MX and NX")
@@ -97,7 +115,8 @@ class DupsService:
         params = self.get_user_parameters()
         
         if not self.input_path.exists():
-            print(f"Error: {self.input_path} not found.")
+            # -- ADA comment: when Name_Error => Put_Line ("No file to process");
+            print("No file to process")
             return
 
         # Indices for Python slicing (Adjusting 1-based Ada to 0-based Python)
@@ -113,7 +132,7 @@ class DupsService:
                 for line in input_file:
                     self.line_number += 1
                     # Pad line to ensure indexing doesn't fail on short lines
-                    current_line = line.rstrip('\n').ljust(200)
+                    current_line = line.rstrip('\n').ljust(400)
                     
                     # Logic: Check range equality and ensure line is not marked with '|'
                     # Note: Line(111) /= '|' is a Whitaker-specific check for manual overrides.
@@ -130,16 +149,19 @@ class DupsService:
             self._print_summary()
 
         except Exception as e:
-            print(f"Fatal error during processing: {e}")
+            # -- ADA comment: Put ("Exception on LINE"); Put (Line_Number); New_Line;
+            # -- ADA comment: Put_Line (S (1 .. Last));
+            print(f"Exception on LINE {self.line_number}")
+            print(current_line.strip())
 
     def _print_summary(self) -> None:
         """Outputs statistics matching the legacy Ada format."""
         print(f"\nNumber of entries = {self.line_number}")
         print(f"Number of DUPS    = {self.dup_count}")
         if self.dup_count > 0:
-            print(f"Ratio             = 1 : {self.line_number / self.dup_count:.2f}")
+            print(f"Ratio             = 1 : {self.line_number / self.dup_count:.0f}")
         else:
-            print("Ratio             = 1 : 0 (No duplicates found)")
+            print("Ratio             = 1 : 0")
 
 # --- Public API Stub (.pyi equivalent) ---
 

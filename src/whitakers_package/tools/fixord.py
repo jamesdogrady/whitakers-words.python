@@ -90,6 +90,8 @@ class FixordService:
         """
         Main execution loop: reads FIXORD.IN and writes the cleaned format to FIXORD.OUT.
         """
+        # -- ADA comment: FIXORD.IN -> FIXORD.OUT
+        # -- ADA comment: Makes a clean (no #) 3 line ED format from LISTORD output
         print(f"{self.input_path} -> {self.output_path}")
         print("Makes a clean (no #) 3 line ED format from LISTORD output")
 
@@ -106,7 +108,6 @@ class FixordService:
                     trimmed_line = line.strip()
                     if not trimmed_line:
                         continue
-                    
                     # Logic: Skip lines starting with '#' pedagogical marker
                     # Replicates: if S (1) /= '#' then
                     if not line.startswith(self.config.comment_character):

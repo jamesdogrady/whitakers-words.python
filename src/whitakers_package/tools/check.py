@@ -1,268 +1,222 @@
-#ORIGINAL ADA CODE
-# -- WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
-# --
-# -- Copyright William A. Whitaker (1936-2010)
-# --
-# -- This is a free program, which means it is proper to copy it and pass
-# -- it on to your friends. Consider it a developmental item for which
-# -- there is no charge. However, just for form, it is Copyrighted
-# -- (c). Permission is hereby freely given for any and all use of program
-# -- and data. You can sell it as your own, but at least tell me.
-# --
-# -- This version is distributed without obligation, but the developer
-# -- would appreciate comments and suggestions.
-# --
-# -- All parts of the WORDS system, source code and data files, are made freely
-# -- available to anyone who wishes to use them, for whatever purpose.
-# PYTHON PORT:
-# Copyright (c) 2026 Jim O'Grady
-# This Python codebase is a derivative work ported from the original Ada source.
-# 
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-# 
-# The above copyright notices and this permission notice shall be included in
-# all copies or substantial portions of the Software.
-# 
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-# THE SOFTWARE.
-
-from __future__ import annotations
-from enum import Enum, IntEnum
-from typing import Final, List, Optional, Tuple, Dict, Any
-from pydantic import BaseModel, Field, ConfigDict
-import struct
+import sys
 from pathlib import Path
+from typing import TextIO
 
-# --- Dependencies (Simulated from Latin_Utils and Support_Utils) ---
 from ..inflections_package import (
-    StemType, PartEntry, StemKeyType, ComparisonType, 
-    NumeralSortType, PartOfSpeechType, NullStemType, 
-    MAX_STEM_SIZE
+    PartOfSpeechType, ComparisonType, GenderType
 )
-from .latin_utils import StringsPackage
-from .latin_utils import PrefaceService as Preface
-from .latin_utils import Config
-from .support_utils import CharUtils
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry
+from ..dictionary_package.latin_utils_dictionary_package_part_entry_io import PartEntry, PartEntryIOService
 
-# --- Core Data Models ---
+MAX_STEM_SIZE = 18
+NULL_STEM_TYPE = " " * MAX_STEM_SIZE
+ZZZ_STEM = "zzz" + " " * (MAX_STEM_SIZE - 3)
 
-class DictionaryStem(BaseModel):
-    """
-    Expert migration of Dictionary_Stem record #[cite: 2904-2905, 2933-2934].
-    Represents a stem entry in the binary stem file.
-    """
-    model_config = ConfigDict(validate_assignment=True)
+def is_vowel(c: str) -> bool:
+    return c.lower() in ('a', 'e', 'i', 'o', 'u')
 
-    stem: StemType = NullStemType
-    part: PartEntry = Field(default = PartEntry())
-    key: StemKeyType = 0
-    mnpc: int = 0  # Replaces Dict_IO.Count
+def has_punctuation(s: str) -> bool:
+    s = s.rstrip()
+    for char in s:
+        if not ('a' <= char.lower() <= 'z') and char != ' ':
+            return True
+    return False
 
-class DictionaryFileKind(IntEnum):
-    """
-    Subtype of Dictionary_Kind representing the search tiers.
-    """
-    GENERAL = 0
-    SPECIAL = 1
-    LOCAL = 2
+def bk(s: str) -> bool:
+    return s == NULL_STEM_TYPE or not s.strip()
 
-# --- Migration Service ---
+def length(st: str) -> int:
+    return len(st.strip())
 
-class WordSupportPackage:
-    """
-    Expert migration of Support_Utils.Word_Support_Package#[cite: 2903, 2932].
-    Handles word metadata parsing and indexed dictionary lookup management.
-    """
-
+class CheckTool:
     def __init__(self):
-        # Global state migrated to instance attributes #[cite: 2903, 2932]
-        self.followed_by_period: bool = False
-        self.capitalized: bool = False
-        self.all_caps: bool = False
+        self.line_number = 0
+        self.error_count = 0
+        self.s_line = ""
 
-        # In-memory "blank" and single-letter stems #[cite: 2909, 2938]
-        self.bdl: List[DictionaryStem] = [DictionaryStem() for _ in range(101)]
-        self.bdl_last: int = 0
+    def prob(self, output: TextIO, message: str, pt: PartEntry):
+        self.error_count += 1
+        output.write(f"LINE{self.line_number}  {message}  \n")
+        # In a full implementation, PartEntryIOService.put_to_file(output, pt) would be called here
+        output.write(f"{self.s_line.rstrip()}\n")
 
-        # Multi-dimensional indices for dictionary seek offsets 
-        # Maps (Kind, Char1, Char2) -> Seek Count
-        self._first_indices: Dict[Tuple[DictionaryFileKind, str, str], int] = {}
-        self._last_indices: Dict[Tuple[DictionaryFileKind, str, str], int] = {}
+    def verify_stems(self, output: TextIO, de: DictionaryEntry):
+        sts = de.stems
+        pt = de.part
 
-    @staticmethod
-    def len(s: str) -> int:
-        """Returns the trimmed length of a string #[cite: 2954-2955]."""
-        return len(s.strip())
+        # -- Process parts
+        if pt.pofs == PartOfSpeechType.N and pt.n:
+            decl = pt.n.declension
+            gender = pt.n.gender
 
-    @staticmethod
-    def eff_part(part: PartOfSpeechType) -> PartOfSpeechType:
-        """Normalizes verbal variants to base Verb #[cite: 2955-2957]."""
-        if part in (PartOfSpeechType.VPAR, PartOfSpeechType.SUPINE):
-            return PartOfSpeechType.V
-        return part
+            # -- Check that there are two and only two stems for a noun
+            if (bk(sts[0]) or bk(sts[1]) or not bk(sts[2]) or not bk(sts[3])) and not (
+                decl.which == 9 and decl.var in (9, 8)
+            ):
+                self.prob(output, "  EXPECTED  exactly 2  NOUN STEMS", pt)
 
-    @staticmethod
-    def adj_comp_from_key(key: StemKeyType) -> ComparisonType:
-        """Maps stem key to adjective comparison #[cite: 2958-2961]."""
-        match key:
-            case 0 | 1 | 2: return ComparisonType.Pos
-            case 3: return ComparisonType.Comp
-            case 4: return ComparisonType.Super
-            case _: return ComparisonType.X
+            # -- Check that the stems are the same when expected
+            if (decl.which, decl.var) in ((1, 1), (2, 1), (2, 2), (4, 1), (5, 1)):
+                if sts[0] != sts[1] and (sts[0] != ZZZ_STEM and sts[1] != ZZZ_STEM):
+                    self.prob(output, "  EXPECTED IDENTICAL NOUN STEMS", pt)
 
-    @staticmethod
-    def adv_comp_from_key(key: StemKeyType) -> ComparisonType:
-        """Maps stem key to adverb comparison #[cite: 2962-2964]."""
-        match key:
-            case 1: return ComparisonType.Pos
-            case 2: return ComparisonType.Comp
-            case 3: return ComparisonType.Super
-            case _: return ComparisonType.X
+            # -- Check that the stems progress as expected
+            if decl.which == 1 and decl.var == 2 and (sts[0] != ZZZ_STEM or sts[1] != ZZZ_STEM):
+                if length(sts[0]) >= 3 and sts[0][length(sts[0])-1] != 'r' and sts[1][length(sts[1])-1] != 'r':
+                    self.prob(output, "  EXPECTED  r and r   (1, 2)  NOUN STEMS", pt)
 
-    @staticmethod
-    def num_sort_from_key(key: StemKeyType) -> NumeralSortType:
-        """Maps stem key to numeral sort #[cite: 2964-2966]."""
-        match key:
-            case 1: return NumeralSortType.Card
-            case 2: return NumeralSortType.Ord
-            case 3: return NumeralSortType.Dist
-            case 4: return NumeralSortType.Adverb
-            case _: return NumeralSortType.X
+            # -- Check that N 2 4 has the 'i's
+            if decl.which == 2 and decl.var == 4:
+                if length(sts[0]) >= 3 and (
+                    (sts[0] != ZZZ_STEM and sts[0][length(sts[0])-1] != 'i') or
+                    (sts[1] != ZZZ_STEM and sts[1][length(sts[1])-1] != 'i')
+                ):
+                    self.prob(output, "  EXPECTED  i and i   (2, 4)  NOUN STEMS", pt)
 
-    def first_index(self, input_word: str, d_k: DictionaryFileKind = DictionaryFileKind.GENERAL) -> int:
-        """
-        Implementation of First_Index #[cite: 2916, 2967-2971].
-        Calculates the binary seek offset for the start of the word's block.
-        """
-        wd = input_word.strip()
-        if d_k == DictionaryFileKind.LOCAL:
-            # Local dictionaries use single-letter indexing #[cite: 2968]
-            return self._first_indices.get((d_k, wd[0], 'a'), 0)
-        
-        if len(wd) < 2:
-            return 0
-        
-        # General dictionaries use two-letter indexing #[cite: 2970]
-        return self._first_indices.get((d_k, wd[0], wd[1]), 0)
+            # -- N 3 1
+            # -- Check N 3 1 er is M/C
+            if decl.which == 3 and decl.var == 1:
+                if length(sts[0]) >= 3 and sts[0][length(sts[0])-2:length(sts[0])] == "er" and gender not in (GenderType.M, GenderType.C):
+                    self.prob(output, "  EXPECTED  -er M/C for  N 3 1 NOUN STEMS", pt)
 
-    def last_index(self, input_word: str, d_k: DictionaryFileKind = DictionaryFileKind.GENERAL) -> int:
-        """
-        Implementation of Last_Index #[cite: 2917, 2971-2975].
-        Calculates the binary seek offset for the end of the word's block.
-        """
-        wd = input_word.strip()
-        if d_k == DictionaryFileKind.LOCAL:
-            return self._last_indices.get((d_k, wd[0], 'a'), 0)
-        
-        if len(wd) < 2:
-            return 0
-        
-        return self._last_indices.get((d_k, wd[0], wd[1]), 0)
+            # -- Check er -> er
+            if decl.which == 3 and decl.var == 1 and gender == GenderType.M:
+                if length(sts[0]) >= 3 and sts[0][length(sts[0])-2:length(sts[0])] == "er":
+                    if sts[1][length(sts[1])-2:length(sts[1])] != "er" or sts[0][:length(sts[0])-2] != sts[1][:length(sts[1])-2]:
+                        self.prob(output, "  EXPECTED  er -> er   N 3 1 NOUN STEMS", pt)
 
-    def load_indices_from_indx_file(self, d_k: DictionaryFileKind) -> None:
-        """
-        Implementation of Load_Indices_From_Indx_File #[cite: 2947, 2991-3013].
-        Parses text-based index files (e.g., STEMFILE.GEN.INDX).
-        """
-        ext = d_k.name[:3].upper() # Simulating EXT(D_K)
-        file_path = Config.path(f"STEMFILE.{ext}.INDX") #[cite: 2995]
+            # -- Check N 3 1 or is M
+            if decl.which == 3 and decl.var == 1:
+                if length(sts[0]) >= 3 and sts[0][length(sts[0])-2:length(sts[0])] == "or" and gender != GenderType.M:
+                    self.prob(output, "  EXPECTED  -or M for  N 3 1 NOUN STEMS", pt)
 
-        Preface.put(f"{d_k.name} Dictionary loading") #[cite: 2996]
+            # -- Check or -> or
+            if decl.which == 3 and decl.var == 1 and gender == GenderType.M:
+                if length(sts[0]) >= 3 and sts[0][length(sts[0])-2:length(sts[0])] == "or":
+                    if sts[1][length(sts[1])-2:length(sts[1])] != "or" or sts[0][:length(sts[0])-2] != sts[1][:length(sts[1])-2]:
+                        self.prob(output, "  EXPECTED  or -> or   and S1=S2   N 3 1 NOUN STEMS", pt)
 
+            # -- Check N 3 GENDER
+            if decl.which == 3 and decl.var == 1 and gender == GenderType.N:
+                self.prob(output, "  EXPECTED  N 3 1 not to be N", pt)
+            elif decl.which == 3 and decl.var == 2 and gender != GenderType.N:
+                self.prob(output, "  EXPECTED  N 3 2  to be N", pt)
+
+        elif pt.pofs == PartOfSpeechType.ADJ and pt.adj:
+            decl = pt.adj.declension
+            co = pt.adj.comparison
+
+            # -- Can only check consistency if more than one stem, CO /= COMP | SUPER
+            if co in (ComparisonType.Pos, ComparisonType.X) and decl.which != 9:
+                # -- Check that the stems are the same when expected
+                if (decl.which == 3 and decl.var == 2) or (decl.which == 3 and decl.var == 3 and sts[0][length(sts[0])-1] != 'r'):
+                    if sts[0] != ZZZ_STEM and sts[1] != ZZZ_STEM and sts[0] != sts[1]:
+                        self.prob(output, "  EXPECTED IDENTICAL ADJ STEMS", pt)
+
+                # -- Check that the stems progress as expected
+                if decl.which == 1 and decl.var == 2:
+                    if length(sts[0]) >= 3 and sts[0][length(sts[0])-1] != 'r' and sts[1][length(sts[1])-1] != 'r':
+                        self.prob(output, "  EXPECTED  r and r   (1, 2)  ADJ STEMS", pt)
+
+            # -- General ADJ things
+            # -- Check that ADJ 9 is POS
+            if decl.which == 9 and co != ComparisonType.Pos:
+                self.prob(output, "  EXPECTED  ADJ 9 to be POS", pt)
+
+            # -- Check that there are two and only two stems if POS
+            if co == ComparisonType.Pos and decl.which != 9:
+                if sts[2] != NULL_STEM_TYPE or sts[3] != NULL_STEM_TYPE:
+                    self.prob(output, "  EXPECTED  exactly 2  POS ADJ  STEMS", pt)
+
+            # -- Check that COMP ends in i, mostly
+            if co == ComparisonType.X:
+                if sts[2] != NULL_STEM_TYPE and sts[2] != ZZZ_STEM:
+                    if sts[2][length(sts[2])-1] != 'i':
+                        self.prob(output, "  EXPECTED  ADJ  STEM 3 to end in 'i'", pt)
+
+        elif pt.pofs == PartOfSpeechType.ADV and pt.adv:
+            co = pt.adv.comparison
+            # -- Can only check consistency if more than one stem, CO /= COMP | SUPER
+            if co in (ComparisonType.Pos, ComparisonType.X):
+                # -- Check that there are two and only two stems if POS
+                if co == ComparisonType.Pos and (sts[1] != NULL_STEM_TYPE or sts[2] != NULL_STEM_TYPE):
+                    self.prob(output, "  EXPECTED  exactly 1  POS ADV  STEM ", pt)
+
+            # -- Check that COMP  ends in ius, mostly
+            if co == ComparisonType.X and sts[1] != NULL_STEM_TYPE and sts[1] != ZZZ_STEM:
+                if sts[1][length(sts[1])-3:length(sts[1])] != "ius":
+                    self.prob(output, "  EXPECTED  ADV  STEM 2 to end in 'ius'", pt)
+
+        elif pt.pofs == PartOfSpeechType.V and pt.v:
+            con = pt.v.con
+            # -- Check that V 9 9 has only one stem
+            if con.which == 9 and con.var == 9:
+                if sts[1] != NULL_STEM_TYPE or sts[2] != NULL_STEM_TYPE or sts[3] != NULL_STEM_TYPE:
+                    self.prob(output, "  EXPECTED  exactly 1  V (9, 9)  STEM ", pt)
+            else:
+                # -- Check to see no first verb stem has lingering 'o'
+                if sts[0][length(sts[0])-1] == 'o':
+                    self.prob(output, "  EXPECTED VERB not to have -o 1st stem", pt)
+                
+                # -- Check that the last 2 verb stems progress as expected
+                if con.which == 1 and con.var == 1 and sts[2] != ZZZ_STEM and sts[3] != ZZZ_STEM:
+                    if length(sts[2]) >= 3 and sts[2][length(sts[2])-2:length(sts[2])] == "av":
+                        if sts[3][length(sts[3])-2:length(sts[3])] != "at":
+                            self.prob(output, "  EXPECTED  (1, 1) 3/4  av -> at   VERB STEMS", pt)
+
+        # -- Catch others
+        if pt.pofs in (PartOfSpeechType.N, PartOfSpeechType.ADJ):
+            if length(sts[0]) >= 3 and sts[0][length(sts[0])-1] == 'u' and is_vowel(sts[1][length(sts[1])-2]):
+                self.prob(output, "  CHECK for terminal u or v      ", pt)
+
+    def process_file(self, in_filepath: str, out_filepath: str):
+        print("Takes a DICTLINE form named CHECK.IN, analyzes for possible errors, and produces a report CHECK.OUT")
         try:
-            with open(file_path, "r") as f:
-                # 1. Handle General Blank Stems #[cite: 2997-3000]
-                if d_k == DictionaryFileKind.GENERAL:
-                    line = f.readline()
-                    if line:
-                        ch = line[0:2]
-                        m = int(line[3:7].strip())
-                        n = int(line[8:12].strip())
-                        self._first_indices[(d_k, ' ', ' ')] = m
-                        self._last_indices[(d_k, ' ', ' ')] = n
-
-                # 2. Parse Remaining Indices #[cite: 3001-3010]
-                for line in f:
-                    if not line.strip(): break
-                    ch = line[0:2]
-                    # Whitaker's index format: CH1 CH2 FIRST LAST
-                    # Logic branches based on whether index is single-letter or pair #[cite: 3003-3010]
-                    m = int(line[3:9].strip())
-                    n = int(line[10:16].strip())
+            with open(in_filepath, 'r') as infile, open(out_filepath, 'w') as outfile:
+                for line in infile:
+                    self.s_line = line.ljust(400)
+                    self.line_number += 1
                     
-                    self._first_indices[(d_k, ch[0], ch[1])] = m
-                    self._last_indices[(d_k, ch[0], ch[1])] = n
+                    if self.s_line[18] != ' ' or self.s_line[37] != ' ' or self.s_line[56] != ' ' or self.s_line[75] != ' ' or self.s_line[101] != ' ':
+                        self.error_count += 1
+                        outfile.write(f"LINE{self.line_number}\n      BLANKS not in right place\n{self.s_line.rstrip()}\n")
+                    
+                    de = DictionaryEntry()
+                    # Python slicing translation matching Ada offsets
+                    st1 = self.s_line[0:MAX_STEM_SIZE].ljust(MAX_STEM_SIZE)
+                    st2 = self.s_line[MAX_STEM_SIZE+1:2*MAX_STEM_SIZE+1].ljust(MAX_STEM_SIZE)
+                    st3 = self.s_line[2*MAX_STEM_SIZE+2:3*MAX_STEM_SIZE+2].ljust(MAX_STEM_SIZE)
+                    st4 = self.s_line[3*MAX_STEM_SIZE+3:4*MAX_STEM_SIZE+3].ljust(MAX_STEM_SIZE)
+                    
+                    for st in [st1, st2, st3, st4]:
+                        if has_punctuation(st):
+                            outfile.write(f"LINE{self.line_number}\n   Offset or Punctuation in line      \n{self.s_line[:4*MAX_STEM_SIZE+3]}\n")
 
-            Preface.set_col(33)
-            Preface.put("--  stems") #[cite: 3012]
-            Preface.set_col(55)
-            Preface.put_line("--  Loaded correctly") #[cite: 3013]
+                    try:
+                        # Extract PartEntry and meaning based on fixed positions
+                        pt_str = self.s_line[4*MAX_STEM_SIZE+4:]
+                        pt_obj, _ = PartEntryIOService.get_from_string(pt_str)
+                        mean_str = self.s_line[110:110+80]
+
+                        # Reconstruct the entry for validation
+                        de = DictionaryEntry(stems=[st1, st2, st3, st4], part=pt_obj, mean=mean_str)
+                        self.verify_stems(outfile, de)
+                    except Exception as e:
+                        outfile.write(f"LINE{self.line_number}\n      Exception: {str(e)}\n{self.s_line.rstrip()}\n")
+
+                outfile.write("\n\n\n")
+                outfile.write(f"Number of entries = {self.line_number}\n")
+                outfile.write(f"Number of errors  = {self.error_count}\n")
+                ratio = self.line_number / self.error_count if self.error_count > 0 else 0
+                outfile.write(f"Ratio             = 1 : {ratio:.2f}\n")
+                
+                print(f"Number of entries = {self.line_number}")
+                print(f"Number of errors  = {self.error_count}")
+                print(f"Ratio             = 1 : {ratio:.2f}")
+
         except FileNotFoundError:
-            Preface.put_line(f"Warning: Index file {file_path} not found")
+            print(f"No {in_filepath} file to process")
 
-    def load_bdl_from_disk(self) -> None:
-        """
-        Implementation of Load_Bdl_From_Disk #[cite: 2947, 2975-2991].
-        Pre-caches "blank" stems and single-letter stems into memory for speed.
-        """
-        k = 0
-        
-        # 1. Load Blank Stems (General Only) #[cite: 2977-2981]
-        if (DictionaryFileKind.GENERAL, ' ', ' ') in self._first_indices:
-            d_k = DictionaryFileKind.GENERAL
-            path = Config.path(f"STEMFILE.{d_k.name[:3].upper()}")
-            
-            try:
-                # Simulating binary seek/read of records #[cite: 2980-2981]
-                idx_first = self._first_indices[(d_k, ' ', ' ')]
-                idx_last = self._last_indices[(d_k, ' ', ' ')]
-                
-                # Mock loading for logic parity
-                for j in range(idx_first, idx_last + 1):
-                    # stem_data = self._read_binary_record(path, j)
-                    k += 1
-                    # self.bdl[k] = stem_data
-            except Exception as e:
-                Preface.put_line(f"LOADING BDL FROM DISK failed on {path}") #[cite: 2982]
-
-        # 2. Load Single-Letter Stems #[cite: 2985-2990]
-        for d_k in DictionaryFileKind:
-            if d_k == DictionaryFileKind.LOCAL: break
-            
-            for i in range(ord('a'), ord('z') + 1):
-                char = chr(i)
-                idx_first = self._first_indices.get((d_k, char, ' '), 0)
-                idx_last = self._last_indices.get((d_k, char, ' '), 0)
-                
-                if idx_first > 0:
-                    for j in range(idx_first, idx_last + 1):
-                        # ds = self._read_binary_record(path, j)
-                        k += 1
-                        # self.bdl[k] = ds
-        
-        self.bdl_last = k #[cite: 2991]
-
-# --- Public API Stub (.pyi equivalent) ---
-
-"""
-from typing import Tuple, List, Optional
-from .inflections_package import DictionaryStem
-
-class WordSupportPackage:
-    bdl: List[DictionaryStem]
-    bdl_last: int
-    def first_index(self, input_word: str, d_k: DictionaryFileKind) -> int: ...
-    def last_index(self, input_word: str, d_k: DictionaryFileKind) -> int: ...
-    def load_indices_from_indx_file(self, d_k: DictionaryFileKind) -> None: ...
-    def load_bdl_from_disk(self) -> None: ...
-"""
+if __name__ == "__main__":
+    tool = CheckTool()
+    tool.process_file("CHECK.IN", "CHECK.OUT")

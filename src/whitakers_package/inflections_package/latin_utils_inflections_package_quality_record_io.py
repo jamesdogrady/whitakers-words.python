@@ -119,7 +119,6 @@ class QualityRecord(BaseModel):
                            (other.pack.declension.which, other.pack.declension.var, other.pack.number, other.pack.case, other.pack.gender)
                            
                 case "ADJ" if self.adj and other.adj:
-                    logger.parse("QualityRecord.__lt__ %d %d %s", self.adj.case,other.adj.case,self.adj.case < other.adj.case)
                     return (self.adj.declension.which, self.adj.declension.var, self.adj.number, self.adj.case, self.adj.gender, self.adj.comparison) < \
                            (other.adj.declension.which, other.adj.declension.var, other.adj.number, other.adj.case, other.adj.gender, other.adj.comparison)
                            

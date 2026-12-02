@@ -1,6 +1,8 @@
 import pytest
 import logging
 
+from pathlib import Path
+
 def pytest_addoption(parser):
     parser.addoption( "--runslow", action="store_true", default=False, help="run slow tests")
     parser.addoption("--run-optional", action="store_true", default=False, help="Run optional tests")
@@ -183,12 +185,11 @@ def sample_dict_stem(sample_stem,sample_part_entry) :
     return DictionaryStem(stem=sample_stem,part=sample_part_entry,key=0,mmpc=0);
 
 @pytest.fixture
-def load_test_data_name(request):
-    """Fixture to load JSON data files from the tests/data directory."""
-    def _loader(filename):
-        # request.fspath gives the path of the executing test file
-        test_dir = Path(request.fspath).parent
-        data_file_path = test_dir / "data" / filename
-        return data_file_path
-    return _loader
-
+def data_dir(request):
+    """
+    Returns the path to a 'data' directory located in the same 
+    folder as the test file that requested this fixture.
+    """
+    # request.path gets the pathlib.Path of the executing test file
+    test_dir = request.path.parent
+    return test_dir / "data"

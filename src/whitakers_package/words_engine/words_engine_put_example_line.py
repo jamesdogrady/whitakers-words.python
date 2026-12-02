@@ -70,11 +70,15 @@ class PutExampleLineService:
         mood: Final = verb.tense_voice_mood.mood
         voice_val: VoiceType = verb.tense_voice_mood.voice
         kind: Final = vk
+#  --  Nothing on  (part), gerund,
 
         # 1. Handle Deponent/Semideponent voice shifts 
+#  --  PUT_VERB_EXAMPLE
         if kind == VerbKindType.Dep:
+#  --  Should only have allowed PASSIVE at this point
             voice_val = VoiceType.ACTIVE
         elif kind == VerbKindType.SemiDep and tense in (TenseType.PERF, TenseType.PLUP, TenseType.FUTP):
+#  --  Should only have allowed PASSIVE at this point
             voice_val = VoiceType.ACTIVE
 
         # --- Internal Gloss Helpers ---
@@ -88,6 +92,7 @@ class PutExampleLineService:
             if mood == MoodType.IMP and tense == TenseType.PRES and number == NumberType.P:
                 return "(you) "
             if mood == MoodType.SUB and tense == TenseType.PRES and person == PersonType.P1 and number == NumberType.P:
+#  --  G&L 263 1
                 return "let us "
             
             match number:
@@ -109,6 +114,7 @@ class PutExampleLineService:
 
         def shall() -> str:
             """Determines future tense auxiliary markers #[cite: 3448-3460]."""
+#  --  ACTIVE only  !!!!!!!!!!!!!!!!
             if tense in (TenseType.FUT, TenseType.FUTP):
                 if mood in (MoodType.IND, MoodType.SUB):
                     return "shall " if person == PersonType.P1 else "will "
@@ -123,6 +129,7 @@ class PutExampleLineService:
             if tense in (TenseType.PRES, TenseType.IMPF, TenseType.FUT):
                 return ""
             if tense == TenseType.PERF:
+#  -- works for INF too
                 return "has " if (person == PersonType.P3 and number == NumberType.S) else "have "
             if tense == TenseType.PLUP:
                 return "had" if mood == MoodType.IND else "have "
@@ -150,6 +157,7 @@ class PutExampleLineService:
                             if person in (PersonType.P1, PersonType.P3) and number == NumberType.S: return "been/was "
                             return "been/were "
                         case TenseType.PLUP | TenseType.FUTP: return "been "
+#  --????????
                 case MoodType.INF:
                     return "be " if tense == TenseType.PRES else "been "
                 case MoodType.IMP:
@@ -187,6 +195,7 @@ class PutExampleLineService:
         Main execution logic for Put_Example_Line .
         Renders pedagogical English phrases for various Latin parts of speech.
         """
+#  --  PUT_EXAMPLE_LINE
         if not word_params.get_flag("Do_Examples") or configuration == ConfigurationType.ONLY_MEANINGS:
             return
 
@@ -196,8 +205,10 @@ class PutExampleLineService:
                 match ir.qual.noun.of_case:
                     case CaseType.Gen: sys.stdout.write("~'s; of ~\n")
                     case CaseType.Abl: 
+#  --  Info too much for same line
                         sys.stdout.write("\n     from _ (separ); because of ~ (cause); than ~ (compar); of ~ (circumstance)\n")
                     case CaseType.Dat:
+#  --  Info too much for same line
                         sys.stdout.write("\n     for _ (purpose, reference); to ~ (w/adjectives); to ~ (double dative)\n")
                     case CaseType.Loc: sys.stdout.write("at ~ (place where)\n")
 
@@ -214,12 +225,14 @@ class PutExampleLineService:
                     case ComparisonType.SUPER: sys.stdout.write("most/very ~(ly)\n")
 
             case PartOfSpeechType.V:
+#  --  Verb info too much for same line
                 # Logic: Standard verb examples #[cite: 3527-3528]
                 sys.stdout.write("     ")
                 self.put_verb_example(sys.stdout, ir, de.part.v.kind)
                 sys.stdout.write("\n")
 
             case PartOfSpeechType.VPAR:
+#  --  Verb info too much for same line
                 # Logic: Participle system examples #[cite: 3529-3543]
                 match ir.qual.vpar.tense_voice_mood.tense:
                     case TenseType.PERF:
@@ -238,6 +251,7 @@ class PutExampleLineService:
                                 case CaseType.Abl: sys.stdout.write(f"{prefix}(by/in ~ing)\n")
                                 case CaseType.Acc: sys.stdout.write(f"{prefix}(for ~ing/to ~)\n")
                                 case _: sys.stdout.write(f"{prefix}(~ing)\n")
+#  --  TENSE
 
             case PartOfSpeechType.SUPINE:
                 # Logic: Supine system examples #[cite: 3456-3548]
@@ -245,6 +259,7 @@ class PutExampleLineService:
                     sys.stdout.write("to ~  expresses purpose of verb of motion; may take a direct object\n")
                 elif ir.qual.supine.of_case == CaseType.Abl:
                     sys.stdout.write("to ~  after ADJ indicating aspect/respect in which something is/is done\n")
+#  --  PART
 
 # --- Public API Stub (.pyi equivalent) ---
 

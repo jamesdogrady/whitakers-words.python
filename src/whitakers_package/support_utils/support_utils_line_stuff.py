@@ -147,6 +147,8 @@ class LineStuffService:
         Implementation of internal procedure Get_Stem .
         Extracts the first non-blank sequence from the string.
         """
+        #  --  Count until the first blank
+        #  --  Return that String
         trimmed = source.lstrip()
         if not trimmed:
             return NullStemType, len(source)
@@ -156,6 +158,7 @@ class LineStuffService:
         stem = StringsPackage.head(parts[0], MAX_STEM_SIZE)
         
         # Calculate new offset for Ada logic parity #[cite: 2483]
+        #  --  Return  last
         last = source.find(parts[0]) + len(parts[0])
         return stem, last
 
@@ -164,6 +167,8 @@ class LineStuffService:
         Implementation of procedure Load_Dictionary #[cite: 2473-2557].
         Loads dictionary items and normalizes orthography (v->u, j->i).
         """
+        #  --  For loading a DICTIONARY list from a file
+        #  --  Only used now for DICT.LOC
         path = Path(file_name)
         if not path.exists():
             return
@@ -174,10 +179,12 @@ class LineStuffService:
         with open(path, "r") as f:
             while True:
                 # 1. Read Stems #[cite: 2486]
+                #  --  STEMS
                 st_line, last = StringsPackage.get_non_comment_line(f)
                 if not st_line: break
 
                 # 2. Read Part and Translation #[cite: 2487-2490]
+                #  --  PART
                 line, l = StringsPackage.get_non_comment_line(f)
                 # Note: These assume sub-IO service availability
                 # pt, ll = PartEntryIOService.get_from_string(line[:l])
@@ -185,7 +192,16 @@ class LineStuffService:
                 pt = PartEntry() # Placeholder for actual IO logic
                 tran = TranslationRecord();
 
+                #  --  Specialize for parts
+                #  --  If ADV then look if the CO is something other than X
+                #  --  If so (like POS) then only that stem is active,
+                #  --   and the others => xxx
+                #  --  Same for ADJ
+                #  --  If the ADJ or ADV stems have different first letters then make them
+                #  --  different dictionary entries  --  Do this in LOAD and in DICT.DIC
+
                 # 3. Extract up to 4 stems based on POS #[cite: 2493-2494]
+                #  --  Extract up to 4 stems
                 sts = list(NullStemType)
                 ll = 0
                 for i in range(number_of_stems(pt.pofs)):
@@ -194,10 +210,12 @@ class LineStuffService:
                     ll += next_l
 
                 # 4. Read Meaning #[cite: 2495-2496]
+                #  --  MEANING
                 mean_line, l = StringsPackage.get_non_comment_line(f)
                 mean = StringsPackage.head(mean_line.strip(), MAX_MEANING_SIZE)
 
                 # 5. Normalize first letters for indexing #[cite: 2497-2499]
+                #  --  Now take care of other first letters in a gross way
                 fcs = [CharUtils.v_to_u_and_j_to_i(s[0].lower()) if s and s[0] != ' ' else ' ' for s in sts]
 
                 # 6. Logic: Distribute entry based on differing first letters #[cite: 2499-2554]
@@ -232,6 +250,7 @@ class LineStuffService:
 
         with open(path, "r") as f:
             while True:
+                #  --  STEM
                 stem_line = f.readline()
                 if not stem_line: 
                     break
@@ -243,6 +262,7 @@ class LineStuffService:
                 # Ada logic: Stem, Qual/Tran, then Meaning[cite: 1]
                 stem = StringsPackage.head(stem_line, 18)  # MAX_STEM_SIZE
                 
+                #  --  QUAL, KIND, TRAN
                 qual_line = f.readline()
                 if not qual_line: 
                     break
@@ -254,6 +274,7 @@ class LineStuffService:
                 
                 tran, l3 = TranslationRecordIOService.get_from_string(qual_line[l2:])
                 
+                #  --  MEAN
                 mean_line = f.readline()
                 if not mean_line: 
                     break

@@ -43,7 +43,7 @@ from pathlib import Path
 import sys
 
 # --- Dependencies (Simulated from Latin_Utils) ---
-from .latin_utils.strings_package import StringsPackage
+from ..latin_utils import StringsPackage
 
 # --- Core Data Models ---
 
@@ -78,9 +78,10 @@ class InvertService:
         Reverses the string content while maintaining original length via padding.
         """
         # Logic: Reverse the entire segment
+        # -- ADA comment: for I in 1 .. T'Length loop T (I) := S (S'Last - I + 1);
         reversed_content = s[::-1]
         
-        # Replicates: Head (Trim (T), S'Length)
+        # -- ADA comment: return Head (Trim (T), S'Length);
         # This keeps the reversed text at the front and pads with spaces to the original length
         trimmed = reversed_content.strip()
         return StringsPackage.head(trimmed, len(s))
@@ -91,6 +92,7 @@ class InvertService:
         """
         print("Inverts/reverses the order of columns N1 .. N2 of INVERT.IN -> INVERT.OUT")
         try:
+            # -- ADA comment: Put ("Give an N1 and N2 => "); Get_Line (Parm, Last);
             raw_input = input("Give an N1 and N2 => ").split()
             if len(raw_input) < 2:
                 raise ValueError("Expected two integer values for N1 and N2")
@@ -116,15 +118,18 @@ class InvertService:
         end_idx = params.n2
 
         try:
+            # -- ADA comment: Create (Output, Out_File, "INVERT.OUT");
+            # -- ADA comment: Open (Input, In_File, "INVERT.IN");
             with open(self.input_path, "r", encoding="ascii") as input_file, \
                  open(self.output_path, "w", encoding="ascii") as output_file:
                 
+                # -- ADA comment: while not End_Of_File (Input) loop
                 for line in input_file:
                     raw_line = line.rstrip('\n')
                     
                     # Logic: Only invert if the line is long enough to contain the range
                     if len(raw_line) >= params.n2:
-                        # Replicate slice assignment
+                        # -- ADA comment: Line (N1 .. N2)  := Invert (Line (N1 .. N2));
                         segment = raw_line[start_idx:end_idx]
                         inverted_segment = self.invert_string(segment)
                         
@@ -137,20 +142,17 @@ class InvertService:
                     else:
                         new_line = raw_line
                     
+                    # -- ADA comment: Put ('.');
+                    print('.', end='', flush=True)
+
+                    # -- ADA comment: Put_Line (Output, Line (1 .. Last));
                     output_file.write(new_line + "\n")
 
-            print("Inversion complete.")
+            print("\nInversion complete.")
 
         except Exception as e:
-            print(f"Fatal error during processing: {e}")
-
-# --- Public API Stub (.pyi equivalent) ---
-
-"""
-class InvertService:
-    def __init__(self, input_path: str = "INVERT.IN", output_path: str = "INVERT.OUT"): ...
-    def run(self) -> None: ...
-"""
+            # -- ADA comment: when others => Close (Output);
+            print(f"\nFatal error during processing: {e}")
 
 # --- Execution Entry Point ---
 

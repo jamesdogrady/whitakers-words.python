@@ -290,13 +290,18 @@ class WordsEngineParse:
         if dev_params.get_mdev_flag(MdevType.Do_Syncope) and not self.state.no_syncope:
             logger.parse("Performing syncope")
             self.tricks_service.syncope(input_word, sypa, 0,xp)
+            #  --  Make syncope another array to avoid PA-LAST = 0 problems
+            #  --  Add SYPA to PA
             pa.extend(sypa) # Mirroring concatenation avoiding PA_LAST = 0 edgecase
+            #  --  Clean up so it does not repeat
         self.state.no_syncope = False
 
     def perform_pass(self, input_word: str, pa: List[ParseRecord], xp: Explanations):
+        #  --  This is the core logic of the program, everything else is details
         save_do_fixes = word_params.get_flag("Do_Fixes")
         save_do_only_fixes = dev_params.get_mdev_flag(MdevType.Do_Only_Fixes)
 
+        #  --  Do straight WORDS without FIXES/TRICKS, is the word in the dictionary
         word_params.set_flag("Do_Fixes", False)
         self.roman_numerals_service.roman_numerals(input_word, pa,len(pa), xp)
         logger.info("perform_pass calling word");
@@ -306,18 +311,25 @@ class WordsEngineParse:
             logger.info("perform_pass word found no match, call try_slury")
             self.tricks_service.try_slury(input_word, pa, 0, self.state.line_number, self.state.word_number, xp)
 
+        #  --  Do not SYNCOPE if there is a verb TO_BE or compound already there
         for rec in pa:
             if rec.ir.qual.pofs == PartOfSpeechType.V and rec.ir.qual.verb.con == DecnRecord(which=5, var=1):
                 self.state.no_syncope = True
 
+        #  --  Pure SYNCOPE
         logger.info("perform_pass word trying syncope")
         self.perform_syncope(input_word, pa, xp)
         
+        #  --  There may be a valid simple parse, if so it is most probable
+        #  --  But I have to allow for the possibility that -que is answer,
+        #  --  not colloque V
         have_done_enclitic = False
         self.enclitic(input_word, pa, have_done_enclitic, xp)
  
+        #  --  Restore FIXES
         word_params.set_flag("Do_Fixes", save_do_fixes)
 
+        #  --  Now with only fixes
         if not pa and word_params.get_flag("Do_Fixes"):
             dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,True)
             logger.info("perform_pass no results, try fixes")
@@ -338,6 +350,7 @@ class WordsEngineParse:
 
         TACKONS = getattr(word_package.addons, 'tackons', [])
         
+        #  --  If have parse, only do que of que, ne, ve, (est)
         for i in range(enclitic_limit):
             tack = TACKONS[i].tack.strip();
             less = try_str
@@ -346,10 +359,14 @@ class WordsEngineParse:
                 less = try_str[:-len(tack)]
             logger.parse("enclitic call %d to word [%s]  [%s] [%s]",i,tack,try_str,less)
             if less != try_str:
+                #  --  LESS is less
                 word_package.word(less, pa)
                 if len(pa) == entering_pa_count:
                     self.tricks_service.try_slury(less, pa, entering_pa_count, self.state.line_number, self.state.word_number, xp)
 
+                #  --  Do not SYNCOPE if there is a verb TO_BE or compound
+                #  --  already there; I do this here and below, it might be
+                #  --  combined but it workd now
                 for rec in pa[entering_pa_count:]:
                     q = rec.ir.qual
                     if q.pofs == PartOfSpeechType.V and q.verb.con == DecnRecord(which=5, var=1):
@@ -357,11 +374,13 @@ class WordsEngineParse:
                         break
 
                 self.perform_syncope(input_word, pa, xp)
+                #  --  Restore FIXES
                 save_do_only_fixes = dev_params.get_mdev_flag(MdevType.Do_Only_Fixes)
                 dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,True)
                 word_package.word(input_word, pa)
                 dev_params.set_mdev_flag(MdevType.Do_Only_Fixes,save_do_only_fixes)
                 if len(pa) > entering_pa_count:
+                    #  --  have a possible word
                     qr=QualityRecord(Pofs=PartOfSpeechType.TACKON)
                     ir=InflectionRecord(qual=qr)
                     tackon_record = ParseRecord(
@@ -392,6 +411,7 @@ class WordsEngineParse:
                 
                 # If trick parses were added, insert the enclitic record at the start of the new block
                 if len(trpa) > entering_trpa_last:
+                    #  --  have a possible word
                     qr=QualityRecord(Pofs=PartOfSpeechType.TACKON)
                     ir=InflectionRecord(qual=qr)
                     tackon_record = ParseRecord(
@@ -409,13 +429,17 @@ class WordsEngineParse:
         is_verb_to_be, sum_info = self.is_sum(next_word)
 
         if is_verb_to_be:
+            #  --  On NEXT_WORD = sum, esse, iri
             for rec in pa:
                 q = rec.ir.qual
                 if q.pofs == PartOfSpeechType.Vpar and q.vpar.of_case == CaseType.Nom and q.vpar.number == sum_info.number:
+                    #  --  There is at least one hit;
+                    #  --  fix PA, and advance J over the sum
                     used_next_word = True
                     break
 
             if used_next_word:
+                #  --  There was a PPL hit
                 ppl_on, compound_tvm, ppl_info = self.do_clear_pas_nom_ppl(sum_info, pa, xp)
                 pa.append(ParseRecord(
                     stem=("PPL+" + next_word)[:MAX_STEM_SIZE],
@@ -423,13 +447,17 @@ class WordsEngineParse:
                 ))
 
         elif self.is_esse(next_word) or self.is_fuisse(next_word):
+            #  --  On NEXT_WORD
             for rec in pa:
                 q = rec.ir.qual
                 if q.pofs == PartOfSpeechType.Vpar:
+                    #  --  There is at least one hit;
+                    #  --  fix PA, and advance J over the sum
                     used_next_word = True
                     break
             
             if used_next_word:
+                 #  --  There was a PPL hit
                  ppl_on, compound_tvm, ppl_info = self.do_clear_pas_ppl(next_word, pa, xp)
                  pa.append(ParseRecord(
                      stem=("PPL+" + next_word)[:MAX_STEM_SIZE],
@@ -437,12 +465,17 @@ class WordsEngineParse:
                  ))
 
         elif self.is_iri(next_word):
+            #  --  On NEXT_WORD = sum, esse, iri
+            #  --  Look ahead for sum
             for rec in pa:
                 if rec.ir.qual.pofs == PartOfSpeechType.Supine and rec.ir.qual.supine.of_case == Acc:
+                    #  --  There is at least one hit;
+                    #  --  fix PA, and advance J over the iri
                     used_next_word = True
                     break
             
             if used_next_word:
+                #  --  There was a SUPINE hit
                 self.do_clear_pas_supine(pa, xp)
 
         return used_next_word
@@ -459,22 +492,32 @@ class WordsEngineParse:
         self.perform_pass(input_word, pa, xp)
 
         if not pa and not (word_params.words_mode.flags[ModeKind.IGNORE_UNKNOWN_NAMES] and self.state.capitalized):
+            #  --  WORD failed, try to modify the word
             logger.info("No results after pass, trying tricks");
             if word_params.get_flag("Do_Tricks") :
+                #  --  Turn it off so won't be circular
                 word_params.set_flag("Do_Tricks",False)
                 self.tricks_service.try_tricks(input_word, trpa, 0,self.state.line_number, self.state.word_number, xp)
                 if not trpa:
                     self.tricks_enclitic(input_word, trpa, xp)
+                #  --  Make TRICKS another array to avoid PA-LAST = 0 problems
+                #  --  Add SYPA to PA
                 pa.extend(trpa)
+                #  --  Clean up so it does not repeat
                 word_params.set_flag("Do_Tricks",True)
 
+        #  --  At this point we have done what we can with individual words
+        #  --  Now see if there is something we can do with word combinations
+        #  --  For this we have to look ahead
         if pa and configuration != 0: # configuration enum Only_Meanings check
+            #  --  But PA may be killed by ALLOW in LIST_STEMS
             if word_params.get_flag("Do_Compounds"):
                 used_next_word = self.compounds_with_sum(pa, next_word, xp)
 
         return self.list_service.analyse_word(pa, len(pa), input_word, xp)
 
     def do_qvae_kludge(self, chars: List[str], j2: int, k: int):
+        #  -- QVAE Kludge? No-one's seen QVAAKLUDES since the '70s!
         for i in range(j2, k - 1):
             if chars[i] == 'Q' and chars[i+1] == 'V':
                 chars[i+1] = 'U'
@@ -482,6 +525,8 @@ class WordsEngineParse:
                 chars[i+1] = 'u'
 
     def parse_english_word(self, input_word: str, line: str, last_idx: int, l2: int):
+        #  --  Extract from the rest of the line
+        #  --  Should do AUX here !!!!!!!!!!!!!!!!!!!!!!!!
         self.search_english_service.search_english(input_word, PartOfSpeechType.X)
 
     def report_unknown_error(self, input_line: str):

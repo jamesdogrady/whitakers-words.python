@@ -36,7 +36,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-import asyncio
 import sys 
 from pathlib import Path
 from typing import Final, List, Optional, TextIO
@@ -162,11 +161,11 @@ class ProcessInputService:
                 self.preface.put_string("=>") #[cite: 52]
 
             # Read line with size constraint simulation #[cite: 50, 52]
-            line =  self._async_readline()
+            line = self._readline()
             if not line.strip(): # EOF or empty #[cite: 53]
                 if self.is_standard_input:
                     self.preface.put_string("Blank exits =>") #[cite: 54]
-                    line =  self._async_readline()
+                    line = self._readline()
                     if not line or not self.strings.trim(line): #[cite: 55]
                         return False # Two blank lines exit #[cite: 55]
                 else:
@@ -239,11 +238,10 @@ class ProcessInputService:
         except Exception:
             pass # #[cite: 47]
 
-    def _async_readline(self) -> str:
-        """Helper to read from current input stream asynchronously."""
+    def _readline(self) -> str:
+        """Helper to read from current input stream."""
         if self.is_standard_input:
-            # For terminal interaction, we use a thread-safe executor or standard input loop
-            return  sys.stdin.readline()
+            return sys.stdin.readline()
         return self.input_file_handle.readline()
 
     def _open_input_file(self, filename: str) -> None:

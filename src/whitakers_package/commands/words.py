@@ -37,7 +37,6 @@
 # THE SOFTWARE.
 
 import sys
-import asyncio
 from pathlib import Path
 from typing import List, Optional
 
@@ -91,7 +90,7 @@ class WordsService:
         self.arguments_start = 0
         self.main_engine = WordsMainService(args)
 
-    async def run(self) -> None:
+    def run(self) -> None:
         """
         Main execution flow mapping to the Ada 'WORDS' procedure.
         Handles the logic for determining how the program was invoked.
@@ -102,24 +101,24 @@ class WordsService:
             # 1. Logic based on argument count
             # No arguments implies interactive keyboard mode.
             if self.arg_count == 0:
-                await self._execute_interactive_mode()
+                self._execute_interactive_mode()
             else:
-                await self._execute_command_line_mode()
+                self._execute_command_line_mode()
 
         except Exception as e:
             # Ada: exception when others => PUT_LINE("WORDS terminated...");
             print(f"WORDS terminated on exception: {e}", file=sys.stderr)
             sys.exit(1)
 
-    async def _execute_interactive_mode(self) -> None:
+    def _execute_interactive_mode(self) -> None:
         """Handles simple execution with no parameters."""
         self.state.method = MethodType.Interactive
         self.state.suppress_preface = False
         
         # Invoke the core engine with default user configuration
-        await self.main_engine.run(ConfigurationMode.USER_VERSION)
+        self.main_engine.run(ConfigurationMode.USER_VERSION)
 
-    async def _execute_command_line_mode(self) -> None:
+    def _execute_command_line_mode(self) -> None:
         """
         Handles execution with file names or direct word input.
         Maps the complex logic for argument interpretation.
@@ -157,13 +156,13 @@ class WordsService:
                 self.state.method = MethodType.Command_Line_Input
 
         # Final dispatch to the engine
-        await self.main_engine.run(ConfigurationMode.USER_VERSION)
+        self.main_engine.run(ConfigurationMode.USER_VERSION)
 
 # --- Entry Point ---
 
-async def main():
+def main():
     service = WordsService(sys.argv)
-    await service.run()
+    service.run()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

@@ -110,6 +110,8 @@ class EwdsRecord(BaseModel):
         """Ensures string fields maintain fixed-width parity via space padding."""
         target_size = EWORD_SIZE if info.field_name == "w" else AUX_WORD_SIZE
         return v.ljust(target_size)[:target_size]
+    def __str__(self) :
+        return EwdsRecordIOService.put_to_string(self)
 
 # Null record constant
 NULL_EWDS_RECORD: Final[EwdsRecord] = EwdsRecord()

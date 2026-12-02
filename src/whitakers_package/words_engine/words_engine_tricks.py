@@ -542,21 +542,18 @@ class TricksService:
             pa_last = pa_save
             del pa[pa_save:]
 
-        logger.parse("try_tricks:  tricks_table")
         try:
             tt = get_tricks_table(first_char)
             if iter_tricks(tt): return pa_last
         except Exception:
             pass
 
-        logger.parse("try_tricks:  ANY_TRICKS")
         if iter_tricks(ANY_TRICKS): return pa_last
         
         logger.parse("try_tricks:  adj_terminal_iis")
         if adj_terminal_iis() > pa_save: return pa_last
 
         #  ---------------------------------------------------------------
-        logger.parse("try_tricks:  mediaeval tricks")
         if dev_params.get_mdev_flag(MdevType.Do_Medieval_Tricks):
             #  --      Medieval  ->  Classic
             if iter_tricks(MEDIAEVAL_TRICKS): return pa_last
@@ -565,17 +562,14 @@ class TricksService:
         #  --  Medieval Tricks
         #  ---------------------------------------------------------------
         # Two Words Check
-        logger.parse("try_tricks:  Two words")
         is_capitalized = s.istitle() # Emulates capital check
         if not (word_params.get_flag(ModeKind.IGNORE_UNKNOWN_NAMES.name) and is_capitalized):
             #  --  Don't try on Names
             if dev_params.get_mdev_flag(MdevType.Do_Two_Words):
-                logger.parse("try_tricks:  two_words")
                 if two_words() > pa_save: return pa_last
 
         #  --  It could be an improperly formed Roman Numeral
         # Roman Numerals Check
-        logger.parse("try_tricks:  Roman numerals")
         if self.roman_numerals.only_roman_digits(w):
             try:
                 pr_bad = ParseRecord(stem=StringsPackage.head("Bad Roman Numeral?", 18), d_k=DictionaryKind.Xxx)

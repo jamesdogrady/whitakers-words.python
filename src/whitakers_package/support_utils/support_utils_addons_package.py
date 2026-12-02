@@ -386,6 +386,7 @@ class SuffixEntryIOService:
 
 class AddonsPackage:
     def __init__(self):
+        #  --  To simulate a DICT_IO file, as used previously
         self.tackons: List[TackonItem] = [TackonItem() for _ in range(20)]
         self.packons: List[TackonItem] = [TackonItem() for _ in range(25)]
         self.tickons: List[PrefixItem] = [PrefixItem() for _ in range(10)]
@@ -428,6 +429,7 @@ class AddonsPackage:
         fix_part = StringsPackage.head(st[:j+1], MaxFixSize)
         
         connect = " "
+        #  --  there is no CONNECT CHARACTER
         if j + 1 < l:
             for i in range(j + 1, l):
                 if st[i] != ' ':
@@ -510,6 +512,7 @@ class AddonsPackage:
         line_iter = get_non_comment_lines()
         m_index = 1
 
+        #  --  FIXME this code looks like it's duplicated somewhere else
         while True:
             try:
                 line1 = next(line_iter)
@@ -600,6 +603,7 @@ class AddonsPackage:
                 traceback.print_exc()
                 break
 
+        #  --  Loaded correctly
         print(f"ADDONS loading: {self.num_tackons}+{self.num_packons} TACKONS "
               f"{self.num_tickons}+{self.num_prefixes} PREFIXES "
               f"{self.num_suffixes} SUFFIXES")

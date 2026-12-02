@@ -78,11 +78,13 @@ class RomanNumeralsService:
     @staticmethod
     def a_roman_digit(char: str) -> bool:
         """Determines if a character is a valid Roman numeral digit#cite: 7, 8, 9, 10, 11]."""
+        # --when 'U' | 'u'  => return TRUE;  --  possible but unlikely
         return char.upper() in ('M', 'D', 'C', 'L', 'X', 'V', 'I')
 
     @staticmethod
     def value(char: str) -> int:
         """Returns the integer value of a single Roman numeral digit#cite: 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22]."""
+        # --when 'U' | 'u'  => return    5;  --  possible but unlikely
         match char.upper():
             case 'M': return 1000
             case 'D': return 500
@@ -102,6 +104,7 @@ class RomanNumeralsService:
         Determines and returns the value of a Roman numeral, or 0 if invalid#cite: 23].
         Enforces strict classical constraints.
         """
+        # --  Determines and returns the value of a Roman numeral, or 0 if invalid
         logger.parse("roman_number %s",st)
         s = st.upper()
         if not self.only_roman_digits(s):
@@ -111,8 +114,44 @@ class RomanNumeralsService:
         j = len(s) - 1
         
         try:
+            # --
+            # --NUMERALS IN A STRING ARE ADDED: CC = 200 ; CCX = 210.
+            # --ONE NUMERAL TO THE LEFT of A LARGER NUMERAL IS SUBTRACTED FROM
+            # --THAT NUMBER: IX = 9
+            # --
+            # --SUBTRACT ONLY A SINGLE LETTER FROM A SINGLE NUMERAL.
+            # --VIII FOR 8, NOT IIX; 19 IS XIX, NOT IXX.
+            # --
+            # --SUBTRACT ONLY POWERS of TEN, SUCH AS I, X, or C.
+            # --NOT VL FOR 45, BUT XLV.
+            # --
+            # --DON'T SUBTRACT A LETTER FROM ANOTHER LETTER MORE THAN TEN TIMES
+            # --GREATER.
+            # --ONLY SUBTRACT I FROM V or X, and X FROM L or C.
+            # --NOT IL FOR 49, BUT XLIX. MIM is ILLEGAL.
+            # --
+            # --ONLY IF ANY NUMERAL PRECEDING IS AT LEAST TEN TIMES LARGER.
+            # --NOT VIX FOR 14, BUT XIV.
+            # --NOT  IIX, BUT VIII.
+            # --ONLY IF ANY NUMERAL FOLLOWING IS SMALLER.
+            # --NOT XCL FOR 140, BUT CXL.
+            # --
             while j >= 0:
                 # Ones #cite: 36, 37, 38, 39, 40]
+                # --
+                # --Legal in the Ones position
+                # --  I
+                # --  II
+                # --  III
+                # --  IIII    IV
+                # --  V
+                # --  VI
+                # --  VII
+                # --  VIII
+                # --  VIIII   IX
+                # --
+                # --
+                # --  Ones
                 if s[j] == 'I':
                     total += 1
                     j -= 1
@@ -134,6 +173,20 @@ class RomanNumeralsService:
                     continue
 
                 # Tens #cite: 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+                # --
+                # --Legal in the tens position
+                # --  X
+                # --  XX
+                # --  XXX
+                # --  XXXX    XL
+                # --  L
+                # --  LX
+                # --  LXX
+                # --  LXXX
+                # --  LXXXX   XC
+                # --
+                #
+                # --  Tens
                 if s[j] == 'X':
                     total += 10
                     j -= 1
@@ -210,15 +263,23 @@ class RomanNumeralsService:
         except InvalidRomanNumeralError:
             return 0
         
+        # --  On Only Roman digits
         return total
 
     def bad_roman_number(self, s: str) -> int:
         """
         Determines and returns the value of a Roman numeral using lax rules#cite: 102, 103, 114].
         """
+        # --  Determines and returns the value of a Roman numeral, or 0 if invalid
+        # --  This seems to allow all of Caesar's.   Actually there are no rules
+        # --  if you look at some of the 12-15 century stuff
         if not s or not self.only_roman_digits(s):
             return 0
         
+        # --  Already known that all the Characters may be valid numerals
+        # --  Loop over the String to check validity, start with second place
+        # --PUT_LINE (" In function BAD_ROMAN_NUMBER ");
+        # --PUT_LINE (" BEFORE LOOP      S = " & S);
         s = s.upper()
         total = self.value(s[-1]) #cite: 105]
         decremented_from = total #cite: 106]
@@ -228,6 +289,7 @@ class RomanNumeralsService:
             val_next = self.value(s[i+1])
             
             if val_curr < val_next:
+                # --  Decrement
                 total -= val_curr #cite: 106]
                 decremented_from = val_next #cite: 107]
             elif val_curr == val_next:

@@ -47,8 +47,9 @@ from ..inflections_package import (
      NullStemType, PartOfSpeechType, VerbKindType,
     MAX_STEM_SIZE, MAX_MEANING_SIZE
 )
-from .latin_utils import StringsPackage
-from ../support_utils import MeaningType
+from ..latin_utils import StringsPackage
+from ..support_utils import MeaningType
+# --- Dependencies (Imported from previously migrated modules) ---
 
 # --- Exceptions ---
 
@@ -62,7 +63,7 @@ class UniqpageService:
     """
     Expert migration of the 'Uniqpage' Ada utility to Python 3.12+.
     Transforms the multi-line UNIQUES.LAT format into a single-line .PG format 
-    suitable for sorting and paper dictionary generation #[cite: 3226-3228].
+    suitable for sorting and paper dictionary generation.
     """
 
     def __init__(self, input_path: str = "UNIQUES.LAT", output_path: str = "UNIQPAGE.PG"):
@@ -71,11 +72,11 @@ class UniqpageService:
 
     def run(self) -> None:
         """
-        Main execution loop. Processes the uniques file entry-by-entry #[cite: 3249-3251].
+        Main execution loop. Processes the uniques file entry-by-entry.
         """
         print(f"{self.input_path} -> {self.output_path}")
         print("Takes UNIQUES form, single lines it, puts # at beginning,")
-        print("producing a .PG file for sorting to produce paper dictionary #[cite: 3249-3251].")
+        print("producing a .PG file for sorting to produce paper dictionary")
 
         if not self.input_path.exists():
             print(f"Error: {self.input_path} not found.")
@@ -85,15 +86,23 @@ class UniqpageService:
             with open(self.input_path, "r", encoding="ascii") as input_file, \
                  open(self.output_path, "w", encoding="ascii") as output_file:
                 
-                # Replicates: while not End_Of_File loop #[cite: 3252]
+                # -- ADA comment: FIXME: this if statement was commented out, because it triggered
+                # -- ADA comment: warning "if statement has no effect". I didn't delete it because quite
+                # -- ADA comment: possibly author wanted it to do something. Question is what?
+                # -- ADA comment: if Trim (s (s'First .. last)) /= ""  then   --  Rejecting blank lines
+                # -- ADA comment:    null;
+                # -- ADA comment: end if;
+                
                 while True:
-                    # 1. Read Stem Line #[cite: 3253]
+                    # 1. Read Stem Line
+                    # -- ADA comment: STEM
                     stem_line = input_file.readline()
                     if not stem_line:
                         break
                     stem = StringsPackage.head(stem_line.strip(), MAX_STEM_SIZE)
 
                     # 2. Read Metadata Line (QUAL, KIND, TRAN) 
+                    # -- ADA comment: QUAL, KIND, TRAN
                     meta_line = input_file.readline()
                     if not meta_line:
                         break
@@ -103,28 +112,38 @@ class UniqpageService:
                     # Simplified metadata extraction for the report utility:
                     qual, kind, tran = self._parse_metadata(meta_line)
 
-                    # 3. Read Meaning Line #[cite: 3258]
+                    # 3. Read Meaning Line
+                    # -- ADA comment: MEAN
                     mean_line = input_file.readline()
                     if not mean_line:
                         break
                     meaning = StringsPackage.head(mean_line.strip(), MAX_MEANING_SIZE)
 
-                    # 4. Assemble and Write Single-Line Output #[cite: 3261-3264]
+                    # -- ADA comment: while not END_OF_FILE (UNIQUES_FILE) loop
+                    # -- ADA comment:    S := BLANK_LINE;
+                    # -- ADA comment:    GET_LINE (INPUT, S, LAST);
+                    # -- ADA comment:    if TRIM (S (1 .. LAST)) /= ""  then   --  Rejecting blank lines
+
+                    # 4. Assemble and Write Single-Line Output
                     self._write_output_line(output_file, stem, qual, kind, tran, meaning)
+
+                    # -- ADA comment: end if;  --  Rejecting blank lines
 
             print("Reconstruction complete.")
 
+        except ValueError:
+            # Mirrors Ada's Text_IO.Data_Error suppression
+            pass
         except Exception as e:
-            # Replicates 'exception when others' 
+            # Replicates 'when others' error handling and loop trace print
             print(f"Fatal error during unique page generation: {e}")
+            sys.exit(1)
 
     def _parse_metadata(self, line: str) -> tuple[QualityRecord, KindEntry, TranslationRecord]:
         """
         Positional parser for Whitaker's unique entry metadata block .
         Replicates the sequential 'Get' calls that update the 'L' offset.
         """
-        # In a full system, these would call Quality_Record_IO.Get, etc.
-        # This implementation uses the logic seen in the Ada procedural sequential gets.
         parts = line.split()
         
         # Stubs for positional logic parity
@@ -132,8 +151,8 @@ class UniqpageService:
         kind = KindEntry()
         tran = TranslationRecord()
 
-        # Logic: Extract Pofs and Kind #[cite: 3255]
-        # Logic: Extract Tran flags (Age, Area, Geo, Freq, Source) #[cite: 3255-3257]
+        # Logic: Extract Pofs and Kind
+        # Logic: Extract Tran flags (Age, Area, Geo, Freq, Source)
         if len(parts) >= 2:
             # First non-blank is Qual/Pofs logic
             # Second block often contains the single-character flags
@@ -147,28 +166,30 @@ class UniqpageService:
         
         return qual, kind, tran
 
-    def _write_output_line(self, file: TextIO, stem: str, qual: QualityRecord, 
+def _write_output_line(self, file: TextIO, stem: str, qual: QualityRecord, 
                           kind: KindEntry, tran: TranslationRecord, mean: str) -> None:
         """
-        Formats the output into the standard single-line .PG format #[cite: 3261-3264].
+        Formats the output into the standard single-line .PG format.
         """
-        # 1. Pedagogical Marker and Stem #[cite: 3261]
+        # 1. Pedagogical Marker and Stem
         file.write(f"#{stem}")
 
-        # 2. Quality Record formatting #[cite: 3262]
+        # 2. Quality Record formatting
         # file.write(qual.to_string()) # Simulation of Quality_Record_IO.Put
 
-        # 3. Specific Verb Kind formatting #[cite: 3262-3263]
-        if qual.pofs == PartOfSpeechType.V:
-            # Replicates: if Kind.V_Kind in Gen .. Perfdef #[cite: 3262]
+        # -- ADA comment: PART := (V, (QUAL.V.CON, KIND.V_KIND));
+
+        # 3. Specific Verb Kind formatting
+        # Incorporates the Ada boundary check for Verb_Kind enumeration ranges
+        if qual.pofs == PartOfSpeechType.V and kind.v_kind is not None and VerbKindType.Gen <= kind.v_kind <= VerbKindType.Perfdef:
             # Image usually includes spaces in Whitaker's Ada context
             file.write(f"  {kind.v_kind.name}  ")
 
-        # 4. Metadata Brackets #[cite: 3263-3264]
+        # 4. Metadata Brackets
         # Replicates: [Age Area Geo Freq Source]
         file.write(f" [{tran.age}{tran.area}{tran.geo}{tran.freq}{tran.source}]")
 
-        # 5. Meaning with :: delimiter #[cite: 3264]
+        # 5. Meaning with :: delimiter
         file.write(f" :: {mean}\n")
 
 # --- Public API Stub (.pyi equivalent) ---
