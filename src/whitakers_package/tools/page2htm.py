@@ -37,6 +37,7 @@
 # THE SOFTWARE.
 
 from __future__ import annotations
+import sys
 from typing import Final, Optional
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path

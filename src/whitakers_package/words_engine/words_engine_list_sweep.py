@@ -50,12 +50,13 @@ from ..inflections_package import (
     QualityRecordIOService,
     AgeType,
     NumberType,
+    CaseType,
     MoodType,
     VerbKindType,
     VoiceType,
     TenseType
 )
-from whitakers_package.inflections_package import QualityRecord
+from ..inflections_package import QualityRecord
 from ..dictionary_package import ParseRecord,DictionaryKind
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry
 from .words_context import word_package
@@ -109,14 +110,15 @@ class ListSweepService:
         #  --  NOUN CHECKS
         if pofs == PartOfSpeechType.N:
             if dev_params.get_mdev_flag(MdevType.For_Word_List_Check):
-                noun_case = pr.ir.qual.noun.of_case
+                noun_case = pr.ir.qual.noun.case
                 noun_num = pr.ir.qual.noun.number
                 # Assuming Nom=1, S=1, P=2 mapping based on standard inflections
-                if noun_case >= 1 and noun_num >= 1:
+                # in teh ADA, the else case won't be true if the if cas is true.
+                if CaseType.Nom <= noun_case  and NumberType.S <= noun_num :
                     allowed = True
-                elif noun_case >= 1 and noun_num == 2:
+                elif CaseType.Nom <= noun_case  and noun_num == NumberType.P:
                     allowed = False
-                    mean_str = getattr(de, 'mean', "").lower()
+                    mean_str = getattr(de, 'mean', "")
                     if "pl." in mean_str:
                         allowed = True
                 else:
@@ -124,7 +126,7 @@ class ListSweepService:
 
         elif pofs == PartOfSpeechType.ADJ:
             if dev_params.get_mdev_flag(MdevType.For_Word_List_Check):
-                adj_case = pr.ir.qual.adj.of_case
+                adj_case = pr.ir.qual.adj.case
                 adj_num = pr.ir.qual.adj.number
                 adj_gen = pr.ir.qual.adj.gender
                 allowed = (adj_case >= 1) and (adj_num >= 1) and (adj_gen >= 1)
@@ -331,7 +333,7 @@ class ListSweepService:
                         if (ir_freq == FrequencyType.X or ir_freq < FrequencyType.C ) and (de_freq == FrequencyType.X or de_freq < FrequencyType.D):
                             not_only_uncommon = True
 
-                        if getattr(pr.ir.qual, 'pofs', PartOfSpeechType.X) == PartOfSpeechType.N and getattr(pr.ir.qual.noun, 'declension', None) == (9, 8):
+                        if getattr(pr.ir.qual, 'pofs', PartOfSpeechType.X) == PartOfSpeechType.N and getattr(pr.ir.qual.noun, 'declension', None) == DecnRecord(which=9, var=8):
                             has_noun_abbrev = True
 
             #  --  We order and Trim  within a subset SL, but have to correct the
@@ -385,7 +387,7 @@ class ListSweepService:
                     # Check against A, C, D, L, M
                     pofs = getattr(pr.ir.qual, 'pofs', None)
                     stem_val = pr.stem.strip()
-                    if pofs != PartOfSpeechType.N or (getattr(pr.ir.qual.noun, 'declension', None) != (9, 8)) and (len(stem_val) == 1 and stem_val[0] in ('A', 'C', 'D', 'L', 'M')):
+                    if pofs != PartOfSpeechType.N or (getattr(pr.ir.qual.noun, 'declension', None) != DecnRecord(which=9, var=8)) and (len(stem_val) == 1 and stem_val[0] in ('A', 'C', 'D', 'L', 'M')):
                         #  --SL (I).STEM (1) = 'K'  or      --  No problem here
                         #  --  or
                         ListSweepService.set_trimmed(True)
@@ -476,7 +478,7 @@ class ListSweepService:
             elif (pr.d_k in (DictionaryKind.Addons, DictionaryKind.Xxx) or pofs in (PartOfSpeechType.TACKON, PartOfSpeechType.SUFFIX)) and fix_on:
                 pass
             #  --  Kills TRICKS stuff
-            elif (pr.d_k in (DictionaryKind.Addons, DictionaryKind.Xxx) or pofs == 'X') and not pw_on:
+            elif (pr.d_k in (DictionaryKind.Addons, DictionaryKind.Xxx) or pofs == PartOfSpeechType.X) and not pw_on:
                 pa.pop(j)
                 pa_last -= 1
                 p_last -= 1
@@ -493,6 +495,10 @@ class ListSweepService:
 
         #  --  Last chance to weed out duplicates
         # Compression Loop (Duplicates)
+        # NOTE (Intentional Ada parity): The `opr` update at the end of every iteration
+        # (including after `pa.pop(j)`), skipping `j += 1` in the kept-record branch so
+        # the next pass sees `pr == opr`, and advancing on `pr == opr` match the original
+        # Ada `List_Sweep` loop verbatim. Keep as-is for parity with Whitaker's output.
         if pa_last > 0:
             opr = pa[0]
             j = 1
@@ -518,7 +524,7 @@ class ListSweepService:
                         j  = j + 1;
                 else :
                     j=j+1
-                opr = pr
+                opr = pr  # Intentional Ada parity; see note above.
 
         #  --  Destroy the artificial VAR for PRON 1 X
         # Destroy artificial VAR for PRON 1 X & Fix Verb Conjugations

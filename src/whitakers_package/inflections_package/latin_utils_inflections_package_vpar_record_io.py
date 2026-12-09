@@ -148,20 +148,6 @@ class VparRecordIOService:
         return result.ljust(buffer_length)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: VparRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Vpar_Record).
-        Writes formatted verbal participle metadata directly to a file stream #[cite: 2462-2464].
-        """
-        # Ada: Decn_Record_IO.Put(File, Item.Con); Put(File, ' '); Case_Type_IO.Put(...); ... #[cite: 2462-2464]
-        DecnRecordIOService.put_to_file(file, item.con)
-        file.write(" ")
-        file.write(f"{item.case.value:>{VparRecordIOService.CASE_WIDTH}} ")
-        file.write(f"{item.number.value:>{VparRecordIOService.NUM_WIDTH}} ")
-        file.write(f"{item.gender.value:>{VparRecordIOService.GEND_WIDTH}} ")
-        TenseVoiceMoodRecordIOService.put_to_file(file, item.tense_voice_mood)
-
-    @staticmethod
     def to_bytes(item: VparRecord) -> bytes:
         """
         Packs the VparRecord into a strict binary format compatible with Ada records.

@@ -37,6 +37,7 @@
 # THE SOFTWARE.
 
 from __future__ import annotations
+import sys
 from typing import Final, List, Optional, TextIO, Tuple
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
@@ -44,7 +45,7 @@ from pathlib import Path
 # --- Dependencies (Simulated from previously migrated packages) ---
 from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry,  DictionaryEntryIOService
 
-from ..latin_utils.inflections_package import (
+from ..inflections_package import (
     PartOfSpeechType, 
     MAX_STEM_SIZE, 
     MAX_MEANING_SIZE
@@ -157,7 +158,7 @@ class ListordService:
         """
         Extracts morphological data from a long-format dictionary line.
         """
-        de,c = DictionaryEntryIOService.get_from_string(str)
+        de, c = DictionaryEntryIOService.get_from_string(s)
         return de
 
     def _write_metadata_line(self, output: TextIO, s: str, de: DictionaryEntry) -> None:

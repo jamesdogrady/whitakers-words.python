@@ -137,17 +137,6 @@ class NounRecordIOService:
         return result.ljust(buffer_length)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: NounRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Noun_Record).
-        Writes formatted noun metadata directly to a file stream #[cite: 1200-1202].
-        """
-        # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... #[cite: 1200-1201]
-        file.write(f"{DecnRecordIOService.put_to_string(item.declension):<{NounRecordIOService.DECN_WIDTH}}") #[cite: 1211]
-        file.write(f"{WhitEnumIOService.to_string(CaseType,item.nCase):>{CaseType.get_str_width()}}") #[cite: 1201]
-        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}") #[cite: 1201]
-        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender.value):>{GenderType.get_str_width()}}") #[cite: 1202]
-    @staticmethod
     def to_bytes(item: NounRecord) -> bytes:
         """
         Serializes record to binary for direct ADA compatibility.

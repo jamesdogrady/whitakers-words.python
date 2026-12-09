@@ -240,53 +240,6 @@ class QualityRecordIOService:
                 return QualityRecord(Pofs=pofs), last + last_idx
 
     @staticmethod
-    def get_from_file(file: TextIO) -> QualityRecord:
-        """
-        Implementation of the Get procedure for files [cite: 582-604].
-        """
-        # 1. Read POFS and skip the spacer character [cite: 587]
-        #pofs = PartOfSpeechIOService.get_from_file(file)
-        #file.read(1) # Replaces Spacer reading [cite: 587]
-        pofs = PartOfSpeechType.X
-        
-        # 2. Dispatch [cite: 588-604]
-        match pofs:
-            case PartOfSpeechType.N:
-                return QualityRecord(Pofs=pofs, noun=NounRecordIOService.get_from_file(file))
-            case PartOfSpeechType.PRON:
-                return QualityRecord(Pofs=pofs, pron=PronounRecordIOService.get_from_file(file))
-            case PartOfSpeechType.PACK:
-                return QualityRecord(Pofs=pofs, pack=PropackRecordIOService.get_from_file(file))
-            case PartOfSpeechType.ADJ:
-                return QualityRecord(Pofs=pofs, adj=AdjectiveRecordIOService.get_from_file(file))
-            case PartOfSpeechType.NUM:
-                return QualityRecord(Pofs=pofs, num=NumeralRecordIOService.get_from_file(file))
-            case PartOfSpeechType.ADV:
-                return QualityRecord(Pofs=pofs, adv=AdverbRecordIOService.get_from_file(file))
-            case PartOfSpeechType.V:
-                return QualityRecord(Pofs=pofs, verb=VerbRecordIOService.get_from_file(file))
-            case PartOfSpeechType.VPAR:
-                return QualityRecord(Pofs=pofs, vpar=VparRecordIOService.get_from_file(file))
-            case PartOfSpeechType.SUPINE:
-                return QualityRecord(Pofs=pofs, supine=SupineRecordIOService.get_from_file(file))
-            case PartOfSpeechType.PREP:
-                return QualityRecord(Pofs=pofs, prep=PrepositionRecordIOService.get_from_file(file))
-            case PartOfSpeechType.CONJ:
-                return QualityRecord(Pofs=pofs, conj=ConjunctionRecordIOService.get_from_file(file))
-            case PartOfSpeechType.INTERJ:
-                return QualityRecord(Pofs=pofs, interj=InterjectionRecordIOService.get_from_file(file))
-            case PartOfSpeechType.TACKON:
-                return QualityRecord(Pofs=pofs, tackon=TackonRecordIOService.get_from_file(file))
-            case PartOfSpeechType.PREFIX:
-                return QualityRecord(Pofs=pofs, prefix=PrefixRecordIOService.get_from_file(file))
-            case PartOfSpeechType.SUFFIX:
-                return QualityRecord(Pofs=pofs, suffix=SuffixRecordIOService.get_from_file(file))
-            case PartOfSpeechType.X:
-                return QualityRecord(Pofs=PartOfSpeechType.X)
-            case _:
-                return QualityRecord(Pofs=pofs)
-
-    @staticmethod
     def put_to_string(item: QualityRecord) -> str:
         """
         Implementation of the Put procedure for strings [cite: 687-707].
@@ -315,32 +268,6 @@ class QualityRecordIOService:
 
         # 3. Fill remainder with spaces [cite: 706]
         return res.ljust(QualityRecordIOService.DEFAULT_WIDTH)
-
-    @staticmethod
-    def put_to_file(file: TextIO, item: QualityRecord):
-        """
-        Implementation of the Put procedure for files [cite: 627-645].
-        """
-        # 1. Write POFS and spacer [cite: 627]
-        file.write(f"{item.pofs.value} ")
-        
-        # 2. Dispatch to sub-record Put [cite: 628-643]
-        match item.pofs:
-            case PartOfSpeechType.N: NounRecordIOService.put_to_file(file, item.noun)
-            case PartOfSpeechType.PRON: PronounRecordIOService.put_to_file(file, item.pron)
-            case PartOfSpeechType.PACK: PropackRecordIOService.put_to_file(file, item.pack)
-            case PartOfSpeechType.ADJ: AdjectiveRecordIOService.put_to_file(file, item.adj)
-            case PartOfSpeechType.NUM: NumeralRecordIOService.put_to_file(file, item.num)
-            case PartOfSpeechType.ADV: AdverbRecordIOService.put_to_file(file, item.adv)
-            case PartOfSpeechType.V: VerbRecordIOService.put_to_file(file, item.verb)
-            case PartOfSpeechType.VPAR: VparRecordIOService.put_to_file(file, item.vpar)
-            case PartOfSpeechType.SUPINE: SupineRecordIOService.put_to_file(file, item.supine)
-            case PartOfSpeechType.PREP: PrepositionRecordIOService.put_to_file(file, item.prep)
-            case PartOfSpeechType.CONJ: ConjunctionRecordIOService.put_to_file(file, item.conj)
-            case PartOfSpeechType.INTERJ: InterjectionRecordIOService.put_to_file(file, item.interj)
-            case PartOfSpeechType.TACKON: TackonRecordIOService.put_to_file(file, item.tackon)
-            case PartOfSpeechType.PREFIX: PrefixRecordIOService.put_to_file(file, item.prefix)
-            case PartOfSpeechType.SUFFIX: SuffixRecordIOService.put_to_file(file, item.suffix)
 
         # 3. Padding logic: Replicates the spacer fill in Source 644
         # Since we don't have Col(File) natively, the logic is typically handled by 
@@ -433,6 +360,7 @@ class QualityRecordIOService:
 """
 def load_dictionary_selection() -> DictionaryKind:
         """Interactively determines dictionary kind from user input #[cite: 2466-2468]."""
+        from ..dictionary_package.latin_utils_dictionary_package import DictionaryKind
         prompt = "What dictionary to use, GENERAL or SPECIAL (Reply G or S) => "
         # In modern Python, we'd use an async console reader or standard input
         user_choice = input(prompt).strip().upper()

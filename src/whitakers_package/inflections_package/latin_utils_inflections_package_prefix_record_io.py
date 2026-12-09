@@ -84,14 +84,6 @@ class PrefixRecordIOService:
         return " " * length
 
     @staticmethod
-    def put_to_file(file: TextIO, item: PrefixRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Prefix_Record).
-        In the Ada source, this is a null operation #[cite: 2562-2563].
-        """
-        # Ada: procedure Put is null; #[cite: 2562-2563]
-        pass
-    @staticmethod
     def from_bytes(data: bytes) -> Tuple[PrefixRecord,int]:
         """
         Reads the Ada Direct_IO/Sequential_IO binary representation. 

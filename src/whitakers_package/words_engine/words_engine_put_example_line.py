@@ -37,6 +37,7 @@
 # THE SOFTWARE.
 
 from __future__ import annotations
+import sys
 from typing import Final, Optional, TextIO
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -46,8 +47,9 @@ from ..inflections_package import (
     PersonType, NumberType, TenseType, VoiceType, MoodType, 
     CaseType, ComparisonType, VerbKindType
 )
-from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io  import DictionaryEntry
+from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io import DictionaryEntry
 from ..latin_utils.latin_utils_all_config import word_params
+from ..latin_utils.latin_utils_config import ConfigurationType
 
 # --- Migration Service ---
 
@@ -58,7 +60,7 @@ class PutExampleLineService:
     """
 
     @staticmethod
-    def put_verb_example( ir: InflectionRecord, vk: VerbKindType) -> None:
+    def put_verb_example(ir: InflectionRecord, vk: VerbKindType) -> None:
         """
         Implementation of the internal procedure Put_Verb_Example #[cite: 3428-3510].
         Constructs a composite English translation string using grammatical markers.
@@ -76,113 +78,113 @@ class PutExampleLineService:
 #  --  PUT_VERB_EXAMPLE
         if kind == VerbKindType.Dep:
 #  --  Should only have allowed PASSIVE at this point
-            voice_val = VoiceType.ACTIVE
-        elif kind == VerbKindType.SemiDep and tense in (TenseType.PERF, TenseType.PLUP, TenseType.FUTP):
+            voice_val = VoiceType.Active
+        elif kind == VerbKindType.Semidep and tense in (TenseType.Perf, TenseType.Plup, TenseType.Futp):
 #  --  Should only have allowed PASSIVE at this point
-            voice_val = VoiceType.ACTIVE
+            voice_val = VoiceType.Active
 
         # --- Internal Gloss Helpers ---
 
         def they() -> str:
             """Determines the English pronoun/subject #[cite: 3434-3447]."""
-            if kind == VerbKindType.Imp:
+            if kind == VerbKindType.Impers:
                 return "it "
-            if mood == MoodType.INF:
+            if mood == MoodType.Inf:
                 return "to "
-            if mood == MoodType.IMP and tense == TenseType.PRES and number == NumberType.P:
+            if mood == MoodType.Imp and tense == TenseType.Pres and number == NumberType.P:
                 return "(you) "
-            if mood == MoodType.SUB and tense == TenseType.PRES and person == PersonType.P1 and number == NumberType.P:
+            if mood == MoodType.Sub and tense == TenseType.Pres and person == 1 and number == NumberType.P:
 #  --  G&L 263 1
                 return "let us "
             
             match number:
                 case NumberType.S:
                     match person:
-                        case PersonType.P1: return "I "
-                        case PersonType.P2: return "you "
-                        case PersonType.P3: return "he/it "
+                        case 1: return "I "
+                        case 2: return "you "
+                        case 3: return "he/it "
                 case NumberType.P:
                     match person:
-                        case PersonType.P1: return "we "
-                        case PersonType.P2: return "you "
-                        case PersonType.P3: return "they "
+                        case 1: return "we "
+                        case 2: return "you "
+                        case 3: return "they "
             return ""
 
         def sub_marker() -> str:
             """Determines subjunctive mood markers #[cite: 3505-3506]."""
-            return "may/must/should " if mood == MoodType.SUB else ""
+            return "may/must/should " if mood == MoodType.Sub else ""
 
         def shall() -> str:
             """Determines future tense auxiliary markers #[cite: 3448-3460]."""
 #  --  ACTIVE only  !!!!!!!!!!!!!!!!
-            if tense in (TenseType.FUT, TenseType.FUTP):
-                if mood in (MoodType.IND, MoodType.SUB):
-                    return "shall " if person == PersonType.P1 else "will "
-                if mood == MoodType.IMP:
-                    return "will " if person == PersonType.P1 else "(shall) "
-                if mood == MoodType.INF and tense == TenseType.FUT:
+            if tense in (TenseType.Fut, TenseType.Futp):
+                if mood in (MoodType.Ind, MoodType.Sub):
+                    return "shall " if person == 1 else "will "
+                if mood == MoodType.Imp:
+                    return "will " if person == 1 else "(shall) "
+                if mood == MoodType.Inf and tense == TenseType.Fut:
                     return "be about to be "
             return ""
 
         def have() -> str:
             """Determines perfect system auxiliary markers #[cite: 3461-3469]."""
-            if tense in (TenseType.PRES, TenseType.IMPF, TenseType.FUT):
+            if tense in (TenseType.Pres, TenseType.Impf, TenseType.Fut):
                 return ""
-            if tense == TenseType.PERF:
+            if tense == TenseType.Perf:
 #  -- works for INF too
-                return "has " if (person == PersonType.P3 and number == NumberType.S) else "have "
-            if tense == TenseType.PLUP:
-                return "had" if mood == MoodType.IND else "have "
-            if tense == TenseType.FUTP:
+                return "has " if (person == 3 and number == NumberType.S) else "have "
+            if tense == TenseType.Plup:
+                return "had " if mood == MoodType.Ind else "have "
+            if tense == TenseType.Futp:
                 return "have "
             return ""
 
         def been() -> str:
             """Determines passive voice status markers #[cite: 3470-3487]."""
-            if voice_val != VoiceType.PASSIVE:
+            if voice_val != VoiceType.Passive:
                 return ""
             
             match mood:
-                case MoodType.IND:
+                case MoodType.Ind:
                     match tense:
-                        case TenseType.PRES:
-                            if person == PersonType.P1 and number == NumberType.S: return "am/am being "
-                            if person == PersonType.P3 and number == NumberType.S: return "is/is being "
+                        case TenseType.Pres:
+                            if person == 1 and number == NumberType.S: return "am/am being "
+                            if person == 3 and number == NumberType.S: return "is/is being "
                             return "are/are being "
-                        case TenseType.IMPF:
-                            if person in (PersonType.P1, PersonType.P3) and number == NumberType.S: return "was/was being "
+                        case TenseType.Impf:
+                            if person in (1, 3) and number == NumberType.S: return "was/was being "
                             return "were/were being "
-                        case TenseType.FUT: return "be "
-                        case TenseType.PERF:
-                            if person in (PersonType.P1, PersonType.P3) and number == NumberType.S: return "been/was "
+                        case TenseType.Fut: return "be "
+                        case TenseType.Perf:
+                            if person in (1, 3) and number == NumberType.S: return "been/was "
                             return "been/were "
-                        case TenseType.PLUP | TenseType.FUTP: return "been "
+                        case TenseType.Plup | TenseType.Futp: return "been "
 #  --????????
-                case MoodType.INF:
-                    return "be " if tense == TenseType.PRES else "been "
-                case MoodType.IMP:
+                case MoodType.Inf:
+                    return "be " if tense == TenseType.Pres else "been "
+                case MoodType.Imp:
                     return "be "
             return ""
 
         def ed_suffix() -> str:
             """Determines past/passive suffixes and punctuation #[cite: 3488-3504]."""
             match mood:
-                case MoodType.IMP:
-                    return "!" if voice_val == VoiceType.ACTIVE else "ed!"
-                case MoodType.INF:
-                    return "" if voice_val == VoiceType.ACTIVE else "ed"
-                case MoodType.IND:
-                    if voice_val == VoiceType.ACTIVE:
+                case MoodType.Imp:
+                    return "!" if voice_val == VoiceType.Active else "ed!"
+                case MoodType.Inf:
+                    return "" if voice_val == VoiceType.Active else "ed"
+                case MoodType.Ind:
+                    if voice_val == VoiceType.Active:
                         match tense:
-                            case TenseType.PRES: return "s" if (person == PersonType.P3 and number == NumberType.S) else ""
-                            case TenseType.IMPF:
-                                if person in (PersonType.P1, PersonType.P3) and number == NumberType.S: return "ed/was ~ing"
+                            case TenseType.Pres: return "s" if (person == 3 and number == NumberType.S) else ""
+                            case TenseType.Impf:
+                                if person in (1, 3) and number == NumberType.S: return "ed/was ~ing"
                                 return "ed/were ~ing"
-                            case TenseType.PERF | TenseType.PLUP | TenseType.FUTP: return "ed"
+                            case TenseType.Perf | TenseType.Plup | TenseType.Futp: return "ed"
                     else:
                         return "ed"
-                case MoodType.SUB:
-                    return "ed" if tense in (TenseType.PERF, TenseType.PLUP) else ""
+                case MoodType.Sub:
+                    return "ed" if tense in (TenseType.Perf, TenseType.Plup) else ""
             return ""
 
         # Logic: Assemble They & Sub & Shall & Have & Been & "~" & Ed #[cite: 3510]
@@ -190,19 +192,19 @@ class PutExampleLineService:
         sys.stdout.write(result)
 
     @staticmethod
-    def put_example_line(configuration:bool ,  ir: InflectionRecord, de: DictionaryEntry) -> None:
+    def put_example_line(configuration: ConfigurationType, ir: InflectionRecord, de: DictionaryEntry) -> None:
         """
         Main execution logic for Put_Example_Line .
         Renders pedagogical English phrases for various Latin parts of speech.
         """
 #  --  PUT_EXAMPLE_LINE
-        if not word_params.get_flag("Do_Examples") or configuration == ConfigurationType.ONLY_MEANINGS:
+        if not word_params.get_flag("Do_Examples") or configuration == ConfigurationType.Only_Meanings:
             return
 
         match ir.qual.pofs:
             case PartOfSpeechType.N:
                 # Logic: Noun case-specific examples #[cite: 3511-3519]
-                match ir.qual.noun.of_case:
+                match ir.qual.noun.nCase:
                     case CaseType.Gen: sys.stdout.write("~'s; of ~\n")
                     case CaseType.Abl: 
 #  --  Info too much for same line
@@ -215,37 +217,37 @@ class PutExampleLineService:
             case PartOfSpeechType.ADJ:
                 # Logic: Adjective comparison examples #[cite: 3520-3522]
                 match ir.qual.adj.comparison:
-                    case ComparisonType.COMP: sys.stdout.write("~er; more/too _\n")
-                    case ComparisonType.SUPER: sys.stdout.write("~est; most/very\n")
+                    case ComparisonType.Comp: sys.stdout.write("~er; more/too _\n")
+                    case ComparisonType.Super: sys.stdout.write("~est; most/very\n")
 
             case PartOfSpeechType.ADV:
                 # Logic: Adverb comparison examples #[cite: 3523-3525]
                 match ir.qual.adv.comparison:
-                    case ComparisonType.COMP: sys.stdout.write("more/too ~(ly)\n")
-                    case ComparisonType.SUPER: sys.stdout.write("most/very ~(ly)\n")
+                    case ComparisonType.Comp: sys.stdout.write("more/too ~(ly)\n")
+                    case ComparisonType.Super: sys.stdout.write("most/very ~(ly)\n")
 
             case PartOfSpeechType.V:
 #  --  Verb info too much for same line
                 # Logic: Standard verb examples #[cite: 3527-3528]
                 sys.stdout.write("     ")
-                self.put_verb_example(sys.stdout, ir, de.part.v.kind)
+                PutExampleLineService.put_verb_example(ir, de.part.v.kind)
                 sys.stdout.write("\n")
 
             case PartOfSpeechType.VPAR:
 #  --  Verb info too much for same line
                 # Logic: Participle system examples #[cite: 3529-3543]
                 match ir.qual.vpar.tense_voice_mood.tense:
-                    case TenseType.PERF:
+                    case TenseType.Perf:
                         sys.stdout.write("~ed  PERF PASSIVE PPL often used as ADJ or N (amatus => belov.ed)\n")
-                    case TenseType.PRES:
+                    case TenseType.Pres:
                         sys.stdout.write("~ing  PRES ACTIVE PPL often used as ADJ or N (lov.ing, curl.y)\n")
-                    case TenseType.FUT:
-                        if ir.qual.vpar.tense_voice_mood.voice == VoiceType.ACTIVE:
+                    case TenseType.Fut:
+                        if ir.qual.vpar.tense_voice_mood.voice == VoiceType.Active:
                             sys.stdout.write("about/going/intending/destined to ~  FUT ACTIVE PPL often used as ADJ or N \n")
                         else:
                             # Gerundive/Passive Future Participle logic #[cite: 3534-3543]
                             prefix = "to (/must) be ~ed  FUT PASSIVE PPL, often used as gerund or gerundive "
-                            match ir.qual.vpar.of_case:
+                            match ir.qual.vpar.case:
                                 case CaseType.Gen: sys.stdout.write(f"{prefix}(of ~ing)\n")
                                 case CaseType.Dat: sys.stdout.write(f"{prefix}(to/for ~ing)\n")
                                 case CaseType.Abl: sys.stdout.write(f"{prefix}(by/in ~ing)\n")

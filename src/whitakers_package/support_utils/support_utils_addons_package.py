@@ -249,27 +249,26 @@ class TargetEntryIOService:
         Extracts a 4-byte discriminant, then passes the remainder
         to the appropriate sub-component binary deserializer.
         """
-        pofs_val = struct.unpack('i', b[:4])[0]
-        pofs = WhitEnumIOService.from_bytes(PartOfSpeechType, pofs_val)
+        pofs, c = WhitEnumIOService.from_bytes(PartOfSpeechType, b)
         
         kwargs = {"pofs": pofs}
-        remainder = b[4:]
+        remainder = b[c:]
 
         match pofs:
             case PartOfSpeechType.N:
-                kwargs["n"] = NounEntryIOService.from_bytes(remainder)
+                kwargs["n"],c = NounEntryIOService.from_bytes(remainder)
             case PartOfSpeechType.PRON:
-                kwargs["pron"] = PronounEntryIOService.from_bytes(remainder)
+                kwargs["pron"],c = PronounEntryIOService.from_bytes(remainder)
             case PartOfSpeechType.PACK:
-                kwargs["pack"] = PropackEntryIOService.from_bytes(remainder)
+                kwargs["pack"],c = PropackEntryIOService.from_bytes(remainder)
             case PartOfSpeechType.ADJ:
-                kwargs["adj"] = AdjectiveEntryIOService.from_bytes(remainder)
+                kwargs["adj"] ,c= AdjectiveEntryIOService.from_bytes(remainder)
             case PartOfSpeechType.NUM:
-                kwargs["num"] = NumeralEntryIOService.from_bytes(remainder)
+                kwargs["num"],c = NumeralEntryIOService.from_bytes(remainder)
             case PartOfSpeechType.ADV:
-                kwargs["adv"] = AdverbEntryIOService.from_bytes(remainder)
+                kwargs["adv"] ,c = AdverbEntryIOService.from_bytes(remainder)
             case PartOfSpeechType.V:
-                kwargs["v"] = VerbEntryIOService.from_bytes(remainder)
+                kwargs["v"],c = VerbEntryIOService.from_bytes(remainder)
 
         return TargetEntry(**kwargs)
 
@@ -279,7 +278,7 @@ class TargetEntryIOService:
         Packs the 4-byte discriminant, then appends the binary 
         payload of the sub-component.
         """
-        b = WhitEnumIOService.to_bytes(PartOfSpeechType, entry.pofs)
+        b = WhitEnumIOService.to_bytes(entry.pofs)
 
         match entry.pofs:
             case PartOfSpeechType.N if entry.n:

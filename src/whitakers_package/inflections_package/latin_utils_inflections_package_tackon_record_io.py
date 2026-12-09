@@ -84,15 +84,6 @@ class TackonRecordIOService:
         return " " * length
 
     @staticmethod
-    def put_to_file(file: TextIO, item: TackonRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Tackon_Record).
-        In the Ada source, this is a null operation #[cite: 1121-1122].
-        """
-        # Ada: procedure Put is null; #[cite: 1121-1122]
-        pass
-    
-    @staticmethod
     def from_bytes(data: bytes) -> Tuple[TackonRecord,int]:
         """
         Deserializes a TackonRecord from an Ada binary structure dump.

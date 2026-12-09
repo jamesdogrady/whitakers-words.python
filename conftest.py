@@ -1,3 +1,7 @@
+import os
+import shlex
+import sys
+import sysconfig
 import pytest
 import logging
 
@@ -7,6 +11,12 @@ def pytest_addoption(parser):
     parser.addoption( "--runslow", action="store_true", default=False, help="run slow tests")
     parser.addoption("--run-optional", action="store_true", default=False, help="Run optional tests")
     parser.addoption("--run-failed", action="store_true", default=False, help="Run failed tests")
+    parser.addoption(
+        "--words-cmd",
+        action="store",
+        default=None,
+        help="Command/executable to run for words CLI tests (or set WORDS_EXECUTABLE)",
+    )
 
 
 def pytest_collection_modifyitems(config, items):
@@ -45,7 +55,8 @@ from whitakers_package.inflections_package import (
     VoiceType,
     VerbKindType,
     VerbRecord,
-    NounKindType
+    NounKindType,
+    PronounKindType,
 )
 from whitakers_package.dictionary_package import (
         VerbEntry
@@ -148,7 +159,7 @@ def sample_verb_entry() :
 @pytest.fixture
 def sample_pronoun_entry():
     decn = DecnRecord(which=1,var=6)
-    pronoun_entry = PronounEntry(declension=decn, gender=GenderType.C, kind=PronounKindType.P)
+    pronoun_entry = PronounEntry(declension=decn, kind=PronounKindType.Pers)
     return pronoun_entry
 
 @pytest.fixture
@@ -178,11 +189,35 @@ def sample_part_entry(sample_verb_entry):
 @pytest.fixture
 def sample_dictionary_entry(sample_translation_record,sample_part_entry,sample_stem) :
     stems = [ sample_stem,sample_stem,sample_stem,sample_stem]
-    return DictionaryEntry(stems=stems,part=sample_part_entry,trans=sample_translation_record,mean="Test Entry")
+    return DictionaryEntry(stems=stems,part=sample_part_entry,tran=sample_translation_record,mean="Test Entry")
 
 @pytest.fixture
 def sample_dict_stem(sample_stem,sample_part_entry) :
-    return DictionaryStem(stem=sample_stem,part=sample_part_entry,key=0,mmpc=0);
+    return DictionaryStem(stem=sample_stem,part=sample_part_entry,key=0,mnpc=0);
+
+@pytest.fixture(scope="session")
+def words_cmd(request):
+    """
+    Returns the base command list for invoking the 'words' CLI.
+    Resolution order:
+      1. --words-cmd pytest CLI option
+      2. WORDS_EXECUTABLE environment variable
+      3. Installed 'words' console script in the active Python environment
+      4. Fallback: [sys.executable, "-m", "whitakers_package.commands.words_main"]
+    """
+    override = request.config.getoption("--words-cmd") or os.environ.get("WORDS_EXECUTABLE")
+    if override:
+        return shlex.split(override)
+
+    script_name = "words.exe" if os.name == "nt" else "words"
+    scripts_dir = sysconfig.get_path("scripts")
+    if scripts_dir:
+        candidate = Path(scripts_dir) / script_name
+        if candidate.is_file():
+            return [str(candidate)]
+
+    return [sys.executable, "-m", "whitakers_package.commands.words_main"]
+
 
 @pytest.fixture
 def data_dir(request):

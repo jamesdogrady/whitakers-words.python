@@ -193,27 +193,6 @@ class PartEntryIOService:
         return result.ljust(PartEntryIOService.DEFAULT_WIDTH)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: PartEntry) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Part_Entry).
-        Writes the PartEntry and its variant metadata to a file stream.
-        """
-        # Ada: Part_Of_Speech_Type_IO.Put (File, Item.Pofs);
-        file.write(f"{item.pofs.value} ")
-        
-        # Delegates to specific record IO
-        match item.pofs:
-            case PartOfSpeechType.N if item.n:
-                NounEntryIOService.put_to_file(file, item.n)
-            case PartOfSpeechType.V if item.v:
-                VerbEntryIOService.put_to_file(file, item.v)
-            case PartOfSpeechType.ADJ if item.adj:
-                AdjectiveEntryIOService.put_to_file(file, item.adj)
-            # ... and so on for all parts of speech
-            case _:
-                pass
-
-    @staticmethod
     def to_bytes(item: PartEntry) -> bytes:
         """Writes structural binary data for the PartEntry variant record."""
         result = WhitEnumIOService.to_bytes(item.pofs)

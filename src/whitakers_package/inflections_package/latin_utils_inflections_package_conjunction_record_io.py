@@ -84,14 +84,6 @@ class ConjunctionRecordIOService:
         return " " * length
 
     @staticmethod
-    def put_to_file(file: TextIO, item: ConjunctionRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Conjunction_Record).
-        In the Ada source, this is a null operation #[cite: 2723-2724].
-        """
-        # procedure Put is null; #[cite: 2723-2724]
-        pass
-    @staticmethod
     def to_bytes(item:ConjunctionRecord) -> bytes:
         """
         Serializes the null record to bytes.

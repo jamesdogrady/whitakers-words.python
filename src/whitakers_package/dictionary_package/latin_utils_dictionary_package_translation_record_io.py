@@ -132,21 +132,7 @@ class TranslationRecordIOService:
         return result.ljust(10)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: TranslationRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Translation_Record).
-        Writes formatted translation metadata directly to a file stream.
-        """
-        # Ada: Age_Type_IO.Put(File, Item.Age); Put(File, ' '); Area_Type_IO.Put(File, Item.Area); ...
-        file.write(f"{WhitEnumIOService.to_string(AgeType,item.age):1}")
-        file.write(f"{item.area.value} ")
-        file.write(f"{item.geo.value} ")
-        file.write(f"{item.freq.value} ")
-        file.write(f"{WhitEnumIOService.to_string(FrequencyType, item.freq):1}")
-        file.write(f"{item.source.value}")
- 
-    @staticmethod
-    def from_bytes(data: bytes, offset: int) -> Tuple[TranslationRecord, int]:
+    def from_bytes(data: bytes, offset: int=0) -> Tuple[TranslationRecord, int]:
         """
         Extracts a TranslationRecord from a byte array starting at the given offset.
         Returns the populated TranslationRecord and the number of bytes read.

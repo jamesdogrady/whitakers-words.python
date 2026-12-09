@@ -41,9 +41,8 @@ from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from ..inflections_package import StemType,StemTypeIOService,NullStemType
-from ..support_utils_inflections_package_io import TargetEntryIOService
-from .support_utils_addons_package import TackonEntry
+from ..inflections_package import StemType, StemTypeIOService, NullStemType
+from .support_utils_addons_package import TackonEntry, TargetEntryIOService
 
 # --- Core Data Model ---
 

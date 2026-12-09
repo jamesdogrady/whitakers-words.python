@@ -141,7 +141,7 @@ class InvStemsService:
             print("\nStem inversion complete.")
 
         except Exception as e:
-            print(f"Fatal error during stem inversion: {e}")[cite: 9]
+            print(f"Fatal error during stem inversion: {e}") #[cite: 9]
 
 # --- Public API Stub (.pyi equivalent) ---
 

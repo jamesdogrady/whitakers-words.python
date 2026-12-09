@@ -37,6 +37,7 @@
 # THE SOFTWARE.
 
 from __future__ import annotations
+import struct
 from enum import IntEnum, auto
 from typing import Final, List, Optional, TextIO
 from pydantic import BaseModel, Field, ConfigDict

@@ -115,16 +115,6 @@ class PronounEntryIOService:
         return result.ljust(12) 
 
     @staticmethod
-    def put_to_file(file: TextIO, item: PronounEntry) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Pronoun_Entry).
-        Writes formatted pronoun metadata to a file stream.
-        """
-        # Ada: Decn_Record_IO.Put (File, Item.Decl); Put (File, ' '); Pronoun_Kind_Type_IO.Put (File, Item.Kind);
-        file.write(f"{item.declension.to_string()} ")
-        file.write(f"{WhitEnumIOService.to_string(PronounKindType,item.kind):>{PronounKindType.get_str_width()}}")
-
-    @staticmethod
     def to_bytes(item: PronounEntry) -> bytes:
         """
 

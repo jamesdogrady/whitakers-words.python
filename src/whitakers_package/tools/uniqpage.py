@@ -37,18 +37,20 @@
 # THE SOFTWARE.
 
 from __future__ import annotations
+import sys
 from typing import Final, Optional, TextIO
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from ..inflections_package import (
-    StemType, QualityRecord, KindEntry, TranslationRecord, 
-     NullStemType, PartOfSpeechType, VerbKindType,
+    StemType, QualityRecord, MeaningType,
+    NullStemType, PartOfSpeechType, VerbKindType,
     MAX_STEM_SIZE, MAX_MEANING_SIZE
 )
+from ..dictionary_package import KindEntry
+from ..dictionary_package.latin_utils_dictionary_package_translation_record_io import TranslationRecord
 from ..latin_utils import StringsPackage
-from ..support_utils import MeaningType
 # --- Dependencies (Imported from previously migrated modules) ---
 
 # --- Exceptions ---
@@ -166,8 +168,8 @@ class UniqpageService:
         
         return qual, kind, tran
 
-def _write_output_line(self, file: TextIO, stem: str, qual: QualityRecord, 
-                          kind: KindEntry, tran: TranslationRecord, mean: str) -> None:
+    def _write_output_line(self, file: TextIO, stem: str, qual: QualityRecord, 
+                           kind: KindEntry, tran: TranslationRecord, mean: str) -> None:
         """
         Formats the output into the standard single-line .PG format.
         """

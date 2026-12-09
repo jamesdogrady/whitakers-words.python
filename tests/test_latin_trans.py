@@ -39,10 +39,6 @@
 import pytest
 import subprocess
 
-# Path to the executable you are testing
-# we don't set the path here so we know we are using the officially installed executable which may vary by setup.
-EXECUTABLE = "words"
-
 # Test data: list of tuples containing (argument, expected_output_substring)
 TEST_CASES = [
         pytest.param(["ego"], ["ego                  PRON   5 1 NOM S C","[XXXAX]","I, me (PERS); myself (REFLEX);"],id="ego"),
@@ -60,46 +56,46 @@ TEST_CASES = [
 
 def generate_test_cases()  :
     test_cases =[]
-    f1=open("tests/results.txt","r")
     in_output=False;
     out_lines=[]
     opt_line=""
     test_mark=None
-    for i in f1 :
-        t=i.rstrip();
-        if ( len(t) == 0 ) :
-            if ( in_output) :
-                if test_mark :
-                    test_cases.append(pytest.param(word.split(),out_lines,id=word,marks=test_mark))
-                else :
-                    test_cases.append(pytest.param(word.split(),out_lines,id=word))
-                in_output=False;
-        else :
-            if  t[0] == '"' and t[-1] == '"' :
+    with open("tests/results.txt","r") as f1:
+        for i in f1 :
+            t=i.rstrip();
+            if ( len(t) == 0 ) :
                 if ( in_output) :
                     if test_mark :
                         test_cases.append(pytest.param(word.split(),out_lines,id=word,marks=test_mark))
                     else :
                         test_cases.append(pytest.param(word.split(),out_lines,id=word))
                     in_output=False;
-                word=t[1:-1];
-                out_lines=[]
-                in_output=True;
-                optline=""
             else :
-                if ( in_output ) :
-                    if ( optline == "" ) :
-                        optline=t
-                        print(t)
-                        if optline == "OPTIONAL" :
-                            test_mark = pytest.mark.optional
+                if  t[0] == '"' and t[-1] == '"' :
+                    if ( in_output) :
+                        if test_mark :
+                            test_cases.append(pytest.param(word.split(),out_lines,id=word,marks=test_mark))
                         else :
-                            if optline == "FAILED" :
-                                test_mark = pytest.mark.failed
+                            test_cases.append(pytest.param(word.split(),out_lines,id=word))
+                        in_output=False;
+                    word=t[1:-1];
+                    out_lines=[]
+                    in_output=True;
+                    optline=""
+                else :
+                    if ( in_output ) :
+                        if ( optline == "" ) :
+                            optline=t
+                            print(t)
+                            if optline == "OPTIONAL" :
+                                test_mark = pytest.mark.optional
                             else :
-                                test_mark = None
-                    else :
-                        out_lines.append(t);
+                                if optline == "FAILED" :
+                                    test_mark = pytest.mark.failed
+                                else :
+                                    test_mark = None
+                        else :
+                            out_lines.append(t);
     print("Test_Cases",test_cases)
     if ( in_output) :
         if test_mark :
@@ -159,12 +155,10 @@ def compare_output(request,word,expected,actual) :
 
 
 @pytest.mark.parametrize("arg, expected_output", generate_test_cases())
-def test_executable_output(request,arg, expected_output):
+def test_executable_output(request, words_cmd, arg, expected_output):
     # Split arguments if your arg string contains multiple words (e.g., "-n 5")
     # For robust splitting of command line arguments, use shlex.split(arg)
-    command=[]
-    command.append(EXECUTABLE);
-    command.extend(arg);
+    command = [*words_cmd, *arg]
 
 
     # Run the process

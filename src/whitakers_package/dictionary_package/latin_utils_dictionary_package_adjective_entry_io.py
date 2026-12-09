@@ -56,7 +56,7 @@ class AdjectiveEntry(BaseModel):
     """
     model_config = ConfigDict(validate_assignment=True,frozen=True)
 
-    declension: DecnRecord = Field(default=DecnRecord)
+    declension: DecnRecord = Field(default_factory=DecnRecord)
     comparison: ComparisonType = Field(default=ComparisonType.X)
 
 class AdjectiveEntryIOService:
@@ -93,9 +93,10 @@ class AdjectiveEntryIOService:
         """
         # Ada Integer_IO.Put adds padding based on default field width
         # Using a width of 2 to maintain visual alignment wih the legacy dictionary format
-        output.write(f"{item.declension.value:>2}")
+        output.write(f"{DecnRecordIOService.put_to_string(item.declension):>2}")
         output.write(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>2}")
 
+    @staticmethod
     def put_to_string(item:AdjectiveEntry) -> str :
         buffer: List[str] = []
         buffer.append(DecnRecordIOService.put_to_string(item.declension))

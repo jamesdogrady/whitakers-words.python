@@ -62,7 +62,6 @@ from whitakers_package.inflections_package import (
     NumeralSortType,
     PronounKindType,
     ComparisonType,
-    NumeralSortType,
 )
 from whitakers_package.dictionary_package import (
         VerbEntry,
@@ -115,8 +114,8 @@ MIXED_SERIALIZATION_CASES = [
     ),
     pytest.param(
         AdjectiveEntryIOService, 
-        AdjectiveEntry(declension=DecnRecord(which=1, var=1),case=CaseType.Nom,number = NumberType.S,Gender=GenderType.M,comparison=ComparisonType.Pos), 
-        id="standard AdjectiveEnty"
+        AdjectiveEntry(declension=DecnRecord(which=1, var=1), comparison=ComparisonType.Pos), 
+        id="standard AdjectiveEntry"
     ),
     pytest.param(
         AdverbEntryIOService, 
@@ -130,7 +129,7 @@ MIXED_SERIALIZATION_CASES = [
     ),
     pytest.param(
         PrepositionEntryIOService, 
-        PrepositionEntry(of_case = CaseType.Nom),
+        PrepositionEntry(obj=CaseType.Nom),
         id="standard PrepositionEntry"
     ),
     pytest.param(
@@ -140,7 +139,7 @@ MIXED_SERIALIZATION_CASES = [
     ),
     pytest.param(
         PronounRecordIOService, 
-        PronounRecord(declension=DecnRecord(which=1, var=1),case=CaseType.Nom,number=NumberType.S,gender=GenderType.M), 
+        PronounRecord(decl=DecnRecord(which=1, var=1), of_case=CaseType.Nom, number=NumberType.S, gender=GenderType.M), 
         id="standard PronounRecord"
     ),
     pytest.param(
@@ -155,14 +154,14 @@ MIXED_SERIALIZATION_CASES = [
     ),
     pytest.param(
         PropackEntryIOService, 
-        PropackEntry(declension=DecnRecord(which=1, var=1),case=CaseType.Nom,number = NumberType.S,Gender=GenderType.M), 
+        PropackEntry(declension=DecnRecord(which=1, var=1), kind=PronounKindType.Pers), 
         id="standard PropackEntry"
     ),
     pytest.param(PropackRecordIOService, PropackRecord(), id="standard PropackRecord"),
     pytest.param(AdjectiveRecordIOService, AdjectiveRecord(), id="standard AdjectiveRecord"),
     pytest.param(AdverbRecordIOService, AdverbRecord(), id="standard AdverbRecord"),
-    pytest.param(NumeralRecordIOService, NumeralRecord(declension=DecnRecord(which=1,var=1),case=CaseType.Nom,number=NumberType.S,Gender=GenderType.M,sort=NumeralSortType.Card), id="standard NumeralRecord"),
-    pytest.param(NumeralEntryIOService, NumeralEntry(declension=DecnRecord(which=1,var=1),case=CaseType.Nom,number=NumberType.S,Gender=GenderType.M,sort=NumeralSortType.Card), id="standard NumeralRecord"),
+    pytest.param(NumeralRecordIOService, NumeralRecord(decl=DecnRecord(which=1, var=1), of_case=CaseType.Nom, number=NumberType.S, gender=GenderType.M, sort=NumeralSortType.Card), id="standard NumeralRecord"),
+    pytest.param(NumeralEntryIOService, NumeralEntry(declension=DecnRecord(which=1, var=1), sort=NumeralSortType.Card, value=1), id="standard NumeralEntry with value"),
     pytest.param(SupineRecordIOService, SupineRecord(), id="standard SupineRecord"),
     pytest.param(PrepositionRecordIOService, PrepositionRecord(), id="standard PrepositionRecord"),
     pytest.param(ConjunctionRecordIOService, ConjunctionRecord(), id="standard ConjunctionRecord"),

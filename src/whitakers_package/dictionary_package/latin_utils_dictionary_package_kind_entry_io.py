@@ -44,7 +44,7 @@ from pydantic import BaseModel, Field, ConfigDict
 # --- Dependencies (Imported from previously migrated modules) ---
 
 from ..inflections_package.latin_utils_inflections_package import PartOfSpeechType
-from whitakers_package.inflections_package.latin_utils_inflections_package import WhitEnumIOService,NounKindType,PronounKindType,NumeralValueType,VerbKindType,get_parts_from_string
+from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService,NounKindType,PronounKindType,NumeralValueType,VerbKindType,get_parts_from_string
 
 class KindEntry(BaseModel):
     """
@@ -130,7 +130,7 @@ class KindEntryIOService:
                 val = WhitEnumIOService.to_string(NounKindType,item.n_kind);
                 width = KindEntryIOService.DEFAULT_WIDTH
             case PartOfSpeechType.PRON:
-                val = WhitEnumIOService.to_string(PronounKindType,item.n_kind);
+                val = WhitEnumIOService.to_string(PronounKindType,item.pron_kind);
                 width = KindEntryIOService.DEFAULT_WIDTH
             case PartOfSpeechType.PACK:
                 val = WhitEnumIOService.to_string(PronounKindType,item.pack_kind);
@@ -160,11 +160,3 @@ class KindEntryIOService:
             
         return output
 
-    @staticmethod
-    def put_to_file(file: TextIO, item: KindEntry) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; ...).
-        Writes the formatted kind string to a file stream[cite: 3].
-        """
-        content = KindEntryIOService.put_to_string(item)
-        file.write(content)

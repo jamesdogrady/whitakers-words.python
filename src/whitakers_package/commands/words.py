@@ -43,12 +43,12 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from ..latin_utils.latin_utils_config import ConfigurationMode, MethodType
+from ..latin_utils.latin_utils_config import ConfigurationType, MethodType
 
 from .words_main import WordsMainService
-from .word_parameters import WordParametersService
-from .developer_parameters import DeveloperParametersService
-from .words_engine import InitializationService
+from ..latin_utils.support_utils_word_parameters import WordParametersService
+from ..latin_utils.support_utils_developer_parameters import DeveloperParametersService
+from ..words_engine import InitializationService
 
 # --- Custom Exceptions ---
 
@@ -69,7 +69,7 @@ class WordsState(BaseModel):
     """
     model_config = ConfigDict(validate_assignment=True)
 
-    configuration: ConfigurationMode = ConfigurationMode.USER_VERSION
+    configuration: ConfigurationType = ConfigurationType.User_Version
     method: Optional[MethodType] = None
     suppress_preface: bool = False
     input_line: str = Field(default="", max_length=250)
@@ -95,8 +95,7 @@ class WordsService:
         Main execution flow mapping to the Ada 'WORDS' procedure.
         Handles the logic for determining how the program was invoked.
         """
-        initer = InitializaitionService();
-        initer.initialize();
+        InitializationService.initialize_engine()
         try:
             # 1. Logic based on argument count
             # No arguments implies interactive keyboard mode.
@@ -116,7 +115,7 @@ class WordsService:
         self.state.suppress_preface = False
         
         # Invoke the core engine with default user configuration
-        self.main_engine.run(ConfigurationMode.USER_VERSION)
+        self.main_engine.run(ConfigurationType.User_Version)
 
     def _execute_command_line_mode(self) -> None:
         """
@@ -156,7 +155,7 @@ class WordsService:
                 self.state.method = MethodType.Command_Line_Input
 
         # Final dispatch to the engine
-        self.main_engine.run(ConfigurationMode.USER_VERSION)
+        self.main_engine.run(ConfigurationType.User_Version)
 
 # --- Entry Point ---
 

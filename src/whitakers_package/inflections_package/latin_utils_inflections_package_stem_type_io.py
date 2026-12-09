@@ -57,20 +57,6 @@ class StemTypeIOService:
     DEFAULT_WIDTH: Final[int] = MAX_STEM_SIZE
 
     @staticmethod
-    def get_from_file(file: TextIO) -> StemType:
-        """
-        Implementation of procedure Get (File : in File_Type; Item : out Stem_Type).
-        """
-        chars = list(NULL_STEM_TYPE)
-        for i in range(StemTypeIOService.DEFAULT_WIDTH):
-            c = file.read(1)
-            # Exit loop if EOF or not alphabetical
-            if not c or not (('A' <= c <= 'Z') or ('a' <= c <= 'z')):
-                break
-            chars[i] = c
-        return "".join(chars)
-
-    @staticmethod
     def get_from_stdin() -> StemType:
         """
         Implementation of procedure Get (Item : out Stem_Type).
@@ -83,14 +69,6 @@ class StemTypeIOService:
                 break
             chars[i] = c
         return "".join(chars).ljust(StemTypeIOService.DEFAULT_WIDTH)
-
-    @staticmethod
-    def put_to_file(file: TextIO, item: StemType) -> None:
-        """
-        Implementation of procedure Put (File : in File_Type; Item : in Stem_Type).
-        """
-        # Ensure it conforms to exact fixed width output
-        file.write(item.ljust(StemTypeIOService.DEFAULT_WIDTH)[:StemTypeIOService.DEFAULT_WIDTH])
 
     @staticmethod
     def put_to_stdout(item: StemType) -> None:

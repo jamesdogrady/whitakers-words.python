@@ -87,6 +87,7 @@ class AdverbEntryIOService:
         # A width of 2 is used here to maintain visual parity with the legacy DICTLINE format.
         output.write(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>2}")
 
+    @staticmethod
     def put_to_string(item:AdverbEntry) -> str :
         buffer: List[str] = []
         buffer.append(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>2}")

@@ -47,27 +47,12 @@ from ..inflections_package import (
     MAX_STEM_SIZE, 
     MAX_MEANING_SIZE
 )
+from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
 from .support_utils_addons_package import TackonEntry
 from .support_utils_addons_package import TackonEntryIOService
+from .support_utils_line_stuff import TackonLine
 
 
-# --- Core Data Model ---
-
-class TackonLine(BaseModel):
-    """
-    Expert migration of Tackon_Line from Ada to Python 3.12+.
-    Represents a full line of data for a Latin tackon (enclitic), coordinating its 
-    transformation logic, stem identity, and dictionary meaning.
-    """
-    model_config = ConfigDict(validate_assignment=True, frozen=True)
-
-    pofs: PartOfSpeechType = PartOfSpeechType.TACKON
-    tack: str = Field(default=" " * MAX_STEM_SIZE, max_length=MAX_STEM_SIZE)
-    entr: TackonEntry = Field(default_factory=TackonEntry)
-    meaning: MeaningType = Field(default=" " * MAX_MEANING_SIZE, max_length=MAX_MEANING_SIZE)
-
-
-# --- Migration Service ---
 
 class TackonLineIOService:
     """
@@ -77,7 +62,7 @@ class TackonLineIOService:
 
     # Width constants matching Whitaker's Dictionary_Kind_IO and record defaults
     # Replicates logic: M := L + Dictionary_Kind_IO.Default_Width;
-    POFS_WIDTH: Final[int] = 3 
+    POFS_WIDTH: Final[int] = PartOfSpeechType.get_str_width()
     SPACER: Final[str] = " "
 
     @staticmethod
@@ -93,7 +78,7 @@ class TackonLineIOService:
         # Get (S (L + 1 .. M), P.Pofs, L);
         m = low + TackonLineIOService.POFS_WIDTH
         pofs_segment = source[low : m].strip()
-        pofs = PartOfSpeechType(pofs_segment) if pofs_segment else PartOfSpeechType.TACKON
+        pofs = WhitEnumIOService.from_string(PartOfSpeechType, pofs_segment) if pofs_segment else PartOfSpeechType.TACKON
         
         # 2. Skip Spacer and Parse Tack (Stem)
         # L := M + 1; M := L + Max_Stem_Size; P.Tack := S (L + 1 .. M);
@@ -106,7 +91,7 @@ class TackonLineIOService:
         low = m + 1
         # TackonEntry default width for its internal stem component
         m = low + 18 
-        entry, _ = TackonEntryIOService.get_from_string(source[low:m])
+        entry, _ = TackonEntryIOService.from_string(source[low:m])
         
         # 4. Skip Spacer and Parse Meaning
         # L := M + 1; M := L + Max_Meaning_Size; P.Mean := S (L + 1 .. M); Last := M;
@@ -119,7 +104,7 @@ class TackonLineIOService:
             pofs=pofs,
             tack=tack,
             entr=entry,
-            meaning=meaning
+            mean=meaning
         )
 
         return target, last
@@ -131,10 +116,10 @@ class TackonLineIOService:
         Serializes a TackonLine into a fixed-width segment with space delimiters.
         """
         # Replicates sequential field + spacer assignment logic
-        pofs_part = f"{item.pofs.value:<{TackonLineIOService.POFS_WIDTH}}"
+        pofs_part = f"{WhitEnumIOService.to_string(PartOfSpeechType, item.pofs):<{TackonLineIOService.POFS_WIDTH}}"
         tack_part = item.tack.ljust(MAX_STEM_SIZE)
-        entry_part = TackonEntryIOService.put_to_string(item.entr, buffer_length=18)
-        meaning_part = item.meaning.ljust(MAX_MEANING_SIZE)
+        entry_part = TackonEntryIOService.to_string(item.entr).ljust(18)
+        meaning_part = item.mean.ljust(MAX_MEANING_SIZE)
         
         # Assemble with spacers
         result = (
@@ -145,19 +130,6 @@ class TackonLineIOService:
         )
         
         return result.ljust(buffer_length)
-
-    @staticmethod
-    def put_to_file(file: TextIO, item: TackonLine) -> None:
-        """
-        Implementation of procedure Put (F : File_Type; P : in Tackon_Line).
-        Writes the formatted tackon data line directly to a stream.
-        """
-        # Ada: Put (P.Pofs); Put (' '); Put (P.Tack); Put (' '); Put (P.Entr); ...
-        file.write(f"{item.pofs.value:<{TackonLineIOService.POFS_WIDTH}} ")
-        file.write(f"{item.tack.ljust(MAX_STEM_SIZE)} ")
-        TackonEntryIOService.put_to_file(file, item.entr)
-        file.write(" ")
-        file.write(item.meaning.ljust(MAX_MEANING_SIZE))
 
 # --- Public API Stub (.pyi equivalent) ---
 

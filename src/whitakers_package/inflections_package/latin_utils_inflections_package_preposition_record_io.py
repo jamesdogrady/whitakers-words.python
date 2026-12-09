@@ -109,15 +109,6 @@ class PrepositionRecordIOService:
         return case_part.ljust(buffer_length)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: PrepositionRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Preposition_Record).
-        Writes formatted preposition metadata directly to a file stream #[cite: 2604-2605].
-        """
-        # Ada: Case_Type_IO.Put (File, Item.Of_Case); #[cite: 2605]
-        file.write(f"{WhitEnumIOService.to_string(CaseType,item.of_case):>{CaseType.get_str_width()}}") #[cite: 2609]
-    
-    @staticmethod
     def to_bytes(item: PrepositionRecord) -> bytes:
         """
         Serializes the PrepositionRecord to a raw binary structure payload 

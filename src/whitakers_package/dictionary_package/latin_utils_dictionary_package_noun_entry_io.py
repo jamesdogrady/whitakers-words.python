@@ -118,17 +118,6 @@ class NounEntryIOService:
         return " ".join(parts).ljust(12)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: NounEntry) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Noun_Entry).
-        Writes formatted noun metadata to a file stream #[cite: 3277-3278].
-        """
-        # Ada: Put (File, Item.Decl); Put (File, ' '); Put (File, Item.Gender); ... #[cite: 3278]
-        file.write(f"{item.declension.to_string()} ")
-        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}") #[cite: 3289]
-        file.write(f"{WhitEnumIOService.to_string(NounKindType,item.kind):>{NounKindType.get_str_width()}}" )#[cite: 3291]
-
-    @staticmethod
     def to_bytes(item: NounEntry) -> bytes:
         """
         Serializes NounEntry into direct ADA binary layout.

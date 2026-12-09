@@ -310,21 +310,6 @@ class EnglishSupportService:
         record, _ = EwdsRecordIOService.get_from_string(raw_data)
         return record
 
-    def get_from_file(self) -> Optional[EwdsRecord]:
-        """
-        Implementation of Ewds_Record_Io.Get (F : in Ada.Text_IO.File_Type; P : out Ewds_Record).
-        Reads the next sequential record directly from the initialized ewds_file.
-        """
-        if not self.ewds_file:
-            raise ValueError("EnglishSupportService requires 'ewds_file' to be initialized.")
-            
-        line = self.ewds_file.readline()
-        if not line:
-            return None
-            
-        record, _ = EwdsRecordIOService.get_from_string(line)
-        return record
-
     def write_to_file(self, file: TextIO, item: EwdsRecord) -> None:
         """
         Implementation of procedure Put (F : File_Type; P : in Ewds_Record).

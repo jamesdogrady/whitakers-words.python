@@ -76,7 +76,6 @@ class WordsMainService:
 
     def __init__(self, args: List[str]):
         self.args = args[1:]  # Exclude script name (sys.argv[0])
-        self.suppress_preface = False;
         # this mattters for interactive non-interactive
         self.preface = PrefaceService()
         
@@ -111,13 +110,11 @@ class WordsMainService:
                 # Simple WORDS execution
                 method = MethodType.Interactive
                 config.set_method(method)
-                self.suppress_preface = False
                 InitializationService.initialize_engine()
                 logger.info("WordsMainService:  calling process_input -- Interactive mode")
                 self.processor.process_input(configuration=configuration)
 
             else:
-                self.suppress_preface = True
                 InitializationService.initialize_engine()
 
                 if arg_count == 1:
@@ -128,9 +125,11 @@ class WordsMainService:
                             method = MethodType.Command_Line_Files
                             config.set_method(method)
                             sys.stdin = in_file  # Redirect input
-                            logger.info("WordsMainService:  calling process_input -- input file")
-                            self.processor.process_input(configuration=configuration)
-                            sys.stdin = sys.__stdin__ # Restore
+                            try:
+                                logger.info("WordsMainService:  calling process_input -- input file")
+                                self.processor.process_input(configuration=configuration)
+                            finally:
+                                sys.stdin = sys.__stdin__  # Restore
                     except FileNotFoundError:
                         # Triggers on INPUT - Raised NAME_ERROR therefore it's a word
                         method = MethodType.Command_Line_Input
@@ -147,32 +146,33 @@ class WordsMainService:
                             method = MethodType.Command_Line_Input
                             config.set_method(method)
                     else:
+                        in_file = None
+                        out_file = None
                         try:
                             # Try to open files (The Ada NAME_ERROR kludge)
                             in_file = open(input_name, 'r')
                             out_file = open(output_name, 'w')
-                            
+
                             method = MethodType.Command_Line_Files
                             config.set_method(method)
                             sys.stdin = in_file
                             sys.stdout = out_file
 
-                            self.suppress_preface = True
-                            self.word_params.output_screen_size = sys.maxsize
+                            config.set_output_screen_size(sys.maxsize)
 
                             logger.info("WordsMainService:  calling process_input -- input and output file")
                             self.processor.process_input(configuration=configuration)
 
-                            # Clean up
+                        except FileNotFoundError:
+                            method = MethodType.Command_Line_Input
+                            config.set_method(method)
+                        finally:
                             sys.stdin = sys.__stdin__
                             sys.stdout = sys.__stdout__
-                            in_file.close()
-                            out_file.close()
-
-                        except FileNotFoundError:
-                            method = MethodType.Command_Line_Files
-                            # Clean up partial opens if needed
-                            if 'in_file' in locals() and not in_file.closed: in_file.close()
+                            if in_file is not None and not in_file.closed:
+                                in_file.close()
+                            if out_file is not None and not out_file.closed:
+                                out_file.close()
 
                 elif arg_count == 3:
                     arg1 = self.args[0].strip()
@@ -193,7 +193,6 @@ class WordsMainService:
                 # Process words in command line if we fell back to this method
                 if method == MethodType.Command_Line_Input:
                     config.set_method(method)
-                    self.suppress_preface = True
                     # Assemble Input words, truncated to 250 chars as per Ada spec
                     assembled_args = " ".join([arg.strip() for arg in self.args[arguments_start:]])
                     input_line = assembled_args[:250]
@@ -217,13 +216,15 @@ def main():
     # Default to USER_VERSION as per original procedure spec
     service.run(ConfigurationType.User_Version)
 
-def tracefunc(frame, event, arg, indent=[0]):
+_trace_indent = [0]
+
+def tracefunc(frame, event, arg):
     if event == "call":
-        indent[0] += 2
-        print("-" * indent[0] + "> call function", frame.f_code.co_name)
+        _trace_indent[0] += 2
+        print("-" * _trace_indent[0] + "> call function", frame.f_code.co_name)
     elif event == "return":
-          print("<" + "-" * indent[0], "exit function", frame.f_code.co_name)
-          indent[0] -= 2
+        print("<" + "-" * _trace_indent[0], "exit function", frame.f_code.co_name)
+        _trace_indent[0] -= 2
     return tracefunc
 
 if __name__ == "__main__":

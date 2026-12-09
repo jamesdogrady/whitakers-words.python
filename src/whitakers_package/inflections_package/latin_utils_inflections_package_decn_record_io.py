@@ -122,14 +122,6 @@ class DecnRecordIOService:
         return result.ljust(length)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: DecnRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Decn_Record).
-        Writes formatted declension metadata directly to an output stream #[cite: 2775-2776].
-        """
-        # Ada: Put(File, Item.Which, 1); Put(File, ' '); Put(File, Item.Var, 1); #[cite: 2775-2776]
-        file.write(f"{item.which:1} {item.var:1}")
-    @staticmethod
     def to_bytes(item:DecnRecord) -> bytes:
         """
         Serializes to binary format compatible with Ada's representation.

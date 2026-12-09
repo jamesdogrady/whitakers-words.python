@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from .words_engine.word_package import WordPackageService
 
 
-from ..inflections_package import MAX_MEANING_SIZE, PartOfSpeechType, InflectionRecord
+from ..inflections_package import MAX_MEANING_SIZE, PartOfSpeechType, InflectionRecord, CaseType, NumberType
 from ..dictionary_package import DictionaryKind
 from ..latin_utils import StringsPackage
 from .words_engine_trick_tables import TrickClass, Trick, get_tricks_table, get_slur_tricks_table, ANY_TRICKS, MEDIAEVAL_TRICKS

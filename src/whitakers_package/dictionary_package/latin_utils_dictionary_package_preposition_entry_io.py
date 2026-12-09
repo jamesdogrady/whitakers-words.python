@@ -111,15 +111,6 @@ class PrepositionEntryIOService:
         return case_part.ljust(12) 
 
     @staticmethod
-    def put_to_file(file: TextIO, item: PrepositionEntry) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Preposition_Entry).
-        Writes formatted preposition metadata to a file stream.
-        """
-        # Ada: Case_Type_IO.Put (File, Item.Obj);
-        file.write(f"{WhitEnumIOService.to_string(CaseType,item.obj):>{CaseType.get_str_width()}}")
-
-    @staticmethod
     def from_bytes(data: bytes, offset: int = 0) -> Tuple[PrepositionEntry, int]:
         """
         Deserializes a  PrepositionEntry from binary structure layout mapping Ada records.

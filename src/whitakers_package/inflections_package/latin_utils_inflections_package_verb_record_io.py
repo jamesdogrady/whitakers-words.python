@@ -143,20 +143,6 @@ class VerbRecordIOService:
         return result.ljust(buffer_length)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: VerbRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Verb_Record).
-        Writes formatted verb metadata directly to a file stream #[cite: 1180-1182].
-        """
-        # Ada: Decn_Record_IO.Put(File, Item.Con); Put(File, ' '); ... #[cite: 1180-1181]
-        DecnRecordIOService.put_to_file(file, item.con)
-        file.write(" ")
-        TenseVoiceMoodRecordIOService.put_to_file(file, item.tense_voice_mood)
-        file.write(f" {item.person:>{VerbRecordIOService.PERS_WIDTH}} ")
-        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}")
-        file.write(f"{item.number.value:>{VerbRecordIOService.NUM_WIDTH}}")
-
-    @staticmethod
     def to_bytes(item: VerbRecord) -> bytes:
         """Serializes to binary format approximating Ada memory layout."""
         return (

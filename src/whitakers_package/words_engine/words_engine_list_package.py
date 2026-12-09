@@ -54,6 +54,7 @@ import functools
 import logging
 import traceback
 import sys
+from contextlib import redirect_stdout
 
 # --- Dependencies (Simulated from Project Context) ---
 from ..inflections_package import (
@@ -79,10 +80,13 @@ from ..latin_utils.latin_utils_all_config import dev_params
 from ..latin_utils.latin_utils_all_config import word_params
 from ..latin_utils.latin_utils_all_config import config
 from .words_context import word_package
+from .words_engine_word_package import StorageError
 from ..support_utils import support_utils_addons_package_suffix_entry_io
 from ..inflections_package import EndingRecord
 from ..inflections_package.latin_utils_inflections_package_adverb_record_io import AdverbRecordIOService,AdverbRecord
 from ..inflections_package.latin_utils_inflections_package_adjective_record_io import AdjectiveRecordIOService,AdjectiveRecord
+from ..latin_utils import MethodType
+from ..support_utils.support_utils_word_support_package import DictionaryStem
 
 logger = logging.getLogger(__name__)
 
@@ -101,13 +105,6 @@ class StemInflectionRecord(BaseModel):
         return StemInflectionRecordIOService.to_string(self)
 
 class StemInflectionRecordIOService:
-    @staticmethod
-    def to_bytes(record: StemInflectionRecord) -> bytes:
-        raise NotImplementedError("Binary struct packing for StemInflectionRecord required")
-        
-    @staticmethod
-    def from_bytes(data: bytes) -> StemInflectionRecord:
-        raise NotImplementedError("Binary struct unpacking for StemInflectionRecord required")
     @staticmethod 
     def to_string(item: StemInflectionRecord) -> str :
         return f"stem: {item.stem} ir: {InflectionRecordIOService.put_to_string(item.ir)}"
@@ -121,13 +118,6 @@ class DictionaryMNPCRecord(BaseModel):
         return DictionaryMNPCRecordIOService.to_string(self)
 
 class DictionaryMNPCRecordIOService:
-    @staticmethod
-    def to_bytes(record: DictionaryMNPCRecord) -> bytes:
-        raise NotImplementedError("Binary struct packing for DictionaryMNPCRecord required")
-        
-    @staticmethod
-    def from_bytes(data: bytes) -> DictionaryMNPCRecord:
-        raise NotImplementedError("Binary struct unpacking for DictionaryMNPCRecord required")
     @staticmethod
     def to_string(record: DictionaryMNPCRecord) -> str:
         return f"{record.d_k.name} {record.mnpc} {DictionaryEntryIOService.put_to_string(record.de)}"
@@ -157,13 +147,6 @@ class WordAnalysis(BaseModel):
         return WordAnalysisIOService.to_string(self)
 
 class WordAnalysisIOService:
-    @staticmethod
-    def to_bytes(record: WordAnalysis) -> bytes:
-        raise NotImplementedError("Binary struct packing for WordAnalysis required")
-        
-    @staticmethod
-    def from_bytes(data: bytes) -> WordAnalysis:
-        raise NotImplementedError("Binary struct unpacking for WordAnalysis required")
     @staticmethod
     def to_string(item: WordAnalysis) -> str :
         i=0
@@ -211,7 +194,6 @@ class ListPackageService:
         self.output_screen_size: int = 24  
         self.line_number: int = 0
         self.word_number: int = 0
-        self.unknowns_file: Optional[TextIO] = None
 
     @staticmethod
     def get_max_meaning_size() -> int:
@@ -221,7 +203,7 @@ class ListPackageService:
     @staticmethod
     def put_pearse_code( code: Symbol) -> None:
         if dev_params.state.get("Do_Pearse_Codes", False):
-            sys.stdout.write(PearseCodeService.pearse_format(code))
+            sys.stdout.write(PearseCodeService.format_code(code))
 
     def put_dictionary_flags(self , de: DictionaryEntry) -> bool:
         hit = False
@@ -719,70 +701,190 @@ class ListPackageService:
                 if caption:
                     PutStatService.put_stat(dev_params,f"ADDON {caption} at {self.line_number:08} {self.word_number:04}   {w[:20]}   {pa[i].stem}  {pa[i].mnpc}")
 
-    def list_unknowns(self , input_line: str, raw_word: str) -> None:
-#  -- update local dictionary, and handling of caps, temporarily disabled
-        if word_params.get_flag("Write_Output_To_File"):
-            self.put_pearse_code(Symbol.UNKNOWNS_2)
-            sys.stdout.write(f"{raw_word}".ljust(30))
-            sys.stdout.write(f"{self.line_number:7}{self.word_number:7}    ========   UNKNOWN    \n")
-        else:
-#  --  Just screen Output
-            if dev_params.state.get("Do_Pearse_Codes", False):
-                sys.stdout.write("04 ")
-            sys.stdout.write(f"{raw_word}".ljust(30))
-            sys.stdout.write("    ========   UNKNOWN    \n")
+    def list_unknowns(
+        self,
+        input_line: str,
+        raw_word: str,
+        output: Optional[TextIO] = None,
+    ) -> None:
+        out = output or sys.stdout
+        unk_file = word_params.unknowns_file
 
-        if word_params.get_flag("Write_Unknowns_To_File") and self.unknowns_file:
-            if dev_params.state.get("Include_Unknown_Context", False):
-                sys.stdout.write(f"{input_line}\n")
-                self.unknowns_file.write(f"{input_line}\n")
-            
-            self.put_pearse_code(Symbol.UNKNOWNS_2)
-            self.unknowns_file.write(f"{raw_word}".ljust(30))
-            self.unknowns_file.write(f"{self.line_number:7}{self.word_number:7}    ========   UNKNOWN    \n")
+        def _write_pearse(stream: TextIO, code: Symbol) -> None:
+            if dev_params.state.get("Do_Pearse_Codes", False):
+                stream.write(PearseCodeService.format_code(code))
+
+        # update local dictionary, and handling of caps, temporarily disabled
+        if word_params.get_flag("Write_Output_To_File"):
+            _write_pearse(out, Symbol.UNKNOWN_NAME)
+            out.write(f"{raw_word}".ljust(29))
+            out.write(f"{self.line_number:7}{self.word_number:7}    ========   UNKNOWN    \n")
+        else:
+            # Just screen output
+            _write_pearse(out, Symbol.UNKNOWN_NAME)
+            out.write(f"{raw_word}".ljust(29))
+            out.write("    ========   UNKNOWN    \n")
+
+        if word_params.get_flag("Write_Unknowns_To_File") and unk_file and not unk_file.closed:
+            if (
+                dev_params.state.get("Include_Unknown_Context", False)
+                or dev_params.state.get("Do_Only_Initial_Word", False)
+            ):
+                out.write(f"{input_line}\n")
+                unk_file.write(f"{input_line}\n")
+
+            _write_pearse(unk_file, Symbol.UNKNOWN_NAME)
+            unk_file.write(f"{raw_word}".ljust(29))
+            unk_file.write(
+                f"{self.line_number:7}{self.word_number:7}    ========   UNKNOWN    \n"
+            )
 
         if word_params.get_flag("Do_Stems_For_Unknown"):
-            self.list_neighborhood(output, raw_word)
-            if word_params.get_flag("Write_Unknowns_To_File") and self.unknowns_file:
-                self.list_neighborhood(self.unknowns_file, raw_word)
+            write_out = word_params.get_flag("Write_Output_To_File")
+            write_unk = word_params.get_flag("Write_Unknowns_To_File")
+            if write_out or config.get_method_type() == MethodType.Interactive:
+                self.list_neighborhood(raw_word, output=out)
+            # This is not how it works in ADA.  Antigravity suggested this fix in ADA, this will only be written
+            # if Write_Output_To_File is set.
+            if write_unk and unk_file and not unk_file.closed:
+                self.list_neighborhood(raw_word, output=unk_file)
+
+    def list_entry(
+        self,
+        d_k: DictionaryKind,
+        mn: int,
+        mm: int,
+        output: Optional[TextIO] = None,
+    ) -> None:
+        out = output or sys.stdout
+        de = word_package.read_dictionary_entry(d_k, mn)
+        out.write("=>  ")
+        if out is sys.stdout:
+            self.put_dictionary_form(d_k, mn, de)
+        else:
+            with redirect_stdout(out):
+                self.put_dictionary_form(d_k, mn, de)
+        # Trim to mm so it won't line wrap / put CR
+        out.write(StringsPackage.head(de.mean, mm).strip() + "\n")
+
+    def list_neighborhood(
+        self,
+        input_word: str,
+        output: Optional[TextIO] = None,
+    ) -> None:
+        out = output or sys.stdout
+        d_k = DictionaryKind.General
+        mm = MAX_MEANING_PRINT_SIZE if out is sys.stdout else MAX_MEANING_SIZE
+
+        unk_mnpc = self.unknown_search(StringsPackage.head(input_word, MAX_STEM_SIZE))
+        if unk_mnpc > 0:
+            out.write("----------  Entries in GENERAL Dictionary around the UNKNOWN  ----------\n")
+            if out is sys.stdout and hasattr(out, "name") and sys.stdin.isatty():
+                word_package.pause(out)
+            start_mn = max(1, unk_mnpc - 5)
+            for mn in range(start_mn, unk_mnpc + 4):
+                try:
+                    self.list_entry(d_k, mn, mm, out)
+                except (StorageError, EOFError):
+                    break
 
     def unknown_search(self, unknown: str) -> int:
-        index_on = unknown.lower()
-        
+        d_k = DictionaryKind.General
+        index_on = StringsPackage.head(StringsPackage.lower_case(unknown), MAX_STEM_SIZE)
+        ds = DictionaryStem()
+
         def first_two(w: str) -> str:
-#  --  'v' could be represented by 'u'
-#  --  like the new Oxford Latin Dictionary
-#  --  Fixes the first two letters of a word/stem which can be done right
-            s = w.lower()
+            # 'v' could be represented by 'u' like the new Oxford Latin Dictionary.
+            # Fixes the first two letters of a word/stem which can be done right.
+            if not w:
+                return w
             chars = list(w)
-            if len(s) == 1:
-                chars[0] = CharUtils.v_to_u_and_j_to_i(w[0])
-            elif len(s) > 1:
-                chars[0] = CharUtils.v_to_u_and_j_to_i(w[0])
-                chars[1] = CharUtils.v_to_u_and_j_to_i(w[1])
+            if len(chars) == 1:
+                chars[0] = CharUtils.v_to_u_and_j_to_i(chars[0])
+            else:
+                chars[0] = CharUtils.v_to_u_and_j_to_i(chars[0])
+                chars[1] = CharUtils.v_to_u_and_j_to_i(chars[1])
             return "".join(chars)
-            
-        search_term = first_two(index_on)
-#  --######################
-        # Mock binary search on legacy struct file returning MNPC index
-        return 1
 
-    def list_entry(self , d_k: DictionaryKind, mn: int, mm: int) -> None:
-        de = DictionaryEntry() # Mock read
-        sys.stdout.write("=>  ")
-#  --TEXT_IO.PUT_LINE (OUTPUT, DICTIONARY_FORM (DE));
-        self.put_dictionary_form(d_k, mn, de)
-#  --  so it won't line wrap/Put CR
-        sys.stdout.write(StringsPackage.head(de.mean, mm).strip() + "\n")
+        dict_available = getattr(word_package, "dictionary_available", None)
+        if dict_available is not None and not dict_available.get(d_k, False):
+            return 0
 
-    def list_neighborhood(self , input_word: str) -> None:
-        mm = self.get_max_meaning_size(output)
-        unk_mnpc = self.unknown_search(StringsPackage.head(input_word, MAX_STEM_SIZE))
-        
-        if unk_mnpc > 0:
-            sys.stdout.write("----------  Entries in GENERAL Dictionary around the UNKNOWN  ----------\n")
-            for mn in range(unk_mnpc - 5, unk_mnpc + 4):
-                self.list_entry(output, DictionaryKind.General, mn, mm)
+        stem_files = getattr(word_package, "stem_files", None)
+        existing_handle = stem_files.get(d_k) if stem_files is not None else None
+        opened_here = existing_handle is None or getattr(existing_handle, "closed", False)
+        if opened_here:
+            word_package.open_stem_file(d_k)
+
+        try:
+            search_term = first_two(index_on)
+            index_first = word_package.word_support.first_index(search_term, d_k)
+            index_last = word_package.word_support.last_index(search_term, d_k)
+
+            if index_first > 0 and index_first <= index_last:
+                j1 = index_first
+                j2 = index_last
+                jj = 0
+                first_try = True
+                second_try = True
+                j = (j1 + j2) // 2
+
+                while True:
+                    if (j1 == j2 - 1) or (j1 == j2):
+                        if first_try:
+                            j = j1
+                            first_try = False
+                        elif second_try:
+                            j = j2
+                            second_try = False
+                        else:
+                            jj = j
+                            break
+
+                    curr_ds = word_package.read_dictionary_stem(d_k, j)
+                    if curr_ds is None:
+                        break
+                    ds = curr_ds
+                    ds_stem_lower = StringsPackage.lower_case(ds.stem)
+
+                    if word_package.ltu_str(ds_stem_lower, index_on):
+                        j1 = j
+                        j = (j1 + j2) // 2
+                    elif word_package.gtu_str(ds_stem_lower, index_on):
+                        j2 = j
+                        j = (j1 + j2) // 2
+                    else:
+                        matched_ds = ds
+                        jj = j
+                        for i in range(j, j1 - 1, -1):
+                            scan_ds = word_package.read_dictionary_stem(d_k, i)
+                            if scan_ds is not None and word_package.equ_str(
+                                StringsPackage.lower_case(scan_ds.stem), index_on
+                            ):
+                                jj = i
+                                matched_ds = scan_ds
+                            else:
+                                break
+
+                        for i in range(j + 1, j2 + 1):
+                            scan_ds = word_package.read_dictionary_stem(d_k, i)
+                            if scan_ds is not None and word_package.equ_str(
+                                StringsPackage.lower_case(scan_ds.stem), index_on
+                            ):
+                                jj = i
+                                matched_ds = scan_ds
+                            else:
+                                break
+                        ds = matched_ds
+                        break
+
+            return ds.mnpc
+        finally:
+            if opened_here:
+                stem_files = getattr(word_package, "stem_files", None)
+                if stem_files and d_k in stem_files and stem_files[d_k] is not None:
+                    stem_files[d_k].close()
+                    stem_files[d_k] = None
 
     def analyse_word(self, pa: List[ParseRecord], pa_last: int, raw_word: str, xp: Explanations) -> WordAnalysis:
 #  --  Since this procedure weeds out possible parses, if it weeds out all

@@ -83,14 +83,6 @@ class SuffixRecordIOService:
         return " " * length
 
     @staticmethod
-    def put_to_file(file: TextIO, item: SuffixRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Suffix_Record).
-        In the Ada source, this is a null operation #[cite: 3140-3141].
-        """
-        pass
-    
-    @staticmethod
     def to_bytes(item: SuffixRecord) -> bytes:
         """
         Serializes the record to binary for direct Ada structure compatibility.

@@ -169,7 +169,6 @@ class WordPackageService:
         self.stem_files: Dict[DictionaryKind, Any] = {}
         self.inflections_file: Optional[Any] = None
         self.ewds_file: Optional[Any] = None
-        self.unknowns_file: Optional[TextIO] = None
         self.word_support = WordSupportPackage()
         self.dictionary_available: Dict[DictionaryKind, bool] = {
             DictionaryKind.General: False,
@@ -195,6 +194,7 @@ class WordPackageService:
     
     def pause(self, output: TextIO) -> None:
         if dev_params.get_mdev_flag(MdevType.Pause_In_Screen_Output):
+            self.method = config.get_method_type()
             if self.method in (MethodType.Interactive, MethodType.Command_Line_Input):
                 if output.name == sys.stdout.name:
                     print("                          MORE - hit RETURN/ENTER to continue")
@@ -1508,14 +1508,14 @@ class WordPackageService:
 
         except StorageError as e:
             print(f"STORAGE_ERROR exception in WORD while processing =>{raw_word}")
-            if word_params.get_flag("Write_Unknowns_To_File") and self.unknowns_file:
-                self.unknowns_file.write(f"{raw_word:<20}========   STORAGE_ERROR  \n")
+            if word_params.get_flag("Write_Unknowns_To_File") and word_params.unknowns_file:
+                word_params.unknowns_file.write(f"{raw_word:<20}========   STORAGE_ERROR  \n")
             del pa[pa_save:]
         except Exception as e:
             logger.error(f"exception in WORD while processing =>{raw_word} {e}")
             traceback.print_exc()
-            if word_params.get_flag("Write_Unknowns_To_File") and self.unknowns_file:
-                self.unknowns_file.write(f"{raw_word:<20}========   ERROR: {e}  \n")
+            if word_params.get_flag("Write_Unknowns_To_File") and word_params.unknowns_file:
+                word_params.unknowns_file.write(f"{raw_word:<20}========   ERROR: {e}  \n")
             del pa[pa_save:]
         logger.debug("word:  done PA LEN = %d",len(pa))
         for i in pa :

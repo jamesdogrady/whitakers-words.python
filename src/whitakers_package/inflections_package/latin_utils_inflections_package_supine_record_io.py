@@ -100,7 +100,7 @@ class SupineRecordIOService:
             con, next_pos = DecnRecordIOService.get_from_string(source[low:])
             parts = get_parts_from_string(source,3,next_pos)
             if ( len(parts) != 3 ) :
-                return(SupineRecord(),next_posj)
+                return (SupineRecord(), next_pos)
             
             of_case = WhitEnumIOService.from_string(CaseType,parts[0][0])
             

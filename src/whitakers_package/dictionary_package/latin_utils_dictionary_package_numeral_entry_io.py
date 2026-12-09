@@ -127,18 +127,6 @@ class NumeralEntryIOService:
         # Fill remainder of string with spaces as per Ada 'others => ' ''#[cite: 3364].
         return result.ljust(12)
 
-    @staticmethod
-    def put_to_file(file: TextIO, item: NumeralEntry) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Numeral_Entry).
-        Writes formatted numeral metadata to a file stream #[cite: 3349-3350].
-        """
-        # Ada: Put(File, Item.Decl); Put(File, ' '); Put(File, Item.Sort); ... #[cite: 3350]
-        file.write(f"{item.declension.to_string()} ")
-        file.write( f"{WhitEnumIOService.to_string(NumeralSortType,item.sort):>1}")
-        # Writing integer with specific width#[cite: 3350].
-        file.write(f"{item.value:>{NumeralEntryIOService.NUM_OUT_SIZE}}")
-
     
     @staticmethod
     def from_bytes(data: bytes, offset: int = 0) -> Tuple[NumeralEntry, int]:

@@ -268,10 +268,9 @@ class MakeewdsService:
                                     if not is_pure:
                                         word_slice = WeedService.weed(word_slice, pofs)
                                     if ( word_slice != "".join(cs_list[w_start:w_end+1])) :
-                                         print("Weeded ",word_slice);
-                                    # Pad or truncate if the return size differs to strictly match ADA bounds, 
-                                    # though ideally the Weed services return the exact same length string.
-                                    cs_list[w_start:w_end+1] = list(word_slice.ljust(w_end - w_start + 1)[:w_end - w_start + 1])
+                                        # Pad or truncate if the return size differs to strictly match ADA bounds, 
+                                        # though ideally the Weed services return the exact same length string.
+                                        cs_list[w_start:w_end+1] = list(word_slice.ljust(w_end - w_start + 1)[:w_end - w_start + 1])
                                     
                                 w_start = iw + 1
 
@@ -357,9 +356,7 @@ class MakeewdsService:
                        # stems = [ stem1,stem2,stem3,stem4 ]
 
                         # Use existing IO service for complex records [cite: 330-334]
-                        print("Getting dict entry",line);
                         de, _ = DictionaryEntryIOService.get_from_string(line)
-                        print("Got dict entry");
                         
                         # Process based on POFS [cite: 338-339]
                         if de.part.pofs == PartOfSpeechType.V and de.part.v.con.which == 8:
@@ -367,18 +364,13 @@ class MakeewdsService:
 
                         # Core extraction logic [cite: 339]
                         meaning = self.add_hyphenated(de.mean.strip())
-                        print("meaning after hyphenated",meaning)
                         count, words = self.extract_words(meaning, de.part.pofs)
                         for rec in words:
-                            print("LINE ",self.line_number,rec.w);
                             # Rank = 80 - (Freq * 10) + Kind + (Semi - 1) * -3
                             rank = 80 - (de.tran.freq.pos * 10) + rec.kind + (rec.semi - 1) * -3
                             if de.tran.freq == FrequencyType.N:
                                 rank += 25
                             
-                            rec.n = self.line_number
-                            rec.rank = rank
-                            rec.freq = de.tran.freq
 
                             # Final Record Population [cite: 348-352]
                             rec.n = self.line_number
@@ -446,5 +438,5 @@ if __name__ == "__main__":
         output_name = "EWDSLIST." + suffix
         check_name = "CHECKEWD." + suffix
         service.run(Path(input_name),Path(output_name),Path(check_name))
-    except MakeewdsError as e:
+    except Exception as  e:
         print(f"FAILED: {e}")

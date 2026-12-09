@@ -45,7 +45,7 @@ from pathlib import Path
 from ..inflections_package import (
     InflectionRecord, InflectionRecordIOService, NullInflectionRecord, 
     MAX_ENDING_SIZE, PartOfSpeechType,  SIZE_OF_INFLECTIONS_SECTION,
-    InflectionsPackage
+    InflectionsPackage,QualityRecordIOService,QualityRecord
 )
 from ..support_utils.initialize_logging import initialize_logging
 
@@ -258,7 +258,7 @@ class MakeinflService:
                     if not raw_bytes or len(raw_bytes) < self.RECORD_SIZE_BYTES:
                         break
                         
-                    ir = InflectionRecordIOService.from_bytes(raw_bytes)
+                    ir, _ = InflectionRecordIOService.from_bytes(raw_bytes)
                     
                     # Skip Null_Inflection_Record #[cite: 1325, 1329]
                     if self._is_null_record(ir):
@@ -334,7 +334,7 @@ class MakeinflService:
 
     def _format_quality(self, qual: QualityRecord) -> str:
         """Helper: Replicates Ada's Quality_Record_IO.Put"""
-        ret_str = QualityRecordIOService.put_to_string();
+        ret_str = QualityRecordIOService.put_to_string(qual)
         # Returns a space-separated string of the variant's active fields
         # Note: Must be implemented to match Ada's Enumeration_IO output
         #return f"{qual.pofs.name}"

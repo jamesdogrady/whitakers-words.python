@@ -40,7 +40,7 @@ import sys
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from .words_main import WordsMainService
-from .latin_utils_config import ConfigurationMode
+from ..latin_utils.latin_utils_config import ConfigurationType
 
 def main() -> None:
     """
@@ -52,11 +52,11 @@ def main() -> None:
         # It specifically sets the configuration to 'Only_Meanings'.
         # This mode prioritizes dictionary definitions over full grammatical parsing.
         
-        words_service = WordsMainService()
+        words_service = WordsMainService(sys.argv)
         
         # As noted in the source, language shifts in arguments must be handled at this stage 
         # because subsequent parsing ignores non-letter characters.
-        words_service.run(ConfigurationMode.ONLY_MEANINGS) #
+        words_service.run(ConfigurationType.Only_Meanings) #
 
     except Exception as e:
         print(f"MEANINGS utility terminated on exception: {e}", file=sys.stderr)

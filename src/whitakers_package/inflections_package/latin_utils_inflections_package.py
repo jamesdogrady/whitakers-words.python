@@ -46,6 +46,7 @@ import struct
 import logging
 
 
+
 logger = logging.getLogger(__name__)
 
 # --- Constants ---
@@ -227,10 +228,13 @@ class NumeralSortType(IntEnum):
     Ord = 2     #"ORD"
     Dist = 3    #"DIST"
     Adverb = 4  # "ADVERB"
+    @staticmethod
     def get_str_width() -> int :
         return 6;
+    @staticmethod
     def cvt_enum_to_string(s : str) -> str:
         return s.upper()
+    @staticmethod
     def cvt_string_to_enum(s : str) -> str:
         return s.title()
 
@@ -311,6 +315,7 @@ class NounKindType(IntEnum):
     L =  8 #"L" # locale:  name of country/city
     W =  9 #"W" # a place, where
     # upper is not needed except UNIQUES.LAT uses "t" in some cases.
+    @staticmethod
     def cvt_string_to_enum(s : str) -> str:
         return s.upper();
     @staticmethod
@@ -446,7 +451,7 @@ type MeaningType = str
 MeaningType: TypeAlias = str
 NullMeaningType = " "
 type StemType = str
-type FixType = string
+type FixType = str
 StemType: TypeAlias = str
 FixType: TypeAlias = str
 NullStemType = " "
@@ -525,6 +530,7 @@ class InflectionsPackage:
         print("--  Loaded correctly")
 
     def _read_inflections(self, file_handle: Any, p: Paradigm) -> None:
+        from .latin_utils_inflections_package_decn_record_io import DecnRecord
         """
         Implementation of Read_Inflections nested procedure.
         Reads a specific section of the binary inflections file and builds the index.
@@ -554,25 +560,33 @@ class InflectionsPackage:
             self.pelf[(n, ch)] = i
             self.pell[(n, ch)] = 0
 
-        while True:
+        done = False
+        while not done:
             while True:
                 # Loop Exit Conditions [cite: 2483-2485]
                 current_record = target_array[i]
                 if p in (Paradigm.P1, Paradigm.P2, Paradigm.P3, Paradigm.P5):
                     if self._is_null_record(current_record):
+                        done = True
                         break
                 elif p == Paradigm.P4:
                     if self._is_null_record(current_record):
+                        done = True
                         break
-                    if current_record.qual.pofs == "PRON" and \
-                       current_record.qual.pron.decl.which in (1, 2):
+                    if current_record.qual.pofs == PartOfSpeechType.PRON and \
+                       current_record.qual.pron.declension.which in (1, 2):
+                        done = True
                         break
 
                 n = current_record.ending.size
                 ch = current_record.ending.suf[n - 1]
 
-                if p == Paradigm.P2 and ch > 'r': break
-                if p == Paradigm.P3 and ch > 's': break
+                if p == Paradigm.P2 and ch > 'r':
+                    done = True
+                    break
+                if p == Paradigm.P3 and ch > 's':
+                    done = True
+                    break
 
                 # Index updating logic [cite: 2491-2498]
                 if p != Paradigm.P5:
@@ -604,7 +618,7 @@ class InflectionsPackage:
                 
                 i += 1
 
-            if self._is_null_record(target_array[i]):
+            if not done and self._is_null_record(target_array[i]):
                 break # Exit outer C1_Loop
 
         if p != Paradigm.P5:
@@ -676,7 +690,6 @@ class InflectionsPackage:
                 
             # Deserialize the bytes into an InflectionRecord
             record,_ = InflectionRecordIOService.from_bytes(raw_bytes);
-            #record = self._unpack_inflection_record(raw_bytes)
             
             # In Ada, arrays are zeroed/padded. If we hit a "Null Record", 
             # we preserve the Python None representation.
@@ -684,46 +697,6 @@ class InflectionsPackage:
                 target_array[i] = None
             else:
                 target_array[i] = record
-
-    def _unpack_inflection_record(self, raw_bytes: bytes) -> Any:
-        """
-        Deserializes a single Inflection_Record from binary data.
-        """
-        # Example format string based on a presumed 28-byte layout:
-        # NOTE: This struct format MUST be heavily customized to match your Ada compiler's memory alignment.
-        # <   : Little-endian
-        # 12s : Quality_Record (Discriminant + Variant Data)
-        # B   : Stem_Key_Type (0..9)
-        # B   : Ending_Size_Type (0..7)
-        # 7s  : Ending string
-        # B   : Age_Type
-        # B   : Frequency_Type
-        # x...: Padding bytes inserted by the compiler
-        
-        STRUCT_FORMAT = "<12sBB7sBB4x" 
-        
-        try:
-            unpacked = struct.unpack(STRUCT_FORMAT, raw_bytes[0:27])
-            
-            qual_bytes = unpacked[0]
-            stem_key = unpacked[1]
-            ending_size = unpacked[2]
-            
-            # Decode the 7-character Latin suffix and strip trailing spaces/nulls
-            ending_str = unpacked[3].decode('ascii', errors='ignore').strip('\x00').strip()
-            
-            age_val = unpacked[4]
-            freq_val = unpacked[5]
-            
-            # TODO: Map unpacked integers back to your Python Enum types 
-            # and instantiate your Pydantic InflectionRecord here.
-            
-            # return InflectionRecord(...)
-            return None # Placeholder
-
-        except struct.error as e:
-            logger.error(f"Failed to unpack record: {e}")
-            return None
 
     def _is_null_record(self, record: Any) -> bool:
         """

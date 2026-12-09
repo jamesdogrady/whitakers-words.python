@@ -137,16 +137,6 @@ class EndingRecordIOService:
         # Fill remainder of the target string with spaces #[cite: 2877]
         return result.ljust(buffer_length)
 
-    @staticmethod
-    def put_to_file(file: TextIO, item: EndingRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Ending_Record).
-        Writes formatted ending metadata directly to a file stream #[cite: 2857-2858].
-        """
-        # Ada: Put(File, Item.Size, 1); Put(File, ' '); Put(File, Suf_With_Blanks); #[cite: 2857-2858]
-        suf_segment = item.suf[:item.size].ljust(MAX_ENDING_SIZE)
-        file.write(f"{item.size:1} {suf_segment}")
-
 # --- Public API Stub (.pyi equivalent) ---
 
     @staticmethod

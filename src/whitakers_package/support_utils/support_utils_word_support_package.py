@@ -59,7 +59,7 @@ from ..inflections_package import (
 )
 from ..latin_utils import config
 from ..latin_utils import PrefaceService as Preface
-from whitakers_package.dictionary_package import DictionaryKind
+from ..dictionary_package import DictionaryKind
 
 
 class DictionaryStem(BaseModel):

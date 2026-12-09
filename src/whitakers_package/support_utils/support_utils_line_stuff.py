@@ -174,7 +174,7 @@ class LineStuffService:
             return
 
         entry_count = 0
-        preface.put_line("Dictionary loading")
+        Preface.put_line("Dictionary loading")
 
         with open(path, "r") as f:
             while True:

@@ -55,22 +55,6 @@ from ..dictionary_package.latin_utils_dictionary_package_dictionary_entry_io imp
 
 class UniqueItem(BaseModel):
     """
-    Expert migration of Unique_Item record.
-    Represents a node in the linked list of unique/irregular Latin words.
-    """
-    model_config = ConfigDict(validate_assignment=True)
-
-    stem: StemType = Field(default=NullStemType, alias="Stem")
-    qual: QualityRecord = Field(default=NullQualityRecord, alias="Qual")
-    kind: KindEntry = Field(default_factory=KindEntry, alias="Kind")
-    mnpc: int = Field(default=0 , alias="MNPC")
-    succ: Optional[UniqueItem] = Field(default=None, alias="Succ")
-
-
-# --- Migrat# --- Core Data Models ---
-
-class UniqueItem(BaseModel):
-    """
     Expert migration of Unique_Item record .
     Represents a node in the linked list of unique/irregular Latin words.
     """
@@ -129,4 +113,4 @@ class UniquesPackage:
         """
         norm_char = self.get_normalized_char(char)
         if norm_char in self.unq:
-            self.unq[norm_char] = headi
+            self.unq[norm_char] = head

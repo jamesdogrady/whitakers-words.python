@@ -107,15 +107,6 @@ class AdverbRecordIOService:
         # Standard record width for these inflection blocks is typically 20 characters
         return comp_part.ljust(20)
 
-    @staticmethod
-    def put_to_file(file: TextIO, item: AdverbRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Adverb_Record).
-        Writes formatted adverb metadata directly to a file stream #[cite: 2676-2677].
-        """
-        # Ada: Comparison_Type_IO.Put (File, Item.Comparison); #[cite: 2676]
-        file.write(f"{item.comparison.value:>{AdverbRecordIOService.COMP_WIDTH}}") #[cite: 2676]
-
     # --- Binary I/O (Required for Direct ADA Struct Interfacing) ---
     @staticmethod
     def to_bytes(item: AdverbRecord) -> bytes:

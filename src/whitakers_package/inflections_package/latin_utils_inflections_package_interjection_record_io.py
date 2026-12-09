@@ -84,15 +84,6 @@ class InterjectionRecordIOService:
         return " ".ljust(length," ")
 
     @staticmethod
-    def put_to_file(file: TextIO, item: InterjectionRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Interjection_Record).
-        In the Ada source, this is a null operation #[cite: 3007-3008].
-        """
-        # Ada: procedure Put is null; #[cite: 3007-3008]
-        pass
-
-    @staticmethod
     def to_bytes(item: InterjectionRecord) -> bytes:
         """
         Implements direct Ada structure output to binary.

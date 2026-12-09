@@ -37,7 +37,7 @@
 # THE SOFTWARE.
 
 from typing import Final
-from .dictionary_package import DictionaryKind
+from ..dictionary_package import DictionaryKind
 
 # --- Custom Exceptions ---
 

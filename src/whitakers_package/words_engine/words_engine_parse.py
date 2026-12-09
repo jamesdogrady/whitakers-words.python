@@ -64,10 +64,8 @@ from .words_engine_list_package import ListPackageService
 from ..latin_utils.latin_utils_all_config import word_params
 from ..latin_utils.support_utils_developer_parameters import MdevType
 from ..dictionary_package.latin_utils_dictionary_package import DictionaryKind
-from ..dictionary_package import latin_utils_dictionary_package_dictionary_entry_io
-from ..dictionary_package import latin_utils_dictionary_package_dictionary_entry_io
-from ..dictionary_package import latin_utils_dictionary_package_dictionary_entry_io
-from ..inflections_package import InflectionRecord,DecnRecord
+from ..inflections_package import InflectionRecord, DecnRecord
+from ..inflections_package.latin_utils_inflections_package_tense_voice_mood_record_io import TenseVoiceMoodRecord
 
 # Setup basic error file logging mapped to Ada's output needs
 logger = logging.getLogger("WordsEngine")
@@ -208,18 +206,23 @@ class WordsEngineParse:
         for (m, t_type, n, p), form in sa.items():
             if trimmed == form.strip():
                 # Con=(5,1) is 'Esse' [cite: 4625]
-                return True, VerbRecord(con=(5, 1), tvm=(t_type, VoiceType.Active, m), person=p, number=n)
+                return True, VerbRecord(
+                    con=DecnRecord(which=5, var=1),
+                    tense_voice_mood=TenseVoiceMoodRecord(tense=t_type, voice=VoiceType.Active, mood=m),
+                    person=p,
+                    number=n,
+                )
         return False, None
 
     def get_compound_tense_nom(self, tense: TenseType) -> TenseType:
-        if tense in (Pres, Perf): return Perf
-        if tense in (Impf, Plup): return Plup
-        if tense == Fut: return Futp
-        return X
+        if tense in (TenseType.Pres, TenseType.Perf): return TenseType.Perf
+        if tense in (TenseType.Impf, TenseType.Plup): return TenseType.Plup
+        if tense == TenseType.Fut: return TenseType.Futp
+        return TenseType.X
 
-    def do_clear_pas_nom_ppl(self, sum_info: VerbRecord, pa: List[ParseRecord], xp: Explanations) -> Tuple[bool, Tuple[TenseType, VoiceType, MoodType], VparRecord]:
+    def do_clear_pas_nom_ppl(self, sum_info: VerbRecord, pa: List[ParseRecord], xp: Explanations) -> Tuple[bool, TenseVoiceMoodRecord, Optional[VparRecord]]:
         ppl_on = False
-        compound_tvm = (X, X, X)
+        compound_tvm = TenseVoiceMoodRecord()
         ppl_info = None
 
         # Sweep backwards
@@ -227,11 +230,15 @@ class WordsEngineParse:
             q = pa[j].ir.qual
             if q.pofs in (PartOfSpeechType.TACKON, PartOfSpeechType.SUFFIX) and ppl_on:
                 pass
-            elif q.pofs == PartOfSpeechType.Vpar and q.vpar.of_case == CaseType.Nom and q.vpar.number == sum_info.number:
+            elif q.pofs == PartOfSpeechType.VPAR and q.vpar.case == CaseType.Nom and q.vpar.number == sum_info.number:
                 # Match participle logic
                 ppl_on = True
                 ppl_info = q.vpar
-                compound_tvm = (self.get_compound_tense_nom(sum_info.tvm[0]), VoiceType.Passive, sum_info.tvm[2])
+                compound_tvm = TenseVoiceMoodRecord(
+                    tense=self.get_compound_tense_nom(sum_info.tense_voice_mood.tense),
+                    voice=VoiceType.Passive,
+                    mood=sum_info.tense_voice_mood.mood,
+                )
                 xp.ppp_meaning = "PERF PASSIVE PPL + verb TO_BE => PASSIVE perfect system"[:MAX_MEANING_SIZE]
             else:
                 pa.pop(j)
@@ -239,19 +246,23 @@ class WordsEngineParse:
         
         return ppl_on, compound_tvm, ppl_info
 
-    def do_clear_pas_ppl(self, next_word: str, pa: List[ParseRecord], xp: Explanations) -> Tuple[bool, Tuple[TenseType, VoiceType, MoodType], VparRecord]:
+    def do_clear_pas_ppl(self, next_word: str, pa: List[ParseRecord], xp: Explanations) -> Tuple[bool, TenseVoiceMoodRecord, Optional[VparRecord]]:
         ppl_on = False
-        compound_tvm = (X, X, X)
+        compound_tvm = TenseVoiceMoodRecord()
         ppl_info = None
 
         for j in range(len(pa) - 1, -1, -1):
             q = pa[j].ir.qual
             if q.pofs in (PartOfSpeechType.TACKON, PartOfSpeechType.SUFFIX) and ppl_on:
                 pass
-            elif q.pofs == PartOfSpeechType.Vpar:
+            elif q.pofs == PartOfSpeechType.VPAR:
                 ppl_on = True
                 ppl_info = q.vpar
-                compound_tvm = (Perf if self.is_esse(next_word) else Fut, q.vpar.tvm[1], MoodType.Inf)
+                compound_tvm = TenseVoiceMoodRecord(
+                    tense=TenseType.Perf if self.is_esse(next_word) else TenseType.Fut,
+                    voice=q.vpar.tense_voice_mood.voice,
+                    mood=MoodType.Inf,
+                )
                 xp.ppp_meaning = "PPL Compound Mapping"[:MAX_MEANING_SIZE]
             else:
                 pa.pop(j)
@@ -259,7 +270,7 @@ class WordsEngineParse:
                 
         return ppl_on, compound_tvm, ppl_info
 
-    def do_clear_pas_supine(self, pa: List[ParseRecord], xp: Explanations) -> Tuple[bool, SupineRecord, bool]:
+    def do_clear_pas_supine(self, pa: List[ParseRecord], xp: Explanations) -> Tuple[bool, Optional[SupineRecord], bool]:
         ppl_on = False
         supine_info = None
         used_next_word = False
@@ -268,14 +279,24 @@ class WordsEngineParse:
             q = pa[j].ir.qual
             if q.pofs in (PartOfSpeechType.TACKON, PartOfSpeechType.SUFFIX) and ppl_on:
                 pass
-            elif q.pofs == PartOfSpeechType.SUPINE and q.supine.of_case == Acc:
+            elif q.pofs == PartOfSpeechType.SUPINE and q.supine.of_case == CaseType.Acc:
                 ppl_on = True
                 supine_info = q.supine
-                
+
+                verb_rec = VerbRecord(
+                    con=supine_info.con,
+                    tense_voice_mood=TenseVoiceMoodRecord(
+                        tense=TenseType.Fut,
+                        voice=VoiceType.Passive,
+                        mood=MoodType.Inf,
+                    ),
+                    person=0,
+                    number=NumberType.X,
+                )
                 pa.append(ParseRecord(
                     stem="SUPINE + iri"[:MAX_STEM_SIZE],
-                    ir=QualityRecord(Pofs=PartOfSpeechType.V, verb=(supine_info.con, (TenseType.Fut, VoiceType.Passive, MoodType.Inf), 0, X)),
-                    d_k=DictionaryKind.Ppp
+                    ir=InflectionRecord(qual=QualityRecord(Pofs=PartOfSpeechType.V, verb=verb_rec)),
+                    d_k=DictionaryKind.Ppp,
                 ))
                 xp.ppp_meaning = "SUPINE + iri => FUT PASSIVE INF"[:MAX_MEANING_SIZE]
                 used_next_word = True
@@ -432,7 +453,7 @@ class WordsEngineParse:
             #  --  On NEXT_WORD = sum, esse, iri
             for rec in pa:
                 q = rec.ir.qual
-                if q.pofs == PartOfSpeechType.Vpar and q.vpar.of_case == CaseType.Nom and q.vpar.number == sum_info.number:
+                if q.pofs == PartOfSpeechType.VPAR and q.vpar.case == CaseType.Nom and q.vpar.number == sum_info.number:
                     #  --  There is at least one hit;
                     #  --  fix PA, and advance J over the sum
                     used_next_word = True
@@ -441,16 +462,23 @@ class WordsEngineParse:
             if used_next_word:
                 #  --  There was a PPL hit
                 ppl_on, compound_tvm, ppl_info = self.do_clear_pas_nom_ppl(sum_info, pa, xp)
+                verb_rec = VerbRecord(
+                    con=ppl_info.con,
+                    tense_voice_mood=compound_tvm,
+                    person=sum_info.person,
+                    number=sum_info.number,
+                )
                 pa.append(ParseRecord(
                     stem=("PPL+" + next_word)[:MAX_STEM_SIZE],
-                    ir=QualityRecord(Pofs=PartOfSpeechType.V, verb=(ppl_info.con, compound_tvm, sum_info.person, sum_info.number))
+                    ir=InflectionRecord(qual=QualityRecord(Pofs=PartOfSpeechType.V, verb=verb_rec)),
+                    d_k=DictionaryKind.Ppp,
                 ))
 
         elif self.is_esse(next_word) or self.is_fuisse(next_word):
             #  --  On NEXT_WORD
             for rec in pa:
                 q = rec.ir.qual
-                if q.pofs == PartOfSpeechType.Vpar:
+                if q.pofs == PartOfSpeechType.VPAR:
                     #  --  There is at least one hit;
                     #  --  fix PA, and advance J over the sum
                     used_next_word = True
@@ -459,16 +487,23 @@ class WordsEngineParse:
             if used_next_word:
                  #  --  There was a PPL hit
                  ppl_on, compound_tvm, ppl_info = self.do_clear_pas_ppl(next_word, pa, xp)
+                 verb_rec = VerbRecord(
+                     con=ppl_info.con,
+                     tense_voice_mood=compound_tvm,
+                     person=0,
+                     number=NumberType.X,
+                 )
                  pa.append(ParseRecord(
                      stem=("PPL+" + next_word)[:MAX_STEM_SIZE],
-                     ir=QualityRecord(Pofs=PartOfSpeechType.V, verb=(ppl_info.con, compound_tvm, 0, X))
+                     ir=InflectionRecord(qual=QualityRecord(Pofs=PartOfSpeechType.V, verb=verb_rec)),
+                     d_k=DictionaryKind.Ppp,
                  ))
 
         elif self.is_iri(next_word):
             #  --  On NEXT_WORD = sum, esse, iri
             #  --  Look ahead for sum
             for rec in pa:
-                if rec.ir.qual.pofs == PartOfSpeechType.Supine and rec.ir.qual.supine.of_case == Acc:
+                if rec.ir.qual.pofs == PartOfSpeechType.SUPINE and rec.ir.qual.supine.of_case == CaseType.Acc:
                     #  --  There is at least one hit;
                     #  --  fix PA, and advance J over the iri
                     used_next_word = True

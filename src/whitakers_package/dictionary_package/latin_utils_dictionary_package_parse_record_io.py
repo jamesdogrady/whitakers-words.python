@@ -126,18 +126,6 @@ class ParseRecordIOService:
         # Fill remainder of string as per Ada pattern
         return result.ljust(80) 
 
-    @staticmethod
-    def put_to_file(file: TextIO, item: ParseRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Parse_Record).
-        Writes formatted parse metadata to a file stream.
-        """
-        # Ada: Put(File, Item.Stem); Put(File, ' '); Put(File, Item.IR); ...
-        file.write(f"{item.stem:<{MAX_STEM_SIZE}} ")
-        # file.write(f"{InflectionRecordIOService.put_to_string(item.ir)} ")
-        # file.write(f"{DictionaryKindIOService.put_to_string(item.d_k)} ")
-        file.write(f"{item.mnpc:>{ParseRecordIOService.MNPC_IO_DEFAULT_WIDTH}}")
-
 # --- Public API Stub (.pyi equivalent) ---
 
 """

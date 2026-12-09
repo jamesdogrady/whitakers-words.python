@@ -42,7 +42,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .latin_utils.strings_package import StringsPackage
+from ..latin_utils import StringsPackage
 
 # --- Exceptions ---
 

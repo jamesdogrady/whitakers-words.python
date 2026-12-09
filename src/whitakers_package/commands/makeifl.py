@@ -43,8 +43,8 @@ from typing import Final, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
-from .english_support_package import EwdsRecord, EnglishSupportService,EwdsRecordIOService
-from .latin_utils_config import LatinUtilsConfig
+from ..words_engine import EwdsRecord, EnglishSupportService, EwdsRecordIOService
+from ..latin_utils.latin_utils_all_config import config
 from ..support_utils.initialize_logging import initialize_logging
 
 
@@ -65,7 +65,7 @@ class MakeEFileService:
 
     def __init__(self):
         self.support_service = EnglishSupportService()
-        self.config = LatinUtilsConfig()
+        self.config = config
         self.number_of_ewords: int = 0  # #[cite: 54, 55, 57]
         self.input_name: Final[str] = "EWDSLIST.GEN"  # #[cite: 46]
         self.output_name: Final[str] = "EWDSFILE.GEN"  # #[cite: 46]
@@ -79,7 +79,7 @@ class MakeEFileService:
         ewds: Optional[EwdsRecord] = None  # Current record buffer #[cite: 46]
         
         try:
-            input_path = self.config.get_path(self.input_name)  # #[cite: 46]
+            input_path = self.config.path(self.input_name)  # #[cite: 46]
             
             # Open files: Input text list and Output binary direct-access file #[cite: 46]
             with self.support_service.open_ewds_list(input_path) as ewds_list, \

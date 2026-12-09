@@ -156,20 +156,6 @@ class AdjectiveRecordIOService:
         return result.ljust(20)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: AdjectiveRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Adjective_Record).
-        Writes formatted adjective metadata directly to a file stream #[cite: 2616-2618].
-        """
-        # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... #[cite: 2616-2618]
-        file.write(f"{DecnRecordIOService.put_to_string(item.declension):<{AdjectiveRecordIOService.DECN_WIDTH}}") ##[cite: 2629]
-        file.write(f"{item.declension.to_string()} ") ##[cite: 2616-2617]
-        file.write(f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}") ##[cite: 2617]
-        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}") ##[cite: 2617]
-        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}")
-        file.write(f"{WhitEnumIOService.to_string(ComparisonType,item.comparison):>{ComparisonType.get_str_width()}}") ##[cite: 2618]
-    
-    @staticmethod
     def to_bytes(item: AdjectiveRecord) -> bytes :
         """
         Serializes the AdjectiveRecord into a raw byte structure for Ada memory parity.

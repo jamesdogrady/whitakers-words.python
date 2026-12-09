@@ -131,7 +131,7 @@ class DictPageService:
                         output_file.write(f"ERROR: {raw_line[:100].strip()}\n")
 
         except Exception as e:
-            print(f"Fatal error during file processing: {e}")[cite: 3]
+            print(f"Fatal error during file processing: {e}") #[cite: 3]
 
     def _parse_line_to_entry(self, s: str) -> DictionaryEntry:
         """

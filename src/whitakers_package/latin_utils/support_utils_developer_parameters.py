@@ -225,7 +225,10 @@ class DeveloperParametersService:
 
     def update_local_dictionary_file(self):
         """Interactively adds entries to the local dictionary [cite: 3558-3580]."""
-        dict_loc_name = Dictionary_File_Name + ".LOC" #[cite: 3562]
+        from .latin_utils_latin_file_name import LATIN_FILE_NAMES
+        from ..support_utils.support_utils_line_stuff import LineStuffService
+
+        dict_loc_name = LATIN_FILE_NAMES.dictionary_file_name + ".LOC" #[cite: 3562]
         
         while True:
             print("STEMS =>", end="")
@@ -252,14 +255,15 @@ class DeveloperParametersService:
                 f.write(f"{mean_line}\n")
 
             # Reload local dictionary [cite: 3577-3579]
-            # Dict_Loc is global state from Line_Stuff
-            LineStuffService.load_dictionary(Dict_Loc, dict_loc_name)
-            LineSutffService.load_stem_file(Dict_Loc)
+            line_stuff = LineStuffService()
+            line_stuff.load_dictionary(line_stuff.dict_loc, dict_loc_name)
             #WordPackageService.dictionary_available[Local] = True
             break
 
-    def inquire(self, mo: MdevType, help_text: List[str] = []):
+    def inquire(self, mo: MdevType, help_text: Optional[List[str]] = None):
         """Interactively queries the user for an MDEV setting [cite: 3606-3611]."""
+        if help_text is None:
+            help_text = []
         current_val = "Y" if self.state.words_mdev[mo] else "N"
         while True:
             print(f"{mo.name} ? (Currently {current_val} => ", end="")

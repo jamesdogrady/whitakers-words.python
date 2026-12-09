@@ -145,13 +145,13 @@ ZZZ_STEM: Final[StemType] = "zzz" + (" " * (MAX_STEM_SIZE - 3)) #[cite: 2109]
 def number_of_stems(part: PartOfSpeechType) -> int:
     """Returns the expected number of stems for a given POS ."""
     match part:
-        case PartOfSpeechType.N | PartOfSpeech.PRON | PartOfSpeech.PACK:
+        case PartOfSpeechType.N | PartOfSpeechType.PRON | PartOfSpeechType.PACK:
             return 2 #[cite: 2438, 2439]
-        case PartOfSpeechType.ADJ | PartOfSpeech.NUM | PartOfSpeech.V:
+        case PartOfSpeechType.ADJ | PartOfSpeechType.NUM | PartOfSpeechType.V:
             return 4 #[cite: 2440, 2441]
         case PartOfSpeechType.ADV:
             return 3 #[cite: 2441]
-        case PartOfSpeechType.PREP | PartOfSpeech.CONJ | PartOfSpeech.INTERJ:
+        case PartOfSpeechType.PREP | PartOfSpeechType.CONJ | PartOfSpeechType.INTERJ:
             return 1 #[cite: 2443, 2444]
         case _:
             return 0 #[cite: 2442, 2444, 2445]

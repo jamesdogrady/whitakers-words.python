@@ -125,7 +125,7 @@ class DictOrdService:
                         output_file.write(f"ERROR on line {line_idx}: {raw_line.strip()}\n")
 
         except Exception as e:
-            print(f"Fatal error during processing: {e}")[cite: 2]
+            print(f"Fatal error during processing: {e}") #[cite: 2]
 
     def _parse_line_to_entry(self, s: str, line_idx: int) -> DictionaryEntry:
         """

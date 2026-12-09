@@ -40,27 +40,6 @@ from __future__ import annotations
 from typing import Final, List, Optional, Tuple, TextIO
 from pydantic import BaseModel, Field, ConfigDict
 from pathlib import Path
-# PYTHON PORT:
-# WORDS, a Latin dictionary, by Colonel William Whitaker (USAF, Retired)
-# Copyright William A. Whitaker (1936-2010)
-#
-# Copyright (c) 2026 Jim O'Grady
-# This Python codebase is a derivative work ported from the original Ada source.
-# 
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-# 
-# The above copyright notices and this permission notice shall be included in
-# all copies or substantial portions of the Software.
-
-from __future__ import annotations
-from typing import Final, List, Optional, Tuple, TextIO
-from pydantic import BaseModel, Field, ConfigDict
-from pathlib import Path
 import sys
 
 # --- Dependencies (Imported from previously migrated modules) ---
@@ -178,8 +157,7 @@ class LinedictService:
                         de.mean = StringsPackage.head(mn_line.strip(), MAX_MEANING_SIZE)
 
                         # 6. Write standard single-line entry to output 
-                        DictionaryEntryIOService.put_to_file(output, de)
-                        output.write("\n")
+                        output.write(DictionaryEntryIOService.put_to_string(de) + "\n")
 
                         self.entry_count += 1
 
@@ -197,7 +175,7 @@ class LinedictService:
             Preface.put_string("--  Loaded correctly\n")
 
         except Exception as e:
-            raise LinedictError(f"Fatal error during dictionary reconstruction: {e}")[cite: 10]
+            raise LinedictError(f"Fatal error during dictionary reconstruction: {e}") #[cite: 10]
 
 # --- Public API Stub (.pyi equivalent) ---
 

@@ -149,21 +149,6 @@ class InflectionRecordIOService:
         return result.ljust(buffer_length)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: InflectionRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Inflection_Record).
-        Writes formatted inflection metadata directly to a file stream #[cite: 2943-2945].
-        """
-        # Ada: Quality_Record_IO.Put(File, Item.Qual); Put(File, ' '); Stem_Key_Type_IO.Put(File, Item.Key, 1); ...
-        QualityRecordIOService.put_to_file(file, item.qual)
-        file.write(" ")
-        file.write(f"{item.key:1} ")
-        EndingRecordIOService.put_to_file(file, item.ending)
-        file.write(f"{WhitEnumIOService.to_string(AgeType,item.age):1}")
-        file.write(f"{WhitEnumIOService.to_string(FrequencyType,item.freq):1}")
-        file.write(f" {item.age.value:1} {item.freq.value:1}")
-
-    @staticmethod
     def to_bytes(item: InflectionRecord) -> bytes:
         """
         Replicates Ada's Direct_IO.Write for Inflection_Record[cite: 2652].

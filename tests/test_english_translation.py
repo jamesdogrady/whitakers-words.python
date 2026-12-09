@@ -40,36 +40,32 @@ import pytest
 import subprocess
 import os
 
-# Path to the executable you are testing
-# we don't set the path here so we know we are using the officially installed executable which may vary by setup.
-EXECUTABLE = "words"
-
 
 def generate_test_cases()  :
     test_cases =[]
-    f1=open("tests/english_results.txt","r")
     in_output=False;
     out_lines=[]
     opt_line=""
     test_mark=None
-    for i in f1 :
-        t=i.rstrip();
-        if ( len(t) == 0 ) :
-            if ( in_output) :
-                test_cases.append(pytest.param(word.split(),out_lines,id=word))
-                in_output=False;
-        else :
-            if  t[0] == '"' and t[-1] == '"' :
+    with open("tests/english_results.txt","r") as f1:
+        for i in f1 :
+            t=i.rstrip();
+            if ( len(t) == 0 ) :
                 if ( in_output) :
                     test_cases.append(pytest.param(word.split(),out_lines,id=word))
                     in_output=False;
-                word=t[1:-1];
-                out_lines=[]
-                in_output=True;
-                optline=""
             else :
-                if ( in_output ) :
-                    out_lines.append(t);
+                if  t[0] == '"' and t[-1] == '"' :
+                    if ( in_output) :
+                        test_cases.append(pytest.param(word.split(),out_lines,id=word))
+                        in_output=False;
+                    word=t[1:-1];
+                    out_lines=[]
+                    in_output=True;
+                    optline=""
+                else :
+                    if ( in_output ) :
+                        out_lines.append(t);
     print("Test_Cases",test_cases)
     if ( in_output) :
        test_cases.append(pytest.param(word.split(),out_lines,id=word))
@@ -78,9 +74,8 @@ def generate_test_cases()  :
 
 dict_form2rank =  dict();
 dict_form2meaning =  dict();
-def get_ranks(word) :
-    command=[]
-    command.append(EXECUTABLE);
+def get_ranks(words_cmd, word) :
+    command = list(words_cmd)
 
     dict_form2rank.clear();
     dict_form2meaning.clear();
@@ -119,7 +114,7 @@ def get_ranks(word) :
                 got_de = False;
 
 
-def compare_output(request,word,expected,actual) :
+def compare_output(request, words_cmd, word, expected, actual) :
     ret_code=True;
     # strip blank lines from acutal
     t=actual.split("\n")
@@ -154,7 +149,7 @@ def compare_output(request,word,expected,actual) :
                 results += "M: "+  cleaned_e + "\n"
         else :
             if  not got_ranks :
-                get_ranks(word)
+                get_ranks(words_cmd, word)
                 got_ranks = True
             # check that this is in the dictionary
             if dict_form2rank[cleaned_e] == dict_form2rank[cleaned_s] :
@@ -189,11 +184,10 @@ def compare_output(request,word,expected,actual) :
 
 
 @pytest.mark.parametrize("arg, expected_output", generate_test_cases())
-def test_executable_output(request,arg, expected_output):
+def test_executable_output(request, words_cmd, arg, expected_output):
     # Split arguments if your arg string contains multiple words (e.g., "-n 5")
     # For robust splitting of command line arguments, use shlex.split(arg)
-    command=[]
-    command.append(EXECUTABLE);
+    command = list(words_cmd)
 
 
     # Run the process
@@ -213,7 +207,7 @@ def test_executable_output(request,arg, expected_output):
     # Optional: Verify the process exited successfully
     print(command,result.stderr,result.stdout)
     assert result.returncode == 0, f"Process failed with stderr: {result.stderr}"
-    compare_output(request,arg,expected_output,result.stdout)
+    compare_output(request, words_cmd, arg, expected_output, result.stdout)
 
     '''
     print(arg)

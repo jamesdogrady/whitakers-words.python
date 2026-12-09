@@ -89,7 +89,7 @@ class PronounRecordIOService:
         # 2. Skip Spacer and Parse Case #[cite: 2469]
         parts = get_parts_from_string(source,3,low)
         if ( len(parts) != 3 ) :
-            return(VparRecord(),low)
+            return (PronounRecord(), low)
         case_segment = parts[0][0]
         case = WhitEnumIOService.from_string(CaseType,case_segment) 
         
@@ -132,19 +132,6 @@ class PronounRecordIOService:
         # Fill remainder of string with spaces 
         # Target (High + 1 .. Target'Last) := (others => ' ');
         return result.ljust(buffer_length)
-
-    @staticmethod
-    def put_to_file(file: TextIO, item: PronounRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Pronoun_Record).
-        Writes formatted pronoun metadata directly to a file stream #[cite: 2668-2670].
-        """
-        # Ada: Decn_Record_IO.Put(File, Item.Decl); Put(File, ' '); Case_Type_IO.Put(File, Item.Of_Case); ... #[cite: 2668-2669]
-        file.write(f"{item.declension.to_string()} ")
-        file.write(f"{DecnRecordIOService.put_to_string(item.declension):<{PronounRecordIOService.DECN_WIDTH}}")
-        file.write(f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}")
-        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}")
-        file.write(    f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}")
 
     @staticmethod
     def from_bytes(data: bytes) -> Tuple[PronounRecord, int]:

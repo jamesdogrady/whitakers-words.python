@@ -131,18 +131,6 @@ class PropackRecordIOService:
         # Target (High + 1 .. Target'Last) := (others => ' ');
         return result.ljust(buffer_length)
 
-    @staticmethod
-    def put_to_file(file: TextIO, item: PropackRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Propack_Record).
-        Writes formatted propack metadata directly to a file stream #[cite: 2744-2746].
-        """
-        # Ada logic: Put(File, Item.Decl); Put(File, ' '); Put(File, Item.Of_Case); ... #[cite: 2745, 2746]
-        file.write(f"{item.declension.to_string()} ")
-        file.write(    f"{WhitEnumIOService.to_string(CaseType,item.case):>{CaseType.get_str_width()}}")
-        file.write(f"{WhitEnumIOService.to_string(NumberType,item.number):>{NumberType.get_str_width()}}")
-        file.write(f"{WhitEnumIOService.to_string(GenderType,item.gender):>{GenderType.get_str_width()}}")
-
 
     @staticmethod
     def to_bytes(item: PropackRecord) -> bytes:

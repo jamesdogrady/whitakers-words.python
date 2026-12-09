@@ -134,17 +134,6 @@ class TenseVoiceMoodRecordIOService:
         return result.ljust(buffer_length)
 
     @staticmethod
-    def put_to_file(file: TextIO, item: TenseVoiceMoodRecord) -> None:
-        """
-        Implementation of procedure Put (File : File_Type; Item : in Tense_Voice_Mood_Record).
-        Writes formatted verbal metadata directly to a file stream #[cite: 1145-1146].
-        """
-        # Ada: Tense_Type_IO.Put(File, Item.Tense); Put(File, ' '); Voice_Type_IO.Put(File, Item.Voice); ... #[cite: 1145-1146]
-        file.write(f"{WhitEnumIOService.to_string(TenseType,item.tense):>{TenseVoiceMoodRecordIOService.TENSE_WIDTH}}")
-        file.write(f"{WhitEnumIOService.to_string(VoiceType,item.voice):>{TenseVoiceMoodRecordIOService.VOICE_WIDTH}}")
-        file.write(f"{WhitEnumIOService.to_string(MoodType,item.mood):>{TenseVoiceMoodRecordIOService.MOOD_WIDTH}}")
-
-    @staticmethod
     def to_bytes(item: TenseVoiceMoodRecord) -> bytes:
         from ..inflections_package.latin_utils_inflections_package import WhitEnumIOService
         return (

@@ -37,19 +37,20 @@
 # THE SOFTWARE.
 
 from __future__ import annotations
-from whitakers_package.inflections_package.latin_utils_inflections_package import PartOfSpeechType
+import struct
+from ..inflections_package.latin_utils_inflections_package import PartOfSpeechType
 from typing import Final, TextIO, Tuple, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 # --- Dependencies (Imported from previously migrated modules) ---
 from ..inflections_package import StemType,NullStemType , StemTypeIOService
+from .support_utils_addons_package import PrefixEntry
 # --- Core Data Model ---
 
 
 
 # --- Migration Service ---
 class PrefixEntryIOService:
-    from  .support_utils_addons_package import PrefixEntry
     DEFAULT_WIDTH: int = (PartOfSpeechType.get_str_width() + 1 + 
                           PartOfSpeechType.get_str_width())
 
