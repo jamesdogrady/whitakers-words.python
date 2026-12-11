@@ -372,6 +372,7 @@ class WordPackageService:
         
         # Access the linked list of unique items for this character
         # (Assuming self.uniques is an instance of UniquesPackage)
+        # the line below fails and is a side effect of the port and is not in the ADA
         current_item = getattr(self.uniques, 'get_unique_list', lambda c: None)(lookup_char)
         
         # Fallback if get_unique_list isn't directly exposed but internal dict is

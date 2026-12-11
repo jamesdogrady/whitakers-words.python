@@ -81,12 +81,6 @@ class UniquesPackage:
             chr(i): None for i in range(ord('a'), ord('z') + 1)
         }
 
-        # Fixed-size array of dictionary entries for unique words 
-        # Replicates: Uniques_De : Uniques_De_Array (1 .. 100);
-        # We use size 101 to maintain 1-based indexing parity.
-        self.uniques_de: List[DictionaryEntry] = [
-            NullDictionaryEntry for _ in range(101)
-        ]
 
     def get_normalized_char(self, char: str) -> str:
         """

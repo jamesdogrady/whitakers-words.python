@@ -229,7 +229,7 @@ class ListSweepService:
                 #  --end if;
                 return word_package.read_dictionary_entry(pr.d_k, pr.mnpc)
             elif pr.d_k == DictionaryKind.Unique:
-                return word_package.get_uniques_de(pr.mnpc)
+                return word_package.uniques.uniques_de[pr.mnpc]
             return None
 
         def quality_less_than(left: 'QualityRecord', right: 'QualityRecord') -> bool:
